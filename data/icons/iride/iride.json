@@ -1,0 +1,304 @@
+{
+ "format": 1,
+ "canvas": [
+  128,
+  128
+ ],
+ "box": [
+  0,
+  0,
+  128,
+  128
+ ],
+ "stack": [
+  {
+   "shadow": {
+    "dx": 0,
+    "dy": 2.8,
+    "blur": 3.2,
+    "color": "#141457",
+    "opacity": 0.42,
+    "region": [
+     -12,
+     -12,
+     152,
+     152
+    ]
+   },
+   "stack": [
+    {
+     "layer": "layers/000.svg",
+     "piece": "circle"
+    },
+    {
+     "layer": "layers/001.svg",
+     "piece": "circle"
+    }
+   ]
+  },
+  {
+   "layer": "layers/002.svg",
+   "piece": "circle"
+  },
+  {
+   "clip": "M10 50A36 36 0 1 0 82 50A36 36 0 1 0 10 50Z",
+   "stack": [
+    {
+     "rim": "M10 50A36 36 0 1 0 82 50A36 36 0 1 0 10 50Z",
+     "light": [
+      10,
+      14,
+      82,
+      86
+     ],
+     "piece": "circle"
+    }
+   ]
+  },
+  {
+   "shadow": {
+    "dx": 0,
+    "dy": 2.8,
+    "blur": 3.2,
+    "color": "#4c0a24",
+    "opacity": 0.42,
+    "region": [
+     -12,
+     -12,
+     152,
+     152
+    ]
+   },
+   "stack": [
+    {
+     "layer": "layers/004.svg",
+     "piece": "square"
+    },
+    {
+     "layer": "layers/005.svg",
+     "piece": "square"
+    }
+   ]
+  },
+  {
+   "layer": "layers/006.svg",
+   "piece": "square"
+  },
+  {
+   "clip": "M64 52H104A12 12 0 0 1 116 64V104A12 12 0 0 1 104 116H64A12 12 0 0 1 52 104V64A12 12 0 0 1 64 52Z",
+   "stack": [
+    {
+     "rim": "M64 52H104A12 12 0 0 1 116 64V104A12 12 0 0 1 104 116H64A12 12 0 0 1 52 104V64A12 12 0 0 1 64 52Z",
+     "light": [
+      52,
+      52,
+      116,
+      116
+     ],
+     "piece": "square"
+    }
+   ]
+  },
+  {
+   "layer": "layers/008.svg",
+   "piece": "crossing"
+  },
+  {
+   "layer": "layers/009.svg",
+   "piece": "crossing"
+  },
+  {
+   "layer": "layers/010.svg",
+   "piece": "node-low"
+  },
+  {
+   "layer": "layers/011.svg",
+   "piece": "node-high"
+  }
+ ],
+ "motion": [
+  {
+   "piece": "circle",
+   "origin": [
+    46.0,
+    50.0
+   ],
+   "tracks": []
+  },
+  {
+   "piece": "square",
+   "origin": [
+    84.0,
+    84.0
+   ],
+   "tracks": [
+    {
+     "kind": "translate",
+     "from": [
+      0.0,
+      12.8
+     ],
+     "at": 0,
+     "duration": 220,
+     "ease": "out"
+    },
+    {
+     "kind": "translate",
+     "from": [
+      11.52,
+      -8.96
+     ],
+     "at": 220,
+     "duration": 240,
+     "ease": "linear"
+    },
+    {
+     "kind": "translate",
+     "from": [
+      -3.84,
+      2.56
+     ],
+     "at": 460,
+     "duration": 180,
+     "ease": "out"
+    }
+   ]
+  },
+  {
+   "piece": "crossing",
+   "origin": [
+    66.25,
+    66.25
+   ],
+   "tracks": [
+    {
+     "kind": "opacity",
+     "from": [
+      0
+     ],
+     "at": 420,
+     "duration": 180,
+     "ease": "linear"
+    }
+   ]
+  },
+  {
+   "piece": "node-low",
+   "origin": [
+    52.0,
+    80.5
+   ],
+   "tracks": [
+    {
+     "kind": "translate",
+     "from": [
+      0.0,
+      12.8
+     ],
+     "at": 0,
+     "duration": 220,
+     "ease": "out"
+    },
+    {
+     "kind": "translate",
+     "from": [
+      11.52,
+      -8.96
+     ],
+     "at": 220,
+     "duration": 240,
+     "ease": "linear"
+    },
+    {
+     "kind": "translate",
+     "from": [
+      -3.84,
+      2.56
+     ],
+     "at": 460,
+     "duration": 180,
+     "ease": "out"
+    },
+    {
+     "kind": "scale",
+     "from": [
+      0.3,
+      0.3
+     ],
+     "at": 600,
+     "duration": 80,
+     "ease": "out"
+    },
+    {
+     "kind": "scale",
+     "from": [
+      1.7,
+      1.7
+     ],
+     "at": 680,
+     "duration": 180,
+     "ease": "linear"
+    }
+   ]
+  },
+  {
+   "piece": "node-high",
+   "origin": [
+    80.5,
+    52.0
+   ],
+   "tracks": [
+    {
+     "kind": "translate",
+     "from": [
+      0.0,
+      12.8
+     ],
+     "at": 0,
+     "duration": 220,
+     "ease": "out"
+    },
+    {
+     "kind": "translate",
+     "from": [
+      11.52,
+      -8.96
+     ],
+     "at": 220,
+     "duration": 240,
+     "ease": "linear"
+    },
+    {
+     "kind": "translate",
+     "from": [
+      -3.84,
+      2.56
+     ],
+     "at": 460,
+     "duration": 180,
+     "ease": "out"
+    },
+    {
+     "kind": "scale",
+     "from": [
+      0.3,
+      0.3
+     ],
+     "at": 680,
+     "duration": 80,
+     "ease": "out"
+    },
+    {
+     "kind": "scale",
+     "from": [
+      1.7,
+      1.7
+     ],
+     "at": 760,
+     "duration": 180,
+     "ease": "linear"
+    }
+   ]
+  }
+ ]
+}
