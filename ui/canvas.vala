@@ -14,7 +14,7 @@ namespace Singularity.Apps.Vector {
         }
     }
 
-    public class VectorCanvas : Gtk.DrawingArea {
+    public class VectorCanvas : Sit.DrawingArea {
         public const int RULER = CanvasRulers.SIZE;
         public CanvasRulers rulers;
         public VectorDocument doc;
@@ -71,13 +71,13 @@ namespace Singularity.Apps.Vector {
             set_draw_func (draw);
             Tools.register_all (this);
             tool = tools["select"];
-            var drag = new Gtk.GestureDrag ();
+            var drag = new Sit.GestureDrag ();
             drag.button = 0;
             drag.drag_begin.connect (on_drag_begin);
             drag.drag_update.connect (on_drag_update);
             drag.drag_end.connect (on_drag_end);
             add_controller (drag);
-            var click = new Gtk.GestureClick ();
+            var click = new Sit.GestureClick ();
             click.button = 0;
             click.pressed.connect ((n, x, y) => {
                 grab_focus ();
@@ -88,7 +88,7 @@ namespace Singularity.Apps.Vector {
                 if (n >= 2) tool.double_click (to_doc (x, y), mods);
             });
             add_controller (click);
-            var motion = new Gtk.EventControllerMotion ();
+            var motion = new Sit.EventControllerMotion ();
             motion.motion.connect ((x, y) => {
                 mods = motion.get_current_event_state ();
                 pointer = to_doc (x, y);
@@ -97,7 +97,7 @@ namespace Singularity.Apps.Vector {
                 if (tool.wants_hover ()) queue_draw ();
             });
             add_controller (motion);
-            var scroll = new Gtk.EventControllerScroll (Gtk.EventControllerScrollFlags.BOTH_AXES);
+            var scroll = new Sit.EventControllerScroll (Sit.EventControllerScrollFlags.BOTH_AXES);
             scroll.scroll.connect ((dx, dy) => {
                 var state = scroll.get_current_event_state ();
                 if ((state & Gdk.ModifierType.CONTROL_MASK) != 0) {
@@ -113,7 +113,7 @@ namespace Singularity.Apps.Vector {
                 return true;
             });
             add_controller (scroll);
-            var zoom_gesture = new Gtk.GestureZoom ();
+            var zoom_gesture = new Sit.GestureZoom ();
             double base_zoom = 1;
             zoom_gesture.begin.connect (() => base_zoom = zoom);
             zoom_gesture.scale_changed.connect ((s) => {
@@ -121,7 +121,7 @@ namespace Singularity.Apps.Vector {
                 zoom_at (pointer, target / zoom);
             });
             add_controller (zoom_gesture);
-            var keys = new Gtk.EventControllerKey ();
+            var keys = new Sit.EventControllerKey ();
             keys.key_pressed.connect (on_key);
             keys.key_released.connect ((keyval, code, state) => {
                 mods = state;
@@ -522,7 +522,7 @@ namespace Singularity.Apps.Vector {
             return false;
         }
 
-        private void on_drag_begin (Gtk.GestureDrag g, double x, double y) {
+        private void on_drag_begin (Sit.GestureDrag g, double x, double y) {
             grab_focus ();
             drag_start_x = x;
             drag_start_y = y;
@@ -561,7 +561,7 @@ namespace Singularity.Apps.Vector {
         private double pan_ox;
         private double pan_oy;
 
-        private void on_drag_update (Gtk.GestureDrag g, double dx, double dy) {
+        private void on_drag_update (Sit.GestureDrag g, double dx, double dy) {
             mods = g.get_current_event_state ();
             if (held_drag) {
                 ox = pan_ox - dx / zoom;
@@ -582,7 +582,7 @@ namespace Singularity.Apps.Vector {
             queue_draw ();
         }
 
-        private void on_drag_end (Gtk.GestureDrag g, double dx, double dy) {
+        private void on_drag_end (Sit.GestureDrag g, double dx, double dy) {
             mods = g.get_current_event_state ();
             if (held_drag) {
                 held_drag = false;
@@ -724,7 +724,7 @@ namespace Singularity.Apps.Vector {
             }
         }
 
-        private void draw (Gtk.DrawingArea area, Cairo.Context cr, int width, int height) {
+        private void draw (Sit.DrawingArea area, Cairo.Context cr, int width, int height) {
             var fg = get_color ();
             dark = fg.red + fg.green + fg.blue > 1.5;
             if (dark) cr.set_source_rgb (0.13, 0.13, 0.14);

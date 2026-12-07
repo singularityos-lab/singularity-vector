@@ -7,8 +7,8 @@ namespace Singularity.Apps.Vector {
             return { "svg", "svgz", "pdf", "ai", "eps", "ps", "dxf", "odg", "fodg", "sdraw", "vsdx", "png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff" };
         }
 
-        public static Gtk.FileFilter open_filter () {
-            var f = new Gtk.FileFilter ();
+        public static Sit.FileFilter open_filter () {
+            var f = new Sit.FileFilter ();
             f.name = _("Supported Files");
             foreach (var s in open_suffixes ()) f.add_suffix (s);
             return f;

@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Vector {
@@ -39,7 +39,7 @@ namespace Singularity.Apps.Vector {
 
         public void refresh () {
             if (building) return;
-            var root = get_root () as Gtk.Window;
+            var root = get_root () as Sit.Window;
             if (root != null) {
                 var f = root.get_focus ();
                 if (f != null && f.is_ancestor (this)) return;

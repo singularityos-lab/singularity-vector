@@ -78,7 +78,7 @@ namespace Singularity.Apps.Vector {
             return false;
         }
 
-        public virtual Gtk.Widget? options () {
+        public virtual Sit.Widget? options () {
             return null;
         }
 
