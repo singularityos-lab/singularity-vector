@@ -192,7 +192,7 @@ namespace Singularity.Apps.Vector {
                 win.doc.commit ();
                 win.canvas.select_only (node);
             } catch (Error e) {
-                Forms.message (win, _("Could Not Vectorize"), e.message);
+                Forms.message (win, _("Can't Vectorize"), e.message);
             }
         }
 

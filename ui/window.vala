@@ -532,7 +532,7 @@ namespace Singularity.Apps.Vector {
                     var file = dialog.open.end (res);
                     if (file != null) open_file (file);
                 } catch (Error e) {
-                    if (!(e is DialogError.DISMISSED)) Forms.message (this, _("Could Not Open Illustration"), e.message);
+                    if (!(e is DialogError.DISMISSED)) Forms.message (this, _("Can't Open Illustration"), e.message);
                 }
             });
         }
@@ -557,7 +557,7 @@ namespace Singularity.Apps.Vector {
                 load_document (loaded);
                 if (Singularity.Runtime.file_history_enabled ()) RecentManager.get_default ().add_item (file.get_uri ());
             } catch (Error e) {
-                Forms.message (this, _("Could Not Open Illustration"), e.message);
+                Forms.message (this, _("Can't Open Illustration"), e.message);
             }
         }
 
@@ -585,7 +585,7 @@ namespace Singularity.Apps.Vector {
                     target = file.get_path ();
                     if (!target.down ().has_suffix (".svg") && !target.down ().has_suffix (".svgz")) target += ".svg";
                 } catch (Error e) {
-                    if (!(e is DialogError.DISMISSED)) Forms.message (this, _("Could Not Save Illustration"), e.message);
+                    if (!(e is DialogError.DISMISSED)) Forms.message (this, _("Can't Save Illustration"), e.message);
                     return false;
                 }
             }
@@ -599,7 +599,7 @@ namespace Singularity.Apps.Vector {
                 update_title ();
                 return true;
             } catch (Error e) {
-                Forms.message (this, _("Could Not Save Illustration"), e.message);
+                Forms.message (this, _("Can't Save Illustration"), e.message);
                 return false;
             }
         }

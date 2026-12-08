@@ -384,7 +384,7 @@ namespace Singularity.Apps.Vector {
                     if (file == null || file.get_path () == null) return;
                     place_file (w, file.get_path (), linked);
                 } catch (Error e) {
-                    if (!(e is DialogError.DISMISSED)) Forms.message (w, _("Could Not Place Image"), e.message);
+                    if (!(e is DialogError.DISMISSED)) Forms.message (w, _("Can't Place Image"), e.message);
                 }
             });
         }

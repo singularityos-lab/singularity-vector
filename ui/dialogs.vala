@@ -783,7 +783,7 @@ namespace Singularity.Apps.Vector {
                     im.pixel_height = pix.height;
                     win.doc.commit ();
                 } catch (Error e) {
-                    if (!(e is DialogError.DISMISSED)) Forms.message (win, _("Could Not Relink"), e.message);
+                    if (!(e is DialogError.DISMISSED)) Forms.message (win, _("Can't Relink"), e.message);
                 }
             });
         }
