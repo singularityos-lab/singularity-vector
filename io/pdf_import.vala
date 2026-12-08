@@ -68,7 +68,7 @@ namespace Singularity.Apps.Vector {
         public static VectorDocument load_ai (string path) throws Error {
             uint8[] head = new uint8[8];
             var f = FileStream.open (path, "rb");
-            if (f == null) throw new IOError.NOT_FOUND (_("The file could not be read."));
+            if (f == null) throw new IOError.NOT_FOUND (_("Couldn't read the file."));
             f.read (head);
             if (head[0] == '%' && head[1] == 'P' && head[2] == 'D' && head[3] == 'F') return load (path);
             if (head[0] == '%' && head[1] == '!') return load_postscript (path);

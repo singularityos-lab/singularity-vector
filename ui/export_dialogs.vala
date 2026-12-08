@@ -68,7 +68,7 @@ namespace Singularity.Apps.Vector {
                         Formats.export_svg (doc, path, o);
                         win.toast (_("Exported %s").printf (Path.get_basename (path)));
                     } catch (Error e) {
-                        Forms.message (win, _("Could Not Export"), e.message);
+                        Forms.message (win, _("Can't Export"), e.message);
                     }
                 });
             });
@@ -110,7 +110,7 @@ namespace Singularity.Apps.Vector {
                         int count = ScreenExport.run (doc, win.canvas, dir, prefix.text, (int) scope.selected, scales, formats, transparent.active);
                         win.toast (ngettext ("%d file exported", "%d files exported", count).printf (count));
                     } catch (Error e) {
-                        Forms.message (win, _("Could Not Export"), e.message);
+                        Forms.message (win, _("Can't Export"), e.message);
                     }
                 });
             });
@@ -157,7 +157,7 @@ namespace Singularity.Apps.Vector {
                         Export.save_pdf (doc, path, o);
                         win.toast (_("Exported %s").printf (Path.get_basename (path)));
                     } catch (Error e) {
-                        Forms.message (win, _("Could Not Export"), e.message);
+                        Forms.message (win, _("Can't Export"), e.message);
                     }
                 });
             });
@@ -191,7 +191,7 @@ namespace Singularity.Apps.Vector {
                         Export.save_raster (doc, path, area, dpi.value / 96, fmt, transparent.active, only, (int) quality.value, color.selected == 1, aa.active);
                         win.toast (_("Exported %s").printf (Path.get_basename (path)));
                     } catch (Error e) {
-                        Forms.message (win, _("Could Not Export"), e.message);
+                        Forms.message (win, _("Can't Export"), e.message);
                     }
                 });
             });
@@ -232,7 +232,7 @@ namespace Singularity.Apps.Vector {
                     }
                     win.toast (_("Exported %s").printf (Path.get_basename (path)));
                 } catch (Error e) {
-                    Forms.message (win, _("Could Not Export"), e.message);
+                    Forms.message (win, _("Can't Export"), e.message);
                 }
             });
         }

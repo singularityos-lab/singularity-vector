@@ -74,7 +74,7 @@ namespace Singularity.Apps.Vector {
             var surface = render (doc, area, scale, !opaque, only, antialias);
             if (format == "png" && !cmyk) {
                 var status = surface.write_to_png (path);
-                if (status != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("Could not write the image: %s").printf (status.to_string ()));
+                if (status != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("Can't write the image: %s").printf (status.to_string ()));
                 return;
             }
             if (format == "tiff" && cmyk) {
@@ -139,7 +139,7 @@ namespace Singularity.Apps.Vector {
                 }
             }
             var profile = cm.profile_bytes ();
-            if (!tiff_cmyk (path, cmyk, w, h, profile, profile != null ? profile.length : 0, dpi)) throw new IOError.FAILED (_("Could not write the CMYK TIFF file."));
+            if (!tiff_cmyk (path, cmyk, w, h, profile, profile != null ? profile.length : 0, dpi)) throw new IOError.FAILED (_("Can't write the CMYK TIFF file."));
         }
 
         private static void crop_marks (Cairo.Context cr, Rect trim, double bleed) {
@@ -208,7 +208,7 @@ namespace Singularity.Apps.Vector {
                     pages.add (bleed * pt);
                 }
                 surf.finish ();
-                if (surf.status () != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("Could not write the PDF."));
+                if (surf.status () != Cairo.Status.SUCCESS) throw new IOError.FAILED (_("Can't write the PDF."));
                 prep.restore (original);
                 uint8[] data;
                 FileUtils.get_data (tmp, out data);

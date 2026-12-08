@@ -181,7 +181,7 @@ namespace Singularity.Apps.Vector {
                     refresh ();
                 } catch (Error e) {
                     doc.cancel ();
-                    if (!(e is DialogError.DISMISSED)) Forms.message (win, _("Could Not Import"), e.message);
+                    if (!(e is DialogError.DISMISSED)) Forms.message (win, _("Can't Import"), e.message);
                 }
             });
         }
@@ -197,7 +197,7 @@ namespace Singularity.Apps.Vector {
                     Palettes.export_gpl (doc, file.get_path ());
                     win.toast (_("Exported %s").printf (file.get_basename ()));
                 } catch (Error e) {
-                    if (!(e is DialogError.DISMISSED)) Forms.message (win, _("Could Not Export"), e.message);
+                    if (!(e is DialogError.DISMISSED)) Forms.message (win, _("Can't Export"), e.message);
                 }
             });
         }
