@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Vector {
@@ -344,7 +344,7 @@ namespace Singularity.Apps.Vector {
             focus.leave.connect (() => {
                 if (!done) Timeout.add (150, () => {
                     if (done) return Source.REMOVE;
-                    var root = entry.get_root () as Gtk.Window;
+                    var root = entry.get_root () as Sit.Window;
                     bool inside = (entry.get_state_flags () & StateFlags.FOCUS_WITHIN) != 0;
                     if (root != null && root.is_active && !inside) finish_rename (n, entry, ref done);
                     return Source.REMOVE;

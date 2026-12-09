@@ -67,9 +67,9 @@ namespace Singularity.Apps.Vector {
 
         public void shot (string name) {
             string dir = Environment.get_variable ("VECTOR_SHOTS") ?? Environment.get_tmp_dir ();
-            var paintable = new Gtk.WidgetPaintable (win);
+            var paintable = new Sit.WidgetPaintable (win);
             int w = win.get_width (), h = win.get_height ();
-            var snap = new Gtk.Snapshot ();
+            var snap = new Sit.Snapshot ();
             paintable.snapshot (snap, w, h);
             var node = snap.to_node ();
             if (node == null) return;
@@ -78,14 +78,14 @@ namespace Singularity.Apps.Vector {
             tex.save_to_png (Path.build_filename (dir, name + ".png"));
         }
 
-        private void measure_tree (Gtk.Widget w, int depth) {
+        private void measure_tree (Sit.Widget w, int depth) {
             int min, nat, mb, nb;
-            w.measure (Gtk.Orientation.HORIZONTAL, -1, out min, out nat, out mb, out nb);
+            w.measure (Sit.Orientation.HORIZONTAL, -1, out min, out nat, out mb, out nb);
             if (min > 290) {
                 string label = "";
-                var l = w as Gtk.Label;
+                var l = w as Sit.Label;
                 if (l != null) label = l.label;
-                var b = w as Gtk.Button;
+                var b = w as Sit.Button;
                 if (b != null && b.label != null) label = b.label;
                 printerr ("measure: %s%s min=%d %s\n", string.nfill (depth, ' '), w.get_type ().name (), min, label);
             }

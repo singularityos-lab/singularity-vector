@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Vector;
 
 namespace Singularity.Apps.Vector {
@@ -314,7 +314,7 @@ namespace Singularity.Apps.Vector {
             add (win, "panel-libraries", (w) => w.show_inspector_page ("libraries"));
             add (win, "document-setup", (w) => Dialogs.document_setup (w));
             add (win, "history", (w) => {
-                Gtk.Box body;
+                Sit.Box body;
                 var dlg = Forms.form (w, _("History"), _("Close"), out body, () => {});
                 var g = new Singularity.Widgets.PreferencesGroup (_("Undo Steps"));
                 var labels = w.doc.history_labels ();
@@ -476,7 +476,7 @@ namespace Singularity.Apps.Vector {
         }
 
         public void show_panel () {
-            Gtk.Box body;
+            Sit.Box body;
             var dlg = Forms.form (win, _("Actions"), _("Close"), out body, () => {});
             var g = new Singularity.Widgets.PreferencesGroup (_("Recorded Actions"));
             foreach (var a in win.doc.actions) {
@@ -491,7 +491,7 @@ namespace Singularity.Apps.Vector {
                 g.add_row (row);
             }
             if (win.doc.actions.size == 0) g.description = _("Choose Record Action, apply commands from the menus, then Stop Recording.");
-            var buttons = new Gtk.Box (Gtk.Orientation.HORIZONTAL, 6);
+            var buttons = new Sit.Box (Sit.Orientation.HORIZONTAL, 6);
             buttons.append (Forms.text_button (recording ? _("Stop Recording") : _("Record Action"), () => {
                 if (recording) stop ();
                 else start ();

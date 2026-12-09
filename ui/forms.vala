@@ -1,4 +1,4 @@
-using Gtk;
+using Sit;
 using Singularity.Widgets;
 
 namespace Singularity.Apps.Vector {
@@ -18,7 +18,7 @@ namespace Singularity.Apps.Vector {
     public class Forms {
         public delegate void Done ();
 
-        public static AppDialog form (Gtk.Window parent, string title, string action, out Box body, owned Done done, int width = 440) {
+        public static AppDialog form (Sit.Window parent, string title, string action, out Box body, owned Done done, int width = 440) {
             var dlg = new AppDialog (parent.application, true, false);
             dlg.set_title (title);
             dlg.transient_for = parent;
@@ -54,7 +54,7 @@ namespace Singularity.Apps.Vector {
             return dlg;
         }
 
-        public static void confirm (Gtk.Window parent, string title, string body, string action, owned Done done, bool destructive = false) {
+        public static void confirm (Sit.Window parent, string title, string body, string action, owned Done done, bool destructive = false) {
             var dlg = new ConfirmDialog (parent.application, title, null, body, action, destructive ? ConfirmDialog.ActionStyle.DESTRUCTIVE : ConfirmDialog.ActionStyle.SUGGESTED);
             dlg.transient_for = parent;
             dlg.response.connect ((r) => {
@@ -63,7 +63,7 @@ namespace Singularity.Apps.Vector {
             dlg.present ();
         }
 
-        public static void message (Gtk.Window parent, string title, string body) {
+        public static void message (Sit.Window parent, string title, string body) {
             var dlg = new ConfirmDialog.message (parent.application, title, null, body);
             dlg.transient_for = parent;
             dlg.present ();
