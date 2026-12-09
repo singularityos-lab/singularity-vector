@@ -74,11 +74,11 @@ namespace Singularity.Apps.Vector {
             if (env != null) foreach (var p in env.split (":")) if (p != "") dirs += p;
             try {
                 string exe = FileUtils.read_link ("/proc/self/exe");
-                string prefix = Path.get_dirname (Path.get_dirname (exe));
-                foreach (string libdir in new string[] { "lib", "lib64", "lib/x86_64-linux-gnu", "lib/aarch64-linux-gnu" }) dirs += Path.build_filename (prefix, libdir, "singularity-vector", "plugins");
+                string prefix = GLib.Path.get_dirname (GLib.Path.get_dirname (exe));
+                foreach (string libdir in new string[] { "lib", "lib64", "lib/x86_64-linux-gnu", "lib/aarch64-linux-gnu" }) dirs += GLib.Path.build_filename (prefix, libdir, "singularity-vector", "plugins");
             } catch (Error e) {
             }
-            dirs += Path.build_filename (Environment.get_user_data_dir (), "singularity-vector", "plugins");
+            dirs += GLib.Path.build_filename (Environment.get_user_data_dir (), "singularity-vector", "plugins");
             return dirs;
         }
 
@@ -91,7 +91,7 @@ namespace Singularity.Apps.Vector {
                     var dir = Dir.open (d);
                     string? name;
                     while ((name = dir.read_name ()) != null) {
-                        string sub = Path.build_filename (d, name);
+                        string sub = GLib.Path.build_filename (d, name);
                         if (FileUtils.test (sub, FileTest.IS_DIR)) engine.add_search_path (sub, sub);
                     }
                 } catch (Error e) {
@@ -197,7 +197,7 @@ namespace Singularity.Apps.Vector {
         }
 
         public static Node run_command (VectorDocument doc, ImageNode im, string command) throws Error {
-            string tmp = Path.build_filename (Environment.get_tmp_dir (), "vector-vectorize-%u.png".printf (Random.next_int ()));
+            string tmp = GLib.Path.build_filename (Environment.get_tmp_dir (), "vector-vectorize-%u.png".printf (Random.next_int ()));
             try {
                 var raw_surface = Renderer.image_surface (im, doc);
                 var surface = (Cairo.ImageSurface) raw_surface;

@@ -11,7 +11,7 @@ namespace Singularity.Apps.Vector {
         private Gee.HashMap<string, Node> by_id = new Gee.HashMap<string, Node> ();
         private ListBoxRow? drop_row = null;
         private string? editing = null;
-        private Gdk.ModifierType list_mods = 0;
+        private Sit.ModifierType list_mods = 0;
         private bool dragging = false;
         private Drop drop_zone = Drop.BEFORE;
         private ListBoxRow? press_row = null;
@@ -102,13 +102,13 @@ namespace Singularity.Apps.Vector {
             if (c == null) return;
             if (g != null && g.is_layer) {
                 doc.active_layer = g;
-                if ((list_mods & Gdk.ModifierType.SHIFT_MASK) == 0) c.clear_selection ();
+                if ((list_mods & Sit.ModifierType.SHIFT_MASK) == 0) c.clear_selection ();
                 sync_selection ();
                 return;
             }
             var layer = n.layer ();
             if (layer != null && doc.active_layer != layer) doc.active_layer = layer;
-            if ((list_mods & Gdk.ModifierType.SHIFT_MASK) != 0) c.toggle_selection (n);
+            if ((list_mods & Sit.ModifierType.SHIFT_MASK) != 0) c.toggle_selection (n);
             else c.select_only (n);
             sync_selection ();
         }
@@ -331,7 +331,7 @@ namespace Singularity.Apps.Vector {
             entry.activate.connect (() => finish_rename (n, entry, ref done));
             var keys = new EventControllerKey ();
             keys.key_pressed.connect ((kv, code, state) => {
-                if (kv == Gdk.Key.Escape) {
+                if (kv == Sit.Key.Escape) {
                     done = true;
                     editing = null;
                     rebuild ();
@@ -386,7 +386,7 @@ namespace Singularity.Apps.Vector {
             }
         }
 
-        private bool point_in_list (Gdk.Event ev, out double lx, out double ly) {
+        private bool point_in_list (Sit.Event ev, out double lx, out double ly) {
             lx = ly = 0;
             double ex, ey;
             if (!ev.get_position (out ex, out ey)) return false;
@@ -401,11 +401,11 @@ namespace Singularity.Apps.Vector {
             return true;
         }
 
-        private bool on_raw (Gdk.Event ev) {
+        private bool on_raw (Sit.Event ev) {
             var type = ev.get_event_type ();
             double x, y;
-            if (type == Gdk.EventType.BUTTON_PRESS) {
-                if (((Gdk.ButtonEvent) ev).get_button () != 1 || editing != null) return false;
+            if (type == Sit.EventType.BUTTON_PRESS) {
+                if (((Sit.ButtonEvent) ev).get_button () != 1 || editing != null) return false;
                 if (!point_in_list (ev, out x, out y)) return false;
                 var row = list.get_row_at_y ((int) y);
                 press_row = row;
@@ -428,9 +428,9 @@ namespace Singularity.Apps.Vector {
                 last_press_time = now;
                 return false;
             }
-            if (type == Gdk.EventType.MOTION_NOTIFY) {
+            if (type == Sit.EventType.MOTION_NOTIFY) {
                 if (press_row == null) return false;
-                if ((ev.get_modifier_state () & Gdk.ModifierType.BUTTON1_MASK) == 0) {
+                if ((ev.get_modifier_state () & Sit.ModifierType.BUTTON1_MASK) == 0) {
                     press_row = null;
                     return false;
                 }
@@ -454,7 +454,7 @@ namespace Singularity.Apps.Vector {
                 mark_drop (target, drop_zone);
                 return true;
             }
-            if (type == Gdk.EventType.BUTTON_RELEASE) {
+            if (type == Sit.EventType.BUTTON_RELEASE) {
                 if (!dragging || press_row == null) {
                     press_row = null;
                     return false;
@@ -562,7 +562,7 @@ namespace Singularity.Apps.Vector {
                     Commands.delete_selection (win.canvas);
                 }
             }, "destructive-action");
-            var rect = Gdk.Rectangle ();
+            var rect = Sit.Rectangle ();
             rect.x = (int) x;
             rect.y = (int) y;
             rect.width = rect.height = 1;

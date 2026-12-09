@@ -307,7 +307,7 @@ namespace Singularity.Apps.Vector {
             string[] accels = app.get_accels_for_action ("win." + action);
             if (accels.length == 0) return null;
             uint key;
-            Gdk.ModifierType mods;
+            Sit.ModifierType mods;
             if (!Sit.accelerator_parse (accels[0], out key, out mods)) return null;
             return Sit.accelerator_get_label (key, mods);
         }

@@ -66,7 +66,7 @@ namespace Singularity.Apps.Vector {
                     if (path == null) return;
                     try {
                         Formats.export_svg (doc, path, o);
-                        win.toast (_("Exported %s").printf (Path.get_basename (path)));
+                        win.toast (_("Exported %s").printf (GLib.Path.get_basename (path)));
                     } catch (Error e) {
                         Forms.message (win, _("Can't Export"), e.message);
                     }
@@ -155,7 +155,7 @@ namespace Singularity.Apps.Vector {
                     if (path == null) return;
                     try {
                         Export.save_pdf (doc, path, o);
-                        win.toast (_("Exported %s").printf (Path.get_basename (path)));
+                        win.toast (_("Exported %s").printf (GLib.Path.get_basename (path)));
                     } catch (Error e) {
                         Forms.message (win, _("Can't Export"), e.message);
                     }
@@ -189,7 +189,7 @@ namespace Singularity.Apps.Vector {
                         Gee.List<Node>? only = scope.selected == 2 ? Commands.ordered (win.canvas) : null;
                         var area = scope.selected == 0 ? doc.current_artboard ().rect () : (scope.selected == 1 ? doc.content_bounds () : Export.area_for (doc, -1, only));
                         Export.save_raster (doc, path, area, dpi.value / 96, fmt, transparent.active, only, (int) quality.value, color.selected == 1, aa.active);
-                        win.toast (_("Exported %s").printf (Path.get_basename (path)));
+                        win.toast (_("Exported %s").printf (GLib.Path.get_basename (path)));
                     } catch (Error e) {
                         Forms.message (win, _("Can't Export"), e.message);
                     }
@@ -230,7 +230,7 @@ namespace Singularity.Apps.Vector {
                             Formats.export_svg (doc, path, o);
                             break;
                     }
-                    win.toast (_("Exported %s").printf (Path.get_basename (path)));
+                    win.toast (_("Exported %s").printf (GLib.Path.get_basename (path)));
                 } catch (Error e) {
                     Forms.message (win, _("Can't Export"), e.message);
                 }
@@ -289,7 +289,7 @@ namespace Singularity.Apps.Vector {
                 var area = areas[j];
                 foreach (var fmt in formats) {
                     if (fmt == "svg" || fmt == "pdf") {
-                        string path = Path.build_filename (dir, base_name + "." + fmt);
+                        string path = GLib.Path.build_filename (dir, base_name + "." + fmt);
                         if (fmt == "svg") {
                             var o = new SvgOptions ();
                             o.native = false;
@@ -311,7 +311,7 @@ namespace Singularity.Apps.Vector {
                         if (s == 0.5) suffix = "@0.5x";
                         else if (s != 1) suffix = "@" + ((int) s).to_string () + "x";
                         string ext = fmt == "jpeg" ? "jpg" : fmt;
-                        string path = Path.build_filename (dir, base_name + suffix + "." + ext);
+                        string path = GLib.Path.build_filename (dir, base_name + suffix + "." + ext);
                         Export.save_raster (doc, path, area, s, fmt, transparent, onlys[j]);
                         count++;
                     }

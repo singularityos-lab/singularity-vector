@@ -385,7 +385,7 @@ namespace Singularity.Apps.Vector {
                         Renderer.forget_image ("link:" + p);
                         if (ev != FileMonitorEvent.DELETED) refresh_link (p);
                         if (canvas != null) canvas.queue_draw ();
-                        toast (ev == FileMonitorEvent.DELETED ? _("A linked image is missing: %s").printf (Path.get_basename (p)) : _("Linked image updated: %s").printf (Path.get_basename (p)));
+                        toast (ev == FileMonitorEvent.DELETED ? _("A linked image is missing: %s").printf (GLib.Path.get_basename (p)) : _("Linked image updated: %s").printf (GLib.Path.get_basename (p)));
                     });
                     link_monitors[path] = mon;
                 } catch (Error e) {
@@ -449,7 +449,7 @@ namespace Singularity.Apps.Vector {
 
         public void update_title () {
             if (doc == null) return;
-            string name = doc.path != null ? Path.get_basename (doc.path) : doc.title;
+            string name = doc.path != null ? GLib.Path.get_basename (doc.path) : doc.title;
             set_title ((doc.modified ? "• " : "") + name);
         }
 
@@ -512,7 +512,7 @@ namespace Singularity.Apps.Vector {
             pop.add_css_class ("singularity-app-menu");
             pop.set_parent (canvas);
             pop.has_arrow = false;
-            Gdk.Rectangle r = { (int) x, (int) y, 1, 1 };
+            Sit.Rectangle r = { (int) x, (int) y, 1, 1 };
             pop.pointing_to = r;
             pop.closed.connect (() => Idle.add (() => {
                 pop.unparent ();
@@ -553,7 +553,7 @@ namespace Singularity.Apps.Vector {
                 loaded.modified = false;
                 loaded.clear_history ();
                 if (Formats.is_native (path)) loaded.path = path;
-                else loaded.title = Path.get_basename (path);
+                else loaded.title = GLib.Path.get_basename (path);
                 load_document (loaded);
                 if (Singularity.Runtime.file_history_enabled ()) RecentManager.get_default ().add_item (file.get_uri ());
             } catch (Error e) {
@@ -592,10 +592,10 @@ namespace Singularity.Apps.Vector {
             try {
                 Formats.save_native (doc, target, settings != null ? settings.get_int ("svg-decimals") : 3);
                 doc.path = target;
-                doc.title = Path.get_basename (target);
+                doc.title = GLib.Path.get_basename (target);
                 doc.modified = false;
                 if (Singularity.Runtime.file_history_enabled ()) RecentManager.get_default ().add_item (File.new_for_path (target).get_uri ());
-                add_toast (new Toast (_("Saved as %s").printf (Path.get_basename (target))));
+                add_toast (new Toast (_("Saved as %s").printf (GLib.Path.get_basename (target))));
                 update_title ();
                 return true;
             } catch (Error e) {
@@ -605,7 +605,7 @@ namespace Singularity.Apps.Vector {
         }
 
         public string base_name () {
-            string name = doc.path != null ? Path.get_basename (doc.path) : doc.title;
+            string name = doc.path != null ? GLib.Path.get_basename (doc.path) : doc.title;
             int dot = name.last_index_of (".");
             return dot > 0 ? name.substring (0, dot) : name;
         }

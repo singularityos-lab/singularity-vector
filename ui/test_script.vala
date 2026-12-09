@@ -55,12 +55,12 @@ namespace Singularity.Apps.Vector {
             return Point (double.parse (v[0]), double.parse (v.length > 1 ? v[1] : "0"));
         }
 
-        private static Gdk.ModifierType mods (string[] a, int from) {
-            Gdk.ModifierType m = 0;
+        private static Sit.ModifierType mods (string[] a, int from) {
+            Sit.ModifierType m = 0;
             for (int i = from; i < a.length; i++) {
-                if (a[i] == "shift") m |= Gdk.ModifierType.SHIFT_MASK;
-                if (a[i] == "alt") m |= Gdk.ModifierType.ALT_MASK;
-                if (a[i] == "ctrl") m |= Gdk.ModifierType.CONTROL_MASK;
+                if (a[i] == "shift") m |= Sit.ModifierType.SHIFT_MASK;
+                if (a[i] == "alt") m |= Sit.ModifierType.ALT_MASK;
+                if (a[i] == "ctrl") m |= Sit.ModifierType.CONTROL_MASK;
             }
             return m;
         }
@@ -131,7 +131,7 @@ namespace Singularity.Apps.Vector {
                     c.tool.double_click (pt (a[1]), mods (a, 2));
                     return 300;
                 case "key":
-                    uint keyval = Gdk.keyval_from_name (a[1]);
+                    uint keyval = Sit.keyval_from_name (a[1]);
                     c.tool.key (keyval, mods (a, 2));
                     return 150;
                 case "action":

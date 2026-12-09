@@ -99,10 +99,10 @@ namespace Singularity.Apps.Vector {
         public static void copy (VectorCanvas c, bool cut) {
             if (c.selection.size == 0) return;
             string data = NativeFormat.nodes_to_string (ordered (c), c.doc);
-            var provider = new Gdk.ContentProvider.union ({
-                new Gdk.ContentProvider.for_bytes ("application/x-singularity-vector", new Bytes (data.data)),
-                new Gdk.ContentProvider.for_bytes ("image/svg+xml", new Bytes (SvgWriter.selection_svg (c.doc, ordered (c)).data)),
-                new Gdk.ContentProvider.for_value (data)
+            var provider = new Sit.ContentProvider.union ({
+                new Sit.ContentProvider.for_bytes ("application/x-singularity-vector", new Bytes (data.data)),
+                new Sit.ContentProvider.for_bytes ("image/svg+xml", new Bytes (SvgWriter.selection_svg (c.doc, ordered (c)).data)),
+                new Sit.ContentProvider.for_value (data)
             });
             c.get_clipboard ().set_content (provider);
             if (cut) delete_selection (c);

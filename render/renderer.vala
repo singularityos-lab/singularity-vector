@@ -657,7 +657,7 @@ namespace Singularity.Apps.Vector {
             if (pix == null) return null;
             var surface = new Cairo.ImageSurface (Cairo.Format.ARGB32, pix.width, pix.height);
             var c = new Cairo.Context (surface);
-            Gdk.cairo_set_source_pixbuf (c, pix, 0, 0);
+            Singularity.Imaging.cairo_set_source_pixbuf (c, pix, 0, 0);
             c.paint ();
             image_cache[key] = surface;
             return surface;

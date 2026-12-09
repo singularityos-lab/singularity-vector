@@ -42,7 +42,7 @@ namespace Singularity.Apps.Vector {
             return Point (s.x, s.y);
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             pressed = true;
             var q = canvas.snap (p, current != null ? new Gee.ArrayList<Node>.wrap ({ current }) : null);
             if (current != null && shift (mods)) q = constrain (last_anchor (), q);
@@ -113,7 +113,7 @@ namespace Singularity.Apps.Vector {
             pending_out = null;
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (current == null) return;
             var path = current.path;
             var s = path.segs[path.segs.size - 1];
@@ -141,7 +141,7 @@ namespace Singularity.Apps.Vector {
             doc.changed ();
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             pressed = false;
             if (current == null) return;
             if (closing) {
@@ -170,12 +170,12 @@ namespace Singularity.Apps.Vector {
             doc.commit ();
         }
 
-        public override void motion (Point p, Gdk.ModifierType mods) {
+        public override void motion (Point p, Sit.ModifierType mods) {
             hover = p;
         }
 
-        public override bool key (uint keyval, Gdk.ModifierType mods) {
-            if (keyval == Gdk.Key.Escape || keyval == Gdk.Key.Return || keyval == Gdk.Key.KP_Enter) {
+        public override bool key (uint keyval, Sit.ModifierType mods) {
+            if (keyval == Sit.Key.Escape || keyval == Sit.Key.Return || keyval == Sit.Key.KP_Enter) {
                 bool had = current != null;
                 finish ();
                 return had;
@@ -239,7 +239,7 @@ namespace Singularity.Apps.Vector {
             return p;
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             var q = canvas.snap (p, null);
             for (int i = 0; i < points.length; i++) {
                 if (points[i].distance (p) < canvas.px (6)) {
@@ -275,20 +275,20 @@ namespace Singularity.Apps.Vector {
             doc.commit ();
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (dragging < 0 || current == null) return;
             points[dragging] = p;
             current.path = build (points, corners, false);
             doc.changed ();
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (dragging >= 0) doc.commit ();
             dragging = -1;
         }
 
-        public override bool key (uint keyval, Gdk.ModifierType mods) {
-            if (keyval == Gdk.Key.Escape || keyval == Gdk.Key.Return) {
+        public override bool key (uint keyval, Sit.ModifierType mods) {
+            if (keyval == Sit.Key.Escape || keyval == Sit.Key.Return) {
                 bool had = current != null;
                 current = null;
                 points = {};
@@ -326,12 +326,12 @@ namespace Singularity.Apps.Vector {
             base (id, label, icon, key);
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             samples.clear ();
             samples.add (p);
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (samples.size == 0 || samples[samples.size - 1].distance (p) > canvas.px (0.75)) samples.add (p);
         }
 
@@ -344,7 +344,7 @@ namespace Singularity.Apps.Vector {
             return path;
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (samples.size < 2) {
                 samples.clear ();
                 return;
@@ -458,13 +458,13 @@ namespace Singularity.Apps.Vector {
             base (kind, label, icon, key);
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             start = canvas.snap (p, null);
             current = start;
             node = null;
         }
 
-        private void update (Gdk.ModifierType mods) {
+        private void update (Sit.ModifierType mods) {
             if (node == null) {
                 node = new PathNode ();
                 node.live = new LiveShape ();
@@ -516,13 +516,13 @@ namespace Singularity.Apps.Vector {
             doc.changed ();
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             current = canvas.snap (p, node != null ? new Gee.ArrayList<Node>.wrap ({ node }) : null);
             if (node == null && start.distance (current) < canvas.px (3)) return;
             update (mods);
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (node == null) {
                 exact_requested (id, start);
                 return;
@@ -571,13 +571,13 @@ namespace Singularity.Apps.Vector {
             return "text";
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             start = p;
             current = p;
             dragging = true;
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             current = p;
         }
 
@@ -590,7 +590,7 @@ namespace Singularity.Apps.Vector {
             return t;
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             dragging = false;
             var r = Rect.from_points (start.x, start.y, p.x, p.y);
             if (r.w > canvas.px (8) && r.h > canvas.px (8)) {

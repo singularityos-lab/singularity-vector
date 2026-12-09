@@ -56,17 +56,17 @@ namespace Singularity.Apps.Vector {
         }
 
         public static Gdk.Pixbuf to_pixbuf (Cairo.ImageSurface s) {
-            return Gdk.pixbuf_get_from_texture (texture (s));
+            return Singularity.Imaging.pixbuf_from_texture (texture (s));
         }
 
-        public static Gdk.Texture texture (Cairo.ImageSurface s) {
+        public static Sit.Texture texture (Cairo.ImageSurface s) {
             s.flush ();
             int w = s.get_width (), h = s.get_height (), stride = s.get_stride ();
             unowned uint8[] data = s.get_data ();
             data.length = stride * h;
             var copy = new uint8[stride * h];
             Memory.copy (copy, data, stride * h);
-            return new Gdk.MemoryTexture (w, h, Gdk.MemoryFormat.B8G8R8A8_PREMULTIPLIED, new Bytes (copy), stride);
+            return new Sit.MemoryTexture (w, h, Sit.MemoryFormat.B8G8R8A8_PREMULTIPLIED, new Bytes (copy), stride);
         }
 
         public static void save_raster (VectorDocument doc, string path, Rect area, double scale, string format, bool transparent, Gee.List<Node>? only = null, int quality = 92, bool cmyk = false, bool antialias = true) throws Error {

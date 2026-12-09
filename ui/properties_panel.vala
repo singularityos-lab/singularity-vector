@@ -268,7 +268,7 @@ namespace Singularity.Apps.Vector {
         private void build_specific (Node n) {
             var pn = n as PathNode;
             if (pn != null && pn.live != null) build_live (pn);
-            if (pn != null && pn.live == null && PathOps.anchors (pn.path).size > 1) build_corners (pn);
+            if (pn != null && pn.live == null && Singularity.Vector.PathOps.anchors (pn.path).size > 1) build_corners (pn);
             var tn = n as TextNode;
             if (tn != null) build_text (tn);
             var bl = n as BlendNode;
@@ -394,7 +394,7 @@ namespace Singularity.Apps.Vector {
             if (building) return;
             doc.begin (_("Live Corners"));
             var sel = canvas.anchors.has_key (pn) ? canvas.anchors[pn] : null;
-            foreach (int a in PathOps.anchors (pn.path)) {
+            foreach (int a in Singularity.Vector.PathOps.anchors (pn.path)) {
                 if (sel != null && sel.size > 0 && !sel.contains (a)) continue;
                 if (radius <= 0) {
                     pn.corners.unset (a);

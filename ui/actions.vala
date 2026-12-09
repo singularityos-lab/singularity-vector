@@ -47,7 +47,7 @@ namespace Singularity.Apps.Vector {
             add (win, "paste-in-place", (w) => Commands.paste (w.canvas, "place"));
             add (win, "duplicate", (w) => Commands.duplicate (w.canvas));
             add (win, "delete", (w) => {
-                if (w.canvas.tool.key (Gdk.Key.Delete, 0)) return;
+                if (w.canvas.tool.key (Sit.Key.Delete, 0)) return;
                 Commands.delete_selection (w.canvas);
             });
             add (win, "select-all", (w) => Commands.select_all (w.canvas));

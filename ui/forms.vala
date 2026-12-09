@@ -123,7 +123,7 @@ namespace Singularity.Apps.Vector {
 
         public static ColorPickerButton color (PreferencesGroup g, string title, Ink ink) {
             var row = new ActionRow (title);
-            var rgba = Gdk.RGBA ();
+            var rgba = Sit.RGBA ();
             rgba.red = (float) ink.r;
             rgba.green = (float) ink.g;
             rgba.blue = (float) ink.b;
@@ -135,12 +135,12 @@ namespace Singularity.Apps.Vector {
             return b;
         }
 
-        public static Ink ink_of (Gdk.RGBA c) {
+        public static Ink ink_of (Sit.RGBA c) {
             return new Ink.rgb (c.red, c.green, c.blue);
         }
 
-        public static Gdk.RGBA rgba (Ink ink) {
-            var c = Gdk.RGBA ();
+        public static Sit.RGBA rgba (Ink ink) {
+            var c = Sit.RGBA ();
             c.red = (float) ink.r;
             c.green = (float) ink.g;
             c.blue = (float) ink.b;

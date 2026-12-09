@@ -11,7 +11,7 @@ namespace Singularity.Apps.Vector {
             base.startup ();
             about_version = "0.2.0";
             about_license = _("GNU General Public License, version 3 only");
-            var theme = IconTheme.get_for_display (Gdk.Display.get_default ());
+            var theme = IconTheme.get_for_display (Sit.Display.get_default ());
             theme.add_resource_path ("/dev/sinty/vector/icons");
             Singularity.Application.add_app_css (CSS);
             var quit = new SimpleAction ("quit", null);

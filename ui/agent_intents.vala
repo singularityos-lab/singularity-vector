@@ -136,7 +136,7 @@ namespace Singularity.Apps.Vector {
 
         private static Paint paint (string hex) throws Error {
             if (hex == "none") return new Paint ();
-            Gdk.RGBA rgba = Gdk.RGBA ();
+            Sit.RGBA rgba = Sit.RGBA ();
             if (!rgba.parse (hex)) throw new IOError.INVALID_ARGUMENT ("%s is not a colour", hex);
             return new Paint.hex ("#%02x%02x%02x".printf ((uint) (rgba.red * 255), (uint) (rgba.green * 255), (uint) (rgba.blue * 255)));
         }

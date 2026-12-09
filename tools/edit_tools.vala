@@ -11,7 +11,7 @@ namespace Singularity.Apps.Vector {
             return true;
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             var pn = canvas.hit_leaf (p) as PathNode;
             if (pn == null) return;
             var h = PathOps.nearest (pn.render_path (), p, canvas.px (6));
@@ -51,16 +51,16 @@ namespace Singularity.Apps.Vector {
             base ("knife", _("Knife"), "vector-knife-symbolic", "");
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             trail = { p };
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             trail += alt (mods) && trail.length > 0 ? constrain (trail[0], p) : p;
             if (alt (mods)) trail = { trail[0], trail[trail.length - 1] };
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (trail.length < 2) return;
             var cut = PathOps.polygon_path (trail, false);
             var targets = new Gee.ArrayList<PathNode> ();
@@ -119,15 +119,15 @@ namespace Singularity.Apps.Vector {
             base ("eraser", _("Eraser"), "vector-eraser-symbolic", "shift+e");
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             trail = { p };
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             trail += p;
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (trail.length < 1) return;
             double[] widths = new double[trail.length];
             for (int i = 0; i < trail.length; i++) widths[i] = size;
@@ -214,24 +214,24 @@ namespace Singularity.Apps.Vector {
             faces = null;
         }
 
-        public override void motion (Point p, Gdk.ModifierType mods) {
+        public override void motion (Point p, Sit.ModifierType mods) {
             if (faces == null) prepare ();
             hover = PlanarFaces.face_at (faces, p);
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             if (faces == null) prepare ();
             picked.clear ();
             var f = PlanarFaces.face_at (faces, p);
             if (f != null) picked.add (f);
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             var f = PlanarFaces.face_at (faces, p);
             if (f != null && !picked.contains (f)) picked.add (f);
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (picked.size == 0) return;
             var removal = alt (mods);
             var parts = new Gee.ArrayList<PathData> ();
@@ -314,12 +314,12 @@ namespace Singularity.Apps.Vector {
             return null;
         }
 
-        public override void motion (Point p, Gdk.ModifierType mods) {
+        public override void motion (Point p, Sit.ModifierType mods) {
             var g = group_at (p);
             hover = g != null ? PlanarFaces.face_at (g.faces (), p) : null;
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             var g = group_at (p);
             if (g == null) {
                 if (canvas.selection.size == 0) return;
@@ -360,7 +360,7 @@ namespace Singularity.Apps.Vector {
             return f;
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             start = p;
             var l = layer ();
             if (l == null) return;
@@ -445,7 +445,7 @@ namespace Singularity.Apps.Vector {
             return Interpolate.ink (a.color, b.color, span > 0 ? (t - a.offset) / span : 0);
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             var l = layer ();
             if (l == null || dragging < 0) return;
             if (dragging >= 100) {
@@ -473,7 +473,7 @@ namespace Singularity.Apps.Vector {
             doc.changed ();
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (dragging >= 0) {
                 var l = layer ();
                 if (l != null) l.paint.gradient.sort ();
@@ -543,7 +543,7 @@ namespace Singularity.Apps.Vector {
             base ("mesh", _("Mesh"), "vector-mesh-symbolic", "u");
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             last = p;
             MeshNode? mesh = null;
             foreach (var n in canvas.selection) {
@@ -591,14 +591,14 @@ namespace Singularity.Apps.Vector {
             return active.at (vr, vc);
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (active == null || vr < 0) return;
             active.move_vertex (vr, vc, p.x - last.x, p.y - last.y);
             last = p;
             doc.changed ();
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (active != null && vr >= 0) doc.commit ();
         }
 
@@ -631,7 +631,7 @@ namespace Singularity.Apps.Vector {
             return pn.first_stroke ();
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             var pn = canvas.hit_leaf (p) as PathNode;
             if (pn == null) return;
             var s = stroke_of (pn);
@@ -667,7 +667,7 @@ namespace Singularity.Apps.Vector {
             }
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (target == null || point_index < 0) return;
             var s = stroke_of (target);
             var path = target.render_path ();
@@ -687,12 +687,12 @@ namespace Singularity.Apps.Vector {
             doc.changed ();
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (target != null) doc.commit ();
             target = null;
         }
 
-        public override bool key (uint keyval, Gdk.ModifierType mods) {
+        public override bool key (uint keyval, Sit.ModifierType mods) {
             return false;
         }
     }
@@ -702,7 +702,7 @@ namespace Singularity.Apps.Vector {
             base ("eyedropper", _("Eyedropper"), "vector-eyedropper-symbolic", "i");
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             var hit = canvas.hit_leaf (p);
             if (hit == null) return;
             if (canvas.selection.size == 0 || shift (mods)) {
@@ -747,7 +747,7 @@ namespace Singularity.Apps.Vector {
             first = null;
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             var hit = canvas.hit_root (p);
             if (hit == null) {
                 first = null;
@@ -787,7 +787,7 @@ namespace Singularity.Apps.Vector {
             return Point (b.cx (), b.cy ());
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             if (canvas.selection.size == 0) {
                 var hit = canvas.hit_root (p);
                 if (hit != null) canvas.select_only (hit);
@@ -800,11 +800,11 @@ namespace Singularity.Apps.Vector {
             doc.begin (label);
         }
 
-        public override void double_click (Point p, Gdk.ModifierType mods) {
+        public override void double_click (Point p, Sit.ModifierType mods) {
             origin = p;
         }
 
-        private Cairo.Matrix matrix (Point p, Gdk.ModifierType mods) {
+        private Cairo.Matrix matrix (Point p, Sit.ModifierType mods) {
             var c = center ();
             switch (id) {
                 case "rotate":
@@ -823,7 +823,7 @@ namespace Singularity.Apps.Vector {
             }
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (!active) return;
             var m = matrix (p, mods);
             for (int i = 0; i < canvas.selection.size; i++) {
@@ -834,7 +834,7 @@ namespace Singularity.Apps.Vector {
             doc.changed ();
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (!active) return;
             active = false;
             if (start.distance (p) < canvas.px (2)) {
@@ -889,7 +889,7 @@ namespace Singularity.Apps.Vector {
             base ("artboard", _("Artboard"), "vector-artboard-symbolic", "shift+o");
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             start = p;
             current = p;
             for (int i = doc.artboards.size - 1; i >= 0; i--) {
@@ -926,7 +926,7 @@ namespace Singularity.Apps.Vector {
             creating = true;
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             current = canvas.snap (p, null);
             if (moving == null) return;
             var r = start_rect;
@@ -949,7 +949,7 @@ namespace Singularity.Apps.Vector {
             doc.changed ();
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (moving != null) {
                 doc.commit ();
                 doc.structure_changed ();
@@ -969,8 +969,8 @@ namespace Singularity.Apps.Vector {
             }
         }
 
-        public override bool key (uint keyval, Gdk.ModifierType mods) {
-            if ((keyval == Gdk.Key.Delete || keyval == Gdk.Key.BackSpace) && doc.artboards.size > 1) {
+        public override bool key (uint keyval, Sit.ModifierType mods) {
+            if ((keyval == Sit.Key.Delete || keyval == Sit.Key.BackSpace) && doc.artboards.size > 1) {
                 doc.begin (_("Delete Artboard"));
                 doc.artboards.remove_at (doc.active_artboard.clamp (0, doc.artboards.size - 1));
                 doc.active_artboard = 0;
@@ -1098,7 +1098,7 @@ namespace Singularity.Apps.Vector {
             }
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             start = p;
             var vps = Perspective.vanishing_points (doc.perspective);
             for (int i = 0; i < vps.length; i++) {
@@ -1114,7 +1114,7 @@ namespace Singularity.Apps.Vector {
             current_u = start_u;
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (vp_drag >= 0) {
                 var pg = doc.perspective;
                 if (pg.points == 1) {
@@ -1135,7 +1135,7 @@ namespace Singularity.Apps.Vector {
             if (plane != null) current_u = Warp.project (plane.inv, p);
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (vp_drag >= 0) {
                 vp_drag = -1;
                 doc.commit ();
@@ -1194,7 +1194,7 @@ namespace Singularity.Apps.Vector {
             return doc.symbols.size > 0 ? doc.symbols[0].id : "";
         }
 
-        public override void press (Point p, Gdk.ModifierType mods) {
+        public override void press (Point p, Sit.ModifierType mods) {
             made.clear ();
             if (current_symbol () == "") return;
             doc.begin (_("Spray Symbols"));
@@ -1223,7 +1223,7 @@ namespace Singularity.Apps.Vector {
             doc.changed ();
         }
 
-        public override void drag (Point p, Gdk.ModifierType mods) {
+        public override void drag (Point p, Sit.ModifierType mods) {
             if (made.size == 0) return;
             if (p.distance (last) > density) {
                 spray (p);
@@ -1231,7 +1231,7 @@ namespace Singularity.Apps.Vector {
             }
         }
 
-        public override void release (Point p, Gdk.ModifierType mods) {
+        public override void release (Point p, Sit.ModifierType mods) {
             if (made.size == 0) return;
             {
                 var group = new GroupNode ();

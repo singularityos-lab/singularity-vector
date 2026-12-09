@@ -39,7 +39,7 @@ namespace Singularity.Apps.Vector {
         public DrawStyle style = new DrawStyle ();
         public Gee.ArrayList<SnapHint> hints = new Gee.ArrayList<SnapHint> ();
         public Point pointer = Point (0, 0);
-        public Gdk.ModifierType mods = 0;
+        public Sit.ModifierType mods = 0;
         private Tool? held_tool = null;
         private bool space_down = false;
         private double drag_start_x;
@@ -100,9 +100,9 @@ namespace Singularity.Apps.Vector {
             var scroll = new Sit.EventControllerScroll (Sit.EventControllerScrollFlags.BOTH_AXES);
             scroll.scroll.connect ((dx, dy) => {
                 var state = scroll.get_current_event_state ();
-                if ((state & Gdk.ModifierType.CONTROL_MASK) != 0) {
+                if ((state & Sit.ModifierType.CONTROL_MASK) != 0) {
                     zoom_at (pointer, dy < 0 ? 1.15 : 1 / 1.15);
-                } else if ((state & Gdk.ModifierType.SHIFT_MASK) != 0) {
+                } else if ((state & Sit.ModifierType.SHIFT_MASK) != 0) {
                     ox += dy * 30 / zoom;
                 } else {
                     ox += dx * 30 / zoom;
@@ -125,7 +125,7 @@ namespace Singularity.Apps.Vector {
             keys.key_pressed.connect (on_key);
             keys.key_released.connect ((keyval, code, state) => {
                 mods = state;
-                if (keyval == Gdk.Key.space && space_down) {
+                if (keyval == Sit.Key.space && space_down) {
                     space_down = false;
                     if (held_tool != null) {
                         set_tool_object (held_tool);
@@ -546,7 +546,7 @@ namespace Singularity.Apps.Vector {
             if (!(tool is SelectTool) && !(tool is DirectTool)) {
                 foreach (var gd in doc.guides) {
                     double d = gd.vertical ? (gd.pos - p.x).abs () : (gd.pos - p.y).abs ();
-                    if (d < px (3) && tool is HandTool == false && (mods & Gdk.ModifierType.ALT_MASK) != 0) {
+                    if (d < px (3) && tool is HandTool == false && (mods & Sit.ModifierType.ALT_MASK) != 0) {
                         moving_guide = gd;
                         dragging_guide = true;
                         return;
@@ -608,9 +608,9 @@ namespace Singularity.Apps.Vector {
             queue_draw ();
         }
 
-        private bool on_key (uint keyval, uint code, Gdk.ModifierType state) {
+        private bool on_key (uint keyval, uint code, Sit.ModifierType state) {
             mods = state;
-            if (keyval == Gdk.Key.space && !space_down && !(tool is TextTool && ((TextTool) tool).editing)) {
+            if (keyval == Sit.Key.space && !space_down && !(tool is TextTool && ((TextTool) tool).editing)) {
                 space_down = true;
                 if (!(tool is HandTool)) {
                     held_tool = tool;
@@ -622,9 +622,9 @@ namespace Singularity.Apps.Vector {
                 queue_draw ();
                 return true;
             }
-            bool ctrl = (state & Gdk.ModifierType.CONTROL_MASK) != 0;
-            bool shift = (state & Gdk.ModifierType.SHIFT_MASK) != 0;
-            bool alt_key = (state & Gdk.ModifierType.ALT_MASK) != 0;
+            bool ctrl = (state & Sit.ModifierType.CONTROL_MASK) != 0;
+            bool shift = (state & Sit.ModifierType.SHIFT_MASK) != 0;
+            bool alt_key = (state & Sit.ModifierType.ALT_MASK) != 0;
             if (!ctrl && !alt_key) {
                 string? id = tool_for_key (keyval, shift);
                 if (id != null) {
@@ -632,17 +632,17 @@ namespace Singularity.Apps.Vector {
                     return true;
                 }
                 switch (keyval) {
-                    case Gdk.Key.Delete:
-                    case Gdk.Key.BackSpace:
+                    case Sit.Key.Delete:
+                    case Sit.Key.BackSpace:
                         key_command ("delete");
                         return true;
-                    case Gdk.Key.d:
+                    case Sit.Key.d:
                         key_command ("default-colors");
                         return true;
-                    case Gdk.Key.slash:
+                    case Sit.Key.slash:
                         key_command ("fill-none");
                         return true;
-                    case Gdk.Key.X:
+                    case Sit.Key.X:
                         key_command ("swap-fill-stroke");
                         return true;
                 }
@@ -650,11 +650,11 @@ namespace Singularity.Apps.Vector {
             double step = nudge * (shift ? 10 : 1);
             double dx = 0, dy = 0;
             switch (keyval) {
-                case Gdk.Key.Left: dx = -step; break;
-                case Gdk.Key.Right: dx = step; break;
-                case Gdk.Key.Up: dy = -step; break;
-                case Gdk.Key.Down: dy = step; break;
-                case Gdk.Key.Escape:
+                case Sit.Key.Left: dx = -step; break;
+                case Sit.Key.Right: dx = step; break;
+                case Sit.Key.Up: dy = -step; break;
+                case Sit.Key.Down: dy = step; break;
+                case Sit.Key.Escape:
                     if (isolation != null) {
                         isolation = null;
                         queue_draw ();
@@ -684,9 +684,9 @@ namespace Singularity.Apps.Vector {
         public signal void key_command (string action);
 
         private static string? tool_for_key (uint keyval, bool shift) {
-            string key = Gdk.keyval_name (Gdk.keyval_to_lower (keyval)) ?? "";
-            if (keyval == Gdk.Key.asciitilde) return "curvature";
-            if (keyval == Gdk.Key.backslash) return "line";
+            string key = Sit.keyval_name (Sit.keyval_to_lower (keyval)) ?? "";
+            if (keyval == Sit.Key.asciitilde) return "curvature";
+            if (keyval == Sit.Key.backslash) return "line";
             if (shift) {
                 switch (key) {
                     case "b": return "blob";
