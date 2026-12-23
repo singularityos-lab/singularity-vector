@@ -714,8 +714,10 @@ struct TestScript implements cells.Handle<TestScript> {
         if subject == "close-dialogs" {
             const app = values.Must(self.Win().base().Window.GetApplication())
             const mine = self.Win().base().Window.Id()
-            for w in app.GetWindows() {
-                if w.Id() != mine { w.Close() }
+            var windows = app.GetWindows()
+            while true {
+                const w = windows.PopFront() else { break }
+                if w.Id().Slot != mine.Slot || w.Id().Generation != mine.Generation { w.Close() }
             }
             return .Ok(300)
         }

@@ -726,7 +726,7 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
             if owner.Building() return
             const chosen = fb.GetFontDesc() else { return }
             const family = chosen.GetFamily()
-            owner.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(family) {
+            owner.ApplyChar(NewCharEdit(fn(s CharStyle) void capture($family) {
                 s.SetFamily(family)
             }))
         })
@@ -823,9 +823,9 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
             const owner13 = self.Clone()
             const tag2 = strings.Copy(tag)
             discard sw.OnNotify("active", fn() void capture($owner13, $tag2, sw) {
-                const tag2 = strings.Copy(tag2)
-                owner13.ApplyChar(NewCharEdit(fn(s CharStyle) void capture($tag2, sw) {
-                    s.SetFeatures(PropertiesPanelSetFeature(s.Features(), tag2, sw.GetActive(), tag2 == "liga"))
+                const held = strings.Copy(tag2)
+                owner13.ApplyChar(NewCharEdit(fn(s CharStyle) void capture($held, sw) {
+                    s.SetFeatures(PropertiesPanelSetFeature(s.Features(), held, sw.GetActive(), held == "liga"))
                 }))
             })
             i += 1
@@ -1411,7 +1411,8 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         })
         var dashText = ""
         for d in sl.Dashes().Items() {
-            dashText += ("" if dashText == "" else " ") + UnitsFormat(d)
+            const gap = "" if dashText == "" else " "
+            dashText += gap + UnitsFormat(d)
         }
         const dash = FormsEntry(s, Tr("Dashes"), dashText)
         dash.SetPlaceholderText(Tr("for example 12 6"))

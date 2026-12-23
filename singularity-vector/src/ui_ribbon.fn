@@ -358,11 +358,12 @@ struct VectorRibbon implements cells.Handle<VectorRibbon> {
 
     fn ShortcutFor(self, actionValue String) Option<String> {
         const app = sit.ApplicationGetDefault() else { return .None }
-        const accels = app.GetAccelsForAction("win." + actionValue)
+        var accels = app.GetAccelsForAction("win." + actionValue)
         if accels.Len() == 0 return .None
         var key u32 = 0
         var mods u32 = 0
-        const found = sit.AcceleratorParse(accels.At(0))
+        const first = accels.At(0, fn(value String) String { strings.Copy(value) }) else { return .None }
+        const found = sit.AcceleratorParse(first)
         match found {
             Some(place): {
                 key = place.AcceleratorKey
@@ -382,7 +383,7 @@ struct VectorRibbon implements cells.Handle<VectorRibbon> {
                 const chosen = fn(parameter appcore.Variant) void capture($owner) {
                     owner.Sync()
                 }
-                discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+                discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(actionParameter(value)) })
             }
         }
     }

@@ -62,10 +62,22 @@ extern c fn give(value String) void as star_burst_give
 extern c fn runBurst(host *const void, problem *void) i32 as star_burst_run
 extern c fn freeText(memory *void) void as star_burst_release
 
-extern c fn commandId() *const u8 as vector_command_id { cString("star-burst") }
+extern c fn commandId() *const u8 as vector_command_id {
+    // SAFETY: the text is a constant of the program.
+    unsafe { return cString("star-burst") }
+}
 
-extern c fn commandTitle() *const u8 as vector_command_title { cString("Star Burst") }
+extern c fn commandTitle() *const u8 as vector_command_title {
+    // SAFETY: the text is a constant of the program.
+    unsafe { return cString("Star Burst") }
+}
 
-extern c fn commandRun(host *const void, problem *void) i32 as vector_command_run { runBurst(host, problem) }
+extern c fn commandRun(host *const void, problem *void) i32 as vector_command_run {
+    // SAFETY: the host owns both pointers for the whole call.
+    unsafe { return runBurst(host, problem) }
+}
 
-extern c fn release(memory *void) void as vector_plugin_release { freeText(memory) }
+extern c fn release(memory *void) void as vector_plugin_release {
+    // SAFETY: the host gives back memory this library allocated.
+    unsafe { freeText(memory) }
+}

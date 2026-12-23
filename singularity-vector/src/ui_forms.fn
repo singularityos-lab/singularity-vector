@@ -379,13 +379,11 @@ fn chosenFile($outcome Result<String, sit.DialogError>) Result<platform.File, va
     match outcome {
         Ok(uri): .Ok(platform.FileForUri(uri))
         Err(problem): {
-            const dismissed = match problem {
-                Dismissed: true
-                Failed(message): false
-                Cancelled: false
+            const message = sit.DialogErrorMessage(problem)
+            match problem {
+                Dismissed: .Ok(platform.NoFile())
+                _: .Err(values.NewFault("GLib.IOError.FAILED", message))
             }
-            if dismissed return .Ok(platform.NoFile())
-            .Err(values.NewFault("GLib.IOError.FAILED", sit.DialogErrorMessage(problem)))
         }
     }
 }

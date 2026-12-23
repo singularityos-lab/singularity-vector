@@ -192,15 +192,15 @@ fn CommandsPaste(c VectorCanvas, mode String) void {
     fibers.Start(fn() void capture(clip, $mime2, $c2, $mode2) {
         var failure Option<values.Fault> = .None
         while true {
-            const bytes = readClipboardBytes(clip, mime2.Get()) else fault {
+            const payload = readClipboardBytes(clip, mime2.Get()) else fault {
                 failure = .Some(fault)
                 break
             }
             if strings.StartsWith(mime2.Get(), "image/") && mime2.Get() != "image/svg+xml" {
-                CommandsPasteImage(c2, bytes, mime2.Get())
+                CommandsPasteImage(c2, payload, mime2.Get())
                 return
             }
-            const text = cells.Substring(bytes.Text(), 0, values.IntOfI64(i64.From(bytes.Size())))
+            const text = cells.Substring(payload.Text(), 0, values.IntOfI64(i64.From(payload.Size())))
             if strings.Equal(mime2.Get(), DrawExchangeDrawMime()) {
                 const nodes = DrawExchangeNodesFromDraw(text, c2.Doc())
                 if !nodes.IsNull() {

@@ -668,7 +668,7 @@ fn freshPaintEditor() PaintEditor {
 
 fn NewPaintEditor(win VectorWindow, paint Paint, stroke bool, title Option<String>) PaintEditor {
     const made = freshPaintEditor()
-    made.base().SetTitle(cells.OrEmpty(values.EitherText(title, .Some(Tr("Stroke")) if stroke else .Some(Tr("Fill")))))
+    made.base().SetTitle(cells.OrEmpty(title) if title.IsSome() else (Tr("Stroke") if stroke else Tr("Fill")))
     made.SetWin(win.Clone())
     made.SetPaint(paint.Copy())
     made.SetStroke(stroke)

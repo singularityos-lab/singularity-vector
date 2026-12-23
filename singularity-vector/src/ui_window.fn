@@ -13,6 +13,7 @@ import sinty.values
 import sit
 import std.format
 import std.text as strings
+import texts
 
 struct thenData {
     run fn() void
@@ -45,6 +46,13 @@ struct weakVectorWindow {
     fn Clone(self) weakVectorWindow { weakVectorWindow { native = self.native cell = self.cell.Clone() } }
 
     fn Get(self) VectorWindow { VectorWindow { native = self.native cell = self.cell.Get() } }
+}
+
+fn copyBar(bar Option<sinty.ChipBar>) Option<sinty.ChipBar> {
+    match bar {
+        Some(found): .Some(found.Clone())
+        None: .None
+    }
 }
 
 struct vectorWindowData {
@@ -115,9 +123,9 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
 
     fn SetCanvasOverlay(self, value sit.Overlay) void { self.cell.Edit(fn(&data vectorWindowData) void capture(value) { data.canvasOverlay = .Some(value) }) }
 
-    fn ArtboardBar(self) sinty.ChipBar { cells.Read(self.cell, fn(data vectorWindowData) sinty.ChipBar { values.Must(data.artboardBar) }) }
+    fn ArtboardBar(self) sinty.ChipBar { cells.Read(self.cell, fn(data vectorWindowData) sinty.ChipBar { values.Must(copyBar(data.artboardBar)) }) }
 
-    fn SetArtboardBar(self, value sinty.ChipBar) void { self.cell.Edit(fn(&data vectorWindowData) void capture(value) { data.artboardBar = .Some(value) }) }
+    fn SetArtboardBar(self, value sinty.ChipBar) void { self.cell.Edit(fn(&data vectorWindowData) void capture(value) { data.artboardBar = .Some(value.Clone()) }) }
 
     fn Status(self) sit.Label { cells.Read(self.cell, fn(data vectorWindowData) sit.Label { values.Must(data.status) }) }
 
@@ -277,10 +285,11 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
             owner3.Doc().EmitStructureChanged()
         })
         const owner4 = self.Clone()
-        discard self.ArtboardBar().OnReordered(fn(ids cells.List<String>) void capture($owner4) {
+        discard self.ArtboardBar().OnReordered(fn(ids texts.List) void capture($owner4) {
             owner4.Doc().Begin(Tr("Reorder Artboards"))
             const list = cells.Handles<Artboard>()
-            for id in ids.Items() {
+            for at in range(0, ids.Len(), 1) {
+                const id = ids.At(at)
                 for a in owner4.Doc().Artboards().Items() {
                     if strings.Equal(a.IdValue(), id) {
                         list.Add(a.Clone())
@@ -847,7 +856,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         if !self.TextEditor().IsNull() {
             self.TextEditor().Finish()
         }
-        var target = .None if saveAs else self.Doc().Path()
+        var target Option<String> = .None if saveAs else self.Doc().Path()
         if target.IsNone() {
             const dialog = sit.NewFileDialog()
             dialog.SetTitle(Tr("Save Illustration"))

@@ -3,6 +3,7 @@ package main
 import sinty
 import sinty.appcore
 import sinty.cells
+import sinty.collections as col
 import sinty.fibers
 import sinty.i18n
 import sinty.jsondoc
@@ -326,7 +327,9 @@ fn VectorizerRunCommand(doc VectorDocument, im ImageNode, command String) Result
             break
         }
         const full = cells.Texts()
-        for argument in parsed { full.Add(strings.Copy(argument)) }
+        for at in range(0, parsed.Len(), 1) {
+            full.Add(col.TextAt(parsed, at))
+        }
         full.Add(strings.Copy(tmp))
         var stdoutText Option<String> = .None
         var stderrText Option<String> = .None
