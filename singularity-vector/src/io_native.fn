@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.jsondoc
 import sinty.numeric
 import sinty.shapes
@@ -1082,10 +1081,10 @@ fn NativeFormatAssetUsed(d VectorDocument, id String) bool {
 
 fn NativeFormatDocumentIn(d VectorDocument, o jsondoc.Object, withAssets bool) Result<bool, values.Fault> {
     if NativeFormatStr(o, "format", "") != "singularity-vector" {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("This is not a Vector document.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("This is not a Vector document.")))
     }
     if NativeFormatNum(o, "version", 0.0) > f64.From(NativeFormatVersion()) {
-        return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Tr("This Vector document was made by a newer version.")))
+        return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", Tr("This Vector document was made by a newer version.")))
     }
     d.SetTitle(NativeFormatStr(o, "title", d.Title()))
     d.SetUnits(NativeFormatStr(o, "units", "px"))
@@ -1102,7 +1101,7 @@ fn NativeFormatDocumentIn(d VectorDocument, o jsondoc.Object, withAssets bool) R
         const ao = e.GetObject()
         const r = NativeFormatNumbersIn(ao, "rect")
         if r.Size() < 4 || !(r.At(2) > 0.0) || !(r.At(3) > 0.0) || !numeric.IsFinite(r.At(0)) || !numeric.IsFinite(r.At(1)) {
-            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("An artboard has invalid dimensions.")))
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("An artboard has invalid dimensions.")))
         }
         const a = NewArtboard(NativeFormatStr(ao, "name", ""), r.At(0), r.At(1), r.At(2), r.At(3))
         a.SetIdValue(NativeFormatStr(ao, "id", ""))
@@ -1113,7 +1112,7 @@ fn NativeFormatDocumentIn(d VectorDocument, o jsondoc.Object, withAssets bool) R
         d.Artboards().Add(a.Clone())
     }
     if d.Artboards().Size() == 0 {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The document has no artboards.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("The document has no artboards.")))
     }
     d.Layers().Clear()
     for e2 in NativeFormatArr(o, "layers").GetElements().Items() {
@@ -1271,7 +1270,7 @@ fn NativeFormatParse(text String) Result<VectorDocument, values.Fault> {
     const got = parser.LoadFromData(text) else fault { return .Err(fault) }
     const root = parser.GetRoot()
     if root.IsNull() || root.GetNodeType() != jsondoc.NodeType.Object {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The document root is invalid.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("The document root is invalid.")))
     }
     const d = NewVectorDocument()
     const done = NativeFormatDocumentIn(d, root.GetObject(), true) else fault { return .Err(fault) }
@@ -1367,7 +1366,7 @@ fn NativeFormatNodesFromString(text String, d VectorDocument) Result<cells.List<
     const got = parser.LoadFromData(text) else fault { return .Err(fault) }
     const root = parser.GetRoot().GetObject()
     if NativeFormatStr(root, "format", "") != "singularity-vector-clip" {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The clipboard does not contain Vector artwork.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("The clipboard does not contain Vector artwork.")))
     }
     for e in NativeFormatArr(root, "assets").GetElements().Items() {
         const ao = e.GetObject()

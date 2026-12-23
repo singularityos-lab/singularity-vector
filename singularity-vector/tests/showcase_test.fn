@@ -1,0 +1,373 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+
+fn filled(p shapes.PathData, fill String) PathNode {
+    const n = NewPathNodeWithPath(p)
+    n.base.Appearance().Add(NewPaintLayerFill(NewPaintHex(fill)))
+    n
+}
+
+fn drawn(p shapes.PathData, fill String, stroke String, width f64) PathNode {
+    const n = filled(p, fill)
+    n.base.Appearance().Add(NewPaintLayerLine(NewPaintHex(stroke), width))
+    n
+}
+
+fn label(value String, x f64, y f64) VectorNode {
+    const t = NewTextNode()
+    t.SetText(value)
+    t.Style().SetSize(13.0)
+    t.SetMatrix(TransformsTranslate(x, y))
+    t.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#333333")))
+    t.base.Clone()
+}
+
+fn outlined(p shapes.PathData) VectorNode {
+    const n = NewPathNodeWithPath(p)
+    n.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#222222"), 2.0))
+    n.base.Clone()
+}
+
+fn segment(x1 f64, y1 f64, x2 f64, y2 f64) shapes.PathData {
+    const p = shapes.NewPathData()
+    p.MoveTo(x1, y1)
+    p.LineTo(x2, y2)
+    p
+}
+
+fn curved(x1 f64, y1 f64, x2 f64, y2 f64, x3 f64, y3 f64, x4 f64, y4 f64) shapes.PathData {
+    const p = shapes.NewPathData()
+    p.MoveTo(x1, y1)
+    p.CurveTo(x2, y2, x3, y3, x4, y4)
+    p
+}
+
+fn shadow(dx f64, dy f64, blur f64, opacity f64) Effect {
+    const e = NewEffect("drop-shadow")
+    e.Num().Set("dx", dx)
+    e.Num().Set("dy", dy)
+    e.Num().Set("blur", blur)
+    e.Num().Set("opacity", opacity)
+    e
+}
+
+fn painted(node PathNode, layer i32) Paint { node.base.Appearance().At(layer).Paint() }
+
+/// A ring crossed by a bar, dark on light.
+fn sketch(w i32, h i32) values.Octets {
+    const data = values.NewOctets(w * 4 * h)
+    var y = 0
+    while y < h {
+        var x = 0
+        while x < w {
+            const o = (y * w + x) * 4
+            const r = numeric.Hypot(f64.From(x - 60), f64.From(y - 60))
+            const apart = x - y
+            const dark = (r > 30.0 && r < 50.0) || (apart > -8 && apart < 8)
+            const v u8 = 30 if dark else 250
+            data.Set(o, v)
+            data.Set(o + 1, v)
+            data.Set(o + 2, v)
+            data.Set(o + 3, 255)
+            x += 1
+        }
+        y += 1
+    }
+    data
+}
+
+fn savePage(picture drawing.Picture, name String) void {
+    const folder = cells.Or(values.EnvironmentText("VECTOR_SHOWCASE"), cells.Or(values.EnvironmentText("TMPDIR"), "."))
+    expect(picture.WritePng(folder + "/" + name))
+}
+
+/// How many of the pixels of an area are not white.
+fn inked(picture drawing.Picture, x i32, y i32, w i32, h i32) i32 {
+    const pixels = picture.Load()
+    var found = 0
+    var row = y
+    while row < y + h {
+        var column = x
+        while column < x + w {
+            if pixels.At(column, row) != 4294967295 { found += 1 }
+            column += 1
+        }
+        row += 1
+    }
+    found
+}
+
+fn addBooleans(layer GroupNode) void {
+    const c1 = shapes.NewPathDataEllipse(90.0, 110.0, 55.0, 55.0)
+    const c2 = shapes.NewPathDataEllipse(150.0, 110.0, 55.0, 55.0)
+    layer.Add(drawn(shapes.CurveBooleanApply(c1, c2, shapes.BoolOp.Union, false, false), "#1d71b8", "#0b3a66", 3.0).base, -1)
+    layer.Add(label("Union", 60.0, 200.0), -1)
+    const right = TransformsTranslate(220.0, 0.0)
+    layer.Add(drawn(shapes.CurveBooleanApply(c1.Transformed(right), c2.Transformed(right), shapes.BoolOp.Exclude, false, false), "#e5322d", "#7a1210", 3.0).base, -1)
+    layer.Add(label("Exclude", 285.0, 200.0), -1)
+    const star = NewPathNode()
+    star.SetLive(NewLiveShape())
+    star.Live().SetKind("star")
+    star.Live().SetCx(560.0)
+    star.Live().SetCy(110.0)
+    star.Live().SetW(120.0)
+    star.Live().SetH(120.0)
+    star.Live().SetSides(5)
+    star.Live().SetInner(0.45)
+    star.RebuildLive()
+    layer.Add(filled(shapes.CurveOffsetOffset(star.Path(), 14.0, shapes.JoinKind.Round, 4.0), "#ffed00").base, -1)
+    layer.Add(filled(star.Path(), "#f39200").base, -1)
+    layer.Add(label("Offset Path", 520.0, 200.0), -1)
+    const wave = curved(660.0, 110.0, 700.0, 30.0, 760.0, 190.0, 800.0, 110.0)
+    const outline = shapes.CurveOffsetStroke(wave, 22.0, shapes.JoinKind.Round, shapes.CapKind.Round, 4.0, shapes.StrokeAlign.Center)
+    layer.Add(drawn(outline, "#3aaa35", "#145214", 1.5).base, -1)
+    layer.Add(label("Outline Stroke", 680.0, 200.0), -1)
+}
+
+fn addGradients(layer GroupNode) void {
+    const grad = filled(shapes.NewPathDataRoundRect(860.0, 50.0, 140.0, 120.0, 18.0), "#000000")
+    painted(grad, 0).SetKind(PaintKind.Radial)
+    painted(grad, 0).SetGradient(NewGradientTwo(InkHex("#ffffff"), InkHex("#951b81")))
+    painted(grad, 0).Gradient().Stops().Insert(1, NewGradientStop(0.5, InkHex("#e6007e"), 1.0))
+    TransformsFitGradient(painted(grad, 0), shapes.NewRect(860.0, 50.0, 140.0, 120.0), 0.0)
+    grad.base.Effects().Add(shadow(6.0, 8.0, 6.0, 0.45))
+    layer.Add(grad.base, -1)
+    layer.Add(label("Radial + Shadow", 880.0, 200.0), -1)
+    const mesh = NewMeshNode()
+    mesh.InitGrid(shapes.NewRect(40.0, 260.0, 180.0, 140.0), 2, 2, InkHex("#ffffff"))
+    mesh.At(0, 0).SetColor(InkHex("#1d71b8"))
+    mesh.At(0, 2).SetColor(InkHex("#ffed00"))
+    mesh.At(2, 0).SetColor(InkHex("#e5322d"))
+    mesh.At(2, 2).SetColor(InkHex("#3aaa35"))
+    mesh.MoveVertex(1, 1, 20.0, -15.0)
+    layer.Add(mesh.base, -1)
+    layer.Add(label("Gradient Mesh", 80.0, 420.0), -1)
+    const blend = NewBlendNode()
+    blend.base.Add(filled(shapes.NewPathDataEllipse(290.0, 330.0, 30.0, 30.0), "#1d71b8").base, -1)
+    blend.base.Add(filled(shapes.NewPathDataRect(420.0, 280.0, 80.0, 80.0), "#f39200").base, -1)
+    blend.SetSteps(6)
+    layer.Add(blend.base.base, -1)
+    layer.Add(label("Blend", 360.0, 420.0), -1)
+}
+
+fn addStrokes(d VectorDocument, layer GroupNode) void {
+    const tp = NewTextNode()
+    tp.SetMode("path")
+    tp.SetText("Text follows any path")
+    tp.Style().SetSize(20.0)
+    tp.SetOnPath(curved(560.0, 380.0, 600.0, 260.0, 760.0, 260.0, 800.0, 380.0))
+    tp.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#3c3c8f")))
+    layer.Add(tp.base, -1)
+    const guide = NewPathNodeWithPath(tp.OnPath().Copy())
+    guide.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#bbbbbb"), 1.0))
+    layer.Add(guide.base, -1)
+    layer.Add(label("Text on Path", 630.0, 420.0), -1)
+    const vn = NewPathNodeWithPath(curved(860.0, 330.0, 920.0, 260.0, 980.0, 400.0, 1060.0, 320.0))
+    const stroke = NewPaintLayerLine(NewPaintHex("#009fa0"), 24.0)
+    stroke.Profile().Add(shapes.NewWidthPoint(0.0, 0.05, 0.05))
+    stroke.Profile().Add(shapes.NewWidthPoint(0.5, 1.0, 1.0))
+    stroke.Profile().Add(shapes.NewWidthPoint(1.0, 0.05, 0.05))
+    vn.base.Appearance().Add(stroke)
+    layer.Add(vn.base, -1)
+    layer.Add(label("Width Profile", 900.0, 420.0), -1)
+    const pat = NewPatternDef()
+    pat.SetIdValue("pat1")
+    pat.SetW(20.0)
+    pat.SetH(20.0)
+    pat.SetTiling("brick-row")
+    pat.Tile().Add(filled(shapes.NewPathDataEllipse(10.0, 10.0, 6.0, 6.0), "#e6007e").base, -1)
+    d.Patterns().Add(pat)
+    const pn = filled(shapes.NewPathDataRect(40.0, 480.0, 180.0, 140.0), "#000000")
+    painted(pn, 0).SetKind(PaintKind.Pattern)
+    painted(pn, 0).SetPattern("pat1")
+    pn.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#333333"), 2.0))
+    layer.Add(pn.base, -1)
+    layer.Add(label("Pattern Fill", 90.0, 640.0), -1)
+    const an = NewPathNodeWithPath(curved(280.0, 560.0, 330.0, 470.0, 420.0, 650.0, 480.0, 540.0))
+    const art = NewPaintLayerLine(NewPaintHex("#8b5a2b"), 6.0)
+    art.SetBrush(d.Brushes().At(1).IdValue())
+    an.base.Appearance().Add(art)
+    layer.Add(an.base, -1)
+    const cn = NewPathNodeWithPath(curved(280.0, 610.0, 330.0, 560.0, 420.0, 680.0, 480.0, 600.0))
+    const calligraphic = NewPaintLayerLine(NewPaintHex("#000000"), 2.0)
+    calligraphic.SetBrush(d.Brushes().At(0).IdValue())
+    cn.base.Appearance().Add(calligraphic)
+    layer.Add(cn.base, -1)
+    layer.Add(label("Art and Calligraphic Brushes", 290.0, 640.0), -1)
+}
+
+fn addMaskAndSolid(layer GroupNode) void {
+    const target = filled(shapes.NewPathDataRect(560.0, 470.0, 220.0, 150.0), "#1d71b8")
+    const art = filled(shapes.NewPathDataRect(560.0, 470.0, 220.0, 150.0), "#000000")
+    painted(art, 0).SetKind(PaintKind.Linear)
+    painted(art, 0).SetGradient(NewGradientTwo(InkHex("#ffffff"), InkHex("#000000")))
+    TransformsFitGradient(painted(art, 0), shapes.NewRect(560.0, 470.0, 220.0, 150.0), 0.0)
+    target.base.SetMask(art.base)
+    layer.Add(target.base, -1)
+    layer.Add(label("Opacity Mask", 620.0, 640.0), -1)
+    const s3 = NewShape3DNode()
+    s3.SetProfile(shapes.NewPathDataRoundRect(870.0, 490.0, 120.0, 90.0, 14.0))
+    s3.SetDepth(60.0)
+    s3.base.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#f39200")))
+    layer.Add(s3.base.base, -1)
+    layer.Add(label("3D Extrude", 900.0, 640.0), -1)
+}
+
+test "showcase first page" {
+    const d = VectorDocumentBlank(1200.0, 800.0)
+    const layer = d.ActiveLayer()
+    addBooleans(layer)
+    addGradients(layer)
+    addStrokes(d, layer)
+    addMaskAndSolid(layer)
+    d.EnsureIds()
+    const picture = RendererRenderImage(d, shapes.NewRect(0.0, 0.0, 1200.0, 680.0), 1.0, false, false)
+    savePage(picture, "showcase.png")
+    expect(inked(picture, 30, 50, 180, 120) > 12000)
+    expect(inked(picture, 40, 260, 180, 140) > 20000)
+    expect(inked(picture, 560, 260, 240, 130) > 800)
+    expect(inked(picture, 40, 480, 180, 140) > 4000)
+    expect(inked(picture, 870, 490, 160, 120) > 8000)
+}
+
+fn addLivePaint(layer GroupNode) void {
+    const paths = cells.Handles<shapes.PathData>()
+    paths.Add(shapes.NewPathDataEllipse(110.0, 110.0, 70.0, 70.0))
+    paths.Add(shapes.NewPathDataEllipse(190.0, 110.0, 70.0, 70.0))
+    paths.Add(shapes.NewPathDataEllipse(150.0, 170.0, 70.0, 70.0))
+    const colors = cells.TextsOf(["#1d71b8", "#e5322d", "#ffed00", "#3aaa35", "#951b81", "#f39200", "#009fa0"])
+    var index = 0
+    for face in shapes.NewArrangement(paths, cells.NullList<bool>(), true).Faces().Items() {
+        layer.Add(drawn(face.Path(), colors.At(index % colors.Size()), "#ffffff", 2.0).base, -1)
+        index += 1
+    }
+    expect(index == 7)
+    layer.Add(label("Divide: 7 regions", 90.0, 280.0), -1)
+    const lp = NewLivePaintNode()
+    lp.base.Add(outlined(shapes.NewPathDataRect(330.0, 50.0, 200.0, 200.0)), -1)
+    lp.base.Add(outlined(segment(330.0, 50.0, 530.0, 250.0)), -1)
+    lp.base.Add(outlined(segment(530.0, 50.0, 330.0, 250.0)), -1)
+    lp.PaintAt(shapes.NewPoint(430.0, 80.0), NewPaintHex("#f39200"))
+    lp.PaintAt(shapes.NewPoint(430.0, 220.0), NewPaintHex("#1d71b8"))
+    lp.PaintAt(shapes.NewPoint(360.0, 150.0), NewPaintHex("#3aaa35"))
+    layer.Add(lp.base.base, -1)
+    layer.Add(label("Live Paint on open lines", 360.0, 280.0), -1)
+}
+
+fn addLiveNodes(layer GroupNode) void {
+    const env = NewEnvelopeNode()
+    const t = NewTextNode()
+    t.SetText("WARP")
+    t.Style().SetSize(72.0)
+    t.Style().SetWeight(800)
+    t.SetMatrix(TransformsTranslate(600.0, 180.0))
+    t.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#e6007e")))
+    env.base.Add(t.base, -1)
+    env.SetStyle("arc")
+    env.SetBend(0.5)
+    layer.Add(env.base.base, -1)
+    layer.Add(label("Envelope Arc on text", 640.0, 280.0), -1)
+    const rep = NewRepeatNode()
+    const petal = filled(shapes.NewPathDataEllipse(1000.0, 70.0, 14.0, 34.0), "#3c3c8f")
+    petal.base.SetOpacity(0.8)
+    rep.base.Add(petal.base, -1)
+    rep.SetRadius(70.0)
+    rep.SetCount(12)
+    layer.Add(rep.base.base, -1)
+    layer.Add(label("Radial Repeat", 960.0, 280.0), -1)
+}
+
+fn addTrace(layer GroupNode) void {
+    for traced in shapes.BitmapTraceTrace(sketch(120, 120), 120, 120, 480, shapes.NewTraceOptions()).Items() {
+        const tp = filled(traced.Path(), "#111111")
+        tp.ApplyTransform(TransformsTranslate(80.0, 360.0), true)
+        layer.Add(tp.base, -1)
+    }
+    layer.Add(label("Image Trace", 100.0, 520.0), -1)
+    const parts = cells.Handles<shapes.PathData>()
+    parts.Add(shapes.NewPathDataRect(330.0, 360.0, 120.0, 120.0))
+    parts.Add(shapes.NewPathDataEllipse(450.0, 420.0, 60.0, 60.0))
+    layer.Add(drawn(shapes.CurveBooleanCombine(parts, shapes.BoolOp.Subtract), "#ffed00", "#000000", 2.0).base, -1)
+    layer.Add(label("Minus Front", 360.0, 520.0), -1)
+}
+
+fn addGenerated(layer GroupNode) void {
+    const chart = NewChartNode()
+    chart.SetX(600.0)
+    chart.SetY(340.0)
+    chart.SetW(300.0)
+    chart.SetH(180.0)
+    layer.Add(chart.base.base, -1)
+    layer.Add(label("Column Graph", 690.0, 540.0), -1)
+    const rev = NewShape3DNode()
+    rev.SetMode("revolve")
+    rev.SetProfile(shapes.PathDataParseSvg("M1000 360 C1040 380 1020 420 1050 460 L1050 500"))
+    rev.SetRx(-20.0)
+    rev.SetRy(0.0)
+    rev.SetRz(0.0)
+    rev.base.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#e5322d")))
+    layer.Add(rev.base.base, -1)
+    layer.Add(label("3D Revolve", 980.0, 540.0), -1)
+}
+
+test "showcase second page" {
+    const d = VectorDocumentBlank(1200.0, 700.0)
+    const layer = d.ActiveLayer()
+    addLivePaint(layer)
+    addLiveNodes(layer)
+    addTrace(layer)
+    addGenerated(layer)
+    d.EnsureIds()
+    const picture = RendererRenderImage(d, shapes.NewRect(0.0, 0.0, 1200.0, 570.0), 1.0, false, false)
+    savePage(picture, "showcase2.png")
+    expect(inked(picture, 40, 40, 220, 200) > 24000)
+    expect(inked(picture, 330, 50, 200, 200) > 25000)
+    expect(inked(picture, 80, 360, 120, 120) > 4000)
+    expect(inked(picture, 600, 340, 300, 180) > 4000)
+}
+
+test "showcase third page" {
+    const d = VectorDocumentBlank(1200.0, 700.0)
+    const r = NewPathNode()
+    r.SetLive(NewLiveShape())
+    r.Live().SetKind("rectangle")
+    r.Live().SetCx(975.0)
+    r.Live().SetCy(360.0)
+    r.Live().SetW(350.0)
+    r.Live().SetH(320.0)
+    r.RebuildLive()
+    r.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#ffffff")))
+    r.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 1.0))
+    const p = NewPaint()
+    p.SetKind(PaintKind.Radial)
+    p.SetGradient(NewGradient())
+    p.Gradient().Stops().Add(NewGradientStop(0.0, InkHex("#ffffff"), 1.0))
+    p.Gradient().Stops().Add(NewGradientStop(0.5, InkHex("#e6007e"), 1.0))
+    p.Gradient().Stops().Add(NewGradientStop(1.0, InkHex("#951b81"), 1.0))
+    TransformsFitGradient(p, r.GeometricBounds(), 0.0)
+    r.base.Appearance().At(0).SetPaint(p)
+    const dropped = shadow(10.0, 12.0, 10.0, 0.4)
+    dropped.Str().Set("color", "#000000")
+    r.base.Effects().Add(dropped)
+    d.ActiveLayer().Add(r.base, -1)
+    d.EnsureIds()
+    const kept = sit.NewRecordingSurface()
+    const cr = sit.NewCanvas(kept)
+    cr.Scale(0.52, 0.52)
+    cr.Translate(40.0, 40.0)
+    RendererDrawDocument(cr, NewRenderContext(d))
+    const picture = drawing.NewPicture(800, 500)
+    const ic = picture.Canvas()
+    ic.SetSourceRgb(1.0, 1.0, 1.0)
+    ic.Paint()
+    ic.SetSourceSurface(kept, 0.0, 0.0)
+    ic.Paint()
+    savePage(picture, "showcase3.png")
+    expect(inked(picture, 440, 130, 170, 150) > 24000)
+}

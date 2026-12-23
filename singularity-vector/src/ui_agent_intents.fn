@@ -2,7 +2,6 @@ package main
 
 import sinty
 import sinty.cells
-import sinty.i18n
 import sinty.jsondoc
 import sinty.numeric
 import sinty.shapes
@@ -140,7 +139,7 @@ fn VectorIntentsLayer(w VectorWindow, name String) GroupNode {
     }
     if !doc.ActiveLayer().IsNull() && doc.HasLayer(doc.ActiveLayer()) return doc.ActiveLayer()
     if doc.Layers().Size() == 0 {
-        doc.Layers().Add(doc.NewLayer(i18n.Tr("Layer 1")))
+        doc.Layers().Add(doc.NewLayer(Tr("Layer 1")))
     }
     doc.SetActiveLayer(doc.Layers().At(doc.Layers().Size() - 1))
     return doc.ActiveLayer()
@@ -215,7 +214,7 @@ fn VectorIntentsBuild(w VectorWindow, args jsondoc.Object) Result<VectorNode, va
         const t = NewTextNode()
         t.Style().SetFamily(c.Style().Text().Family())
         t.Style().SetSize(VectorIntentsNum(args, "size", c.Style().Text().Size()))
-        t.SetText(VectorIntentsText(args, "text") if VectorIntentsText(args, "text") != "" else i18n.Tr("Text"))
+        t.SetText(VectorIntentsText(args, "text") if VectorIntentsText(args, "text") != "" else Tr("Text"))
         t.SetMatrix(TransformsTranslate(x, y))
         c.Style().Apply(t.base, true)
         if !args.HasMember("stroke") {
@@ -259,7 +258,7 @@ fn VectorIntentsRefresh(w VectorWindow, selectValue VectorNode) void {
 fn VectorIntentsAddObject(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
     const n = VectorIntentsBuild(w, args) else fault { return .Err(fault) }
     const doc = w.Doc()
-    doc.Begin(i18n.Tr("Add Object"))
+    doc.Begin(Tr("Add Object"))
     match VectorIntentsStyle(n, args) {
         Ok(done): { discard done }
         Err(fault): {
@@ -300,7 +299,7 @@ fn VectorIntentsUpdate(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node,
     const n = VectorIntentsFind(w, args) else fault { return .Err(fault) }
     if n.Locked() return .Err(values.NewFault("GLib.IOError.PERMISSION_DENIED", n.DisplayName() + " is locked"))
     const doc = w.Doc()
-    doc.Begin(i18n.Tr("Edit Object"))
+    doc.Begin(Tr("Edit Object"))
     match vectorIntentsChange(n, args) {
         Ok(done): { discard done }
         Err(fault): {
@@ -323,7 +322,7 @@ fn VectorIntentsDelete(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node,
         doomed.Add(n)
     }
     w.Canvas().ClearSelection()
-    w.Doc().Begin(i18n.Tr("Delete"))
+    w.Doc().Begin(Tr("Delete"))
     for n in doomed.Items() {
         if !n.Parent().IsNull() { n.Parent().Remove(n) }
     }

@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -298,10 +297,10 @@ fn DxfRead(path String) Result<VectorDocument, values.Fault> {
         values.ValueOr<GroupNode>(layers.Get(cells.OrEmpty(ln)), NoGroupNode()).Add(n2, -1)
     }
     if doc.Layers().Size() == 0 {
-        doc.Layers().Add(doc.NewLayer(i18n.Tr("Layer 1")))
+        doc.Layers().Add(doc.NewLayer(Tr("Layer 1")))
     }
     doc.SetActiveLayer(doc.Layers().At(0))
-    doc.AddArtboard(NewArtboard(i18n.Tr("Artboard 1"), 0.0, 0.0, box.W + 40.0, box.H + 40.0))
+    doc.AddArtboard(NewArtboard(Tr("Artboard 1"), 0.0, 0.0, box.W + 40.0, box.H + 40.0))
     doc.DefaultSwatches()
     doc.DefaultBrushes()
     doc.Relink()

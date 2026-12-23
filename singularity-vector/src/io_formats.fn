@@ -2,7 +2,6 @@ package main
 
 import sinty.cells
 import sinty.drawing
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -50,7 +49,7 @@ fn FormatsOpenSuffixes() cells.List<String> {
 
 fn FormatsOpenFilter() sit.FileFilter {
     const f = sit.NewFileFilter()
-    f.SetName(i18n.Tr("Supported Files"))
+    f.SetName(Tr("Supported Files"))
     for s in FormatsOpenSuffixes().Items() {
         f.AddSuffix(s)
     }
@@ -318,7 +317,7 @@ fn ImageTraceTraceNode(doc VectorDocument, im ImageNode, opts shapes.TraceOption
     }
     const layers = shapes.BitmapTraceTrace(rgba, sw, sh, sw * 4, opts)
     const g = NewGroupNode()
-    g.base.SetName(i18n.Tr("Image Tracing"))
+    g.base.SetName(Tr("Image Tracing"))
     var toDoc = sit.NewMatrix(1.0 / scale * f64.From(im.PixelWidth()) / f64.From(w), 0.0, 0.0, 1.0 / scale * f64.From(im.PixelHeight()) / f64.From(h), 0.0, 0.0)
     toDoc = TransformsMultiply(toDoc, im.Matrix())
     for l in layers.Items() {
@@ -333,7 +332,7 @@ fn ImageTraceTraceNode(doc VectorDocument, im ImageNode, opts shapes.TraceOption
 fn ImageTraceRun(c VectorCanvas, im ImageNode, opts shapes.TraceOptions) void {
     const node = ImageTraceTraceNode(c.Doc(), im, opts)
     if node.IsNull() return
-    c.Doc().Begin(i18n.Tr("Image Trace"))
+    c.Doc().Begin(Tr("Image Trace"))
     const parent = im.base.Parent()
     const index = parent.Children().IndexOf(im.base)
     parent.Remove(im.base)

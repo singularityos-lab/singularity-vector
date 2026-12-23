@@ -118,7 +118,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
     }
 
     fn BuildSwatches(self) void {
-        const g = sinty.NewDescribedPreferencesGroup(i18n.Tr("Swatches"), i18n.Tr("Click to fill, middle click to stroke, right click to edit."))
+        const g = sinty.NewDescribedPreferencesGroup(Tr("Swatches"), Tr("Click to fill, middle click to stroke, right click to edit."))
         const groups = cells.Texts()
         for s in self.Doc().Swatches().Items() {
             if !groups.Contains(s.Group()) {
@@ -131,7 +131,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             box.SetMarginEnd(12)
             box.SetMarginTop(8)
             box.SetMarginBottom(10)
-            const title = sit.NewLabel(strings.Copy(group) if group != "" else i18n.Tr("Ungrouped"))
+            const title = sit.NewLabel(strings.Copy(group) if group != "" else Tr("Ungrouped"))
             title.SetXalign(0.0)
             title.AddCssClass("caption")
             title.AddCssClass("dim-label")
@@ -181,22 +181,22 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             g.AddRow(row)
         }
         const owner = self.Clone()
-        discard FormsHeaderMenu(g, i18n.Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($owner) {
+        discard FormsHeaderMenu(g, Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($owner) {
             const owner = owner.Clone()
-            m.AddItem(i18n.Tr("New Swatch…"), "list-add-symbolic", fn() void capture($owner) {
+            m.AddItem(Tr("New Swatch…"), "list-add-symbolic", fn() void capture($owner) {
                 DialogsNewSwatch(owner.Win())
             })
             const owner2 = owner.Clone()
-            m.AddItem(i18n.Tr("Add Used Colors"), "color-select-symbolic", fn() void capture($owner2) {
+            m.AddItem(Tr("Add Used Colors"), "color-select-symbolic", fn() void capture($owner2) {
                 owner2.AddUsedColors()
             })
-            const libs = m.AddSubmenu(i18n.Tr("Swatch Library"), "view-grid-symbolic")
+            const libs = m.AddSubmenu(Tr("Swatch Library"), "view-grid-symbolic")
             const names = PalettesNames()
             for i in range(0, names.Size(), 1) {
                 const index = i
                 const owner3 = owner.Clone()
                 libs.AddItem(names.At(i), "", fn() void capture($owner3, index) {
-                    owner3.Doc().Begin(i18n.Tr("Add Swatch Library"))
+                    owner3.Doc().Begin(Tr("Add Swatch Library"))
                     PalettesAddLibrary(owner3.Doc(), index)
                     owner3.Doc().Commit()
                     owner3.Refresh()
@@ -204,16 +204,16 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             }
             m.AddSeparator()
             const owner3 = owner.Clone()
-            m.AddItem(i18n.Tr("Import Palette…"), "document-open-symbolic", fn() void capture($owner3) {
+            m.AddItem(Tr("Import Palette…"), "document-open-symbolic", fn() void capture($owner3) {
                 owner3.ImportPalette()
             })
             const owner4 = owner.Clone()
-            m.AddItem(i18n.Tr("Export Palette…"), "document-save-symbolic", fn() void capture($owner4) {
+            m.AddItem(Tr("Export Palette…"), "document-save-symbolic", fn() void capture($owner4) {
                 owner4.ExportPalette()
             })
             m.AddSeparator()
             const owner5 = owner.Clone()
-            m.AddItem(i18n.Tr("Recolor Artwork…"), "applications-graphics-symbolic", fn() void capture($owner5) {
+            m.AddItem(Tr("Recolor Artwork…"), "applications-graphics-symbolic", fn() void capture($owner5) {
                 DialogsRecolor(owner5.Win())
             })
         }))
@@ -221,7 +221,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
     }
 
     fn AddUsedColors(self) void {
-        self.Doc().Begin(i18n.Tr("Add Used Colors"))
+        self.Doc().Begin(Tr("Add Used Colors"))
         const list = cells.Handles<VectorNode>()
         for l in self.Doc().Layers().Items() {
             list.Add(l.base.Clone())
@@ -236,7 +236,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             if exists continue
             const s2 = NewSwatch(ink.ToHex(), NewPaintSolid(ink.Copy()))
             s2.SetIdValue(self.Doc().NewId("sw"))
-            s2.SetGroup(i18n.Tr("Document Colors"))
+            s2.SetGroup(Tr("Document Colors"))
             self.Doc().Swatches().Add(s2.Clone())
         }
         self.Doc().Commit()
@@ -245,7 +245,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
 
     fn ImportPalette(self) void {
         const dialog = sit.NewFileDialog()
-        dialog.SetTitle(i18n.Tr("Import Palette"))
+        dialog.SetTitle(Tr("Import Palette"))
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
             var failure Option<values.Fault> = .None
@@ -256,14 +256,14 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
                 }
                 const file = answered.Clone()
                 if file.IsNull() return
-                owner.Doc().Begin(i18n.Tr("Import Palette"))
+                owner.Doc().Begin(Tr("Import Palette"))
                 const got = PalettesImportGpl(owner.Doc(), cells.OrEmpty(file.GetPath())) else fault {
                     failure = .Some(fault)
                     break
                 }
                 const n = got
                 owner.Doc().Commit()
-                owner.Win().Toast(i18n.Fill1(i18n.TrN("%d swatch imported", "%d swatches imported", n), format.I32(n)))
+                owner.Win().Toast(i18n.Fill1(TrN("%d swatch imported", "%d swatches imported", n), format.I32(n)))
                 owner.Refresh()
                 break
             }
@@ -271,7 +271,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
                 Some(e): {
                     owner.Doc().Cancel()
                     if !e.Matches("Sit.DialogError.DISMISSED") {
-                        FormsMessage(owner.Win().base().Window, i18n.Tr("Can't Import"), e.Message)
+                        FormsMessage(owner.Win().base().Window, Tr("Can't Import"), e.Message)
                     }
                 }
                 None: {}
@@ -281,7 +281,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
 
     fn ExportPalette(self) void {
         const dialog = sit.NewFileDialog()
-        dialog.SetTitle(i18n.Tr("Export Palette"))
+        dialog.SetTitle(Tr("Export Palette"))
         dialog.SetInitialName(self.Win().BaseName() + ".gpl")
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
@@ -298,13 +298,13 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
                     break
                 }
                 discard done
-                owner.Win().Toast(i18n.Fill1(i18n.Tr("Exported %s"), cells.OrEmpty(file.GetBasename())))
+                owner.Win().Toast(i18n.Fill1(Tr("Exported %s"), cells.OrEmpty(file.GetBasename())))
                 break
             }
             match failure {
                 Some(e): {
                     if !e.Matches("Sit.DialogError.DISMISSED") {
-                        FormsMessage(owner.Win().base().Window, i18n.Tr("Can't Export"), e.Message)
+                        FormsMessage(owner.Win().base().Window, Tr("Can't Export"), e.Message)
                     }
                 }
                 None: {}
@@ -341,9 +341,9 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
     }
 
     fn BuildSymbols(self) void {
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Symbols"))
+        const g = sinty.NewPreferencesGroup(Tr("Symbols"))
         if self.Doc().Symbols().Size() == 0 {
-            g.SetDescription(i18n.Tr("Select artwork and choose New to reuse it as a symbol."))
+            g.SetDescription(Tr("Select artwork and choose New to reuse it as a symbol."))
         }
         for s in self.Doc().Symbols().Items() {
             const def = s.Clone()
@@ -354,7 +354,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
                     uses += 1
                 }
             }
-            const row = sinty.NewActionRow(def.Name(), i18n.Fill1(i18n.TrN("%d instance", "%d instances", uses), format.I32(uses)) + (", " + i18n.Tr("dynamic") if def.IsDynamic() else ""))
+            const row = sinty.NewActionRow(def.Name(), i18n.Fill1(TrN("%d instance", "%d instances", uses), format.I32(uses)) + (", " + Tr("dynamic") if def.IsDynamic() else ""))
             const preview = self.ArtPreview(def.Art(), 36)
             preview.SetMarginEnd(10)
             row.AddPrefix(preview)
@@ -367,25 +367,25 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             const more2 = more.Clone()
             const def3 = def.Clone()
             const owner2 = self.Clone()
-            more.Set(.Some(FormsFlatIcon("view-more-symbolic", i18n.Tr("More"), NewDone(fn() void capture($more2, $def3, $owner2) {
+            more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $def3, $owner2) {
                 const def3 = def3.Clone()
                 const owner2 = owner2.Clone()
                 FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($def3, $owner2) {
                     const owner2 = owner2.Clone()
                     const def3 = def3.Clone()
-                    m.AddItem(i18n.Tr("Place Instance"), "list-add-symbolic", fn() void capture($owner2, $def3) {
+                    m.AddItem(Tr("Place Instance"), "list-add-symbolic", fn() void capture($owner2, $def3) {
                         owner2.Place(def3)
                     })
                     const owner3 = owner2.Clone()
                     const def4 = def3.Clone()
-                    m.AddItem(i18n.Tr("Spray This Symbol"), "vector-symbol-sprayer-symbolic", fn() void capture($owner3, $def4) {
+                    m.AddItem(Tr("Spray This Symbol"), "vector-symbol-sprayer-symbolic", fn() void capture($owner3, $def4) {
                         const t = values.ValueOr<Tool>(owner3.Win().Canvas().Tools().Get("symbol-sprayer"), NoTool()).AsSymbolSprayerTool()
                         t.SetSymbol(def4.IdValue())
                         owner3.Win().Canvas().ApplyTool("symbol-sprayer")
                     })
                     const owner4 = owner2.Clone()
                     const def5 = def3.Clone()
-                    m.AddItem(i18n.Tr("Symbol Options…"), "document-edit-symbolic", fn() void capture($owner4, $def5) {
+                    m.AddItem(Tr("Symbol Options…"), "document-edit-symbolic", fn() void capture($owner4, $def5) {
                         DialogsSymbolOptions(owner4.Win(), def5)
                     })
                 }))
@@ -394,9 +394,9 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             g.AddRow(row.AsWidget())
         }
         const owner = self.Clone()
-        FormsHeaderButton(g, i18n.Tr("New"), NewDone(fn() void capture($owner) {
+        FormsHeaderButton(g, Tr("New"), NewDone(fn() void capture($owner) {
             owner.Win().ActivateNamed("symbol-new", appcore.NoVariant())
-        })).SetTooltipText(i18n.Tr("New Symbol from Selection"))
+        })).SetTooltipText(Tr("New Symbol from Selection"))
         self.base().Append(g.AsWidget())
     }
 
@@ -411,10 +411,10 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
     }
 
     fn BuildBrushes(self) void {
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Brushes"))
+        const g = sinty.NewPreferencesGroup(Tr("Brushes"))
         for b in self.Doc().Brushes().Items() {
             const brush = b.Clone()
-            const kind = i18n.Tr("Calligraphic") if brush.Kind() == "calligraphic" else (i18n.Tr("Scatter") if brush.Kind() == "scatter" else (i18n.Tr("Art") if brush.Kind() == "art" else i18n.Tr("Pattern")))
+            const kind = Tr("Calligraphic") if brush.Kind() == "calligraphic" else (Tr("Scatter") if brush.Kind() == "scatter" else (Tr("Art") if brush.Kind() == "art" else Tr("Pattern")))
             const row = sinty.NewActionRow(brush.Name(), kind)
             const preview = sit.NewDrawingArea()
             preview.SetSizeRequest(56, 24)
@@ -443,18 +443,18 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             const more2 = more.Clone()
             const brush4 = brush.Clone()
             const owner3 = self.Clone()
-            more.Set(.Some(FormsFlatIcon("view-more-symbolic", i18n.Tr("More"), NewDone(fn() void capture($more2, $brush4, $owner3) {
+            more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $brush4, $owner3) {
                 const brush4 = brush4.Clone()
                 const owner3 = owner3.Clone()
                 FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($brush4, $owner3) {
                     const owner3 = owner3.Clone()
                     const brush4 = brush4.Clone()
-                    m.AddItem(i18n.Tr("Apply to Selection"), "object-select-symbolic", fn() void capture($owner3, $brush4) {
+                    m.AddItem(Tr("Apply to Selection"), "object-select-symbolic", fn() void capture($owner3, $brush4) {
                         CommandsApplyBrush(owner3.Win().Canvas(), brush4.IdValue())
                     })
                     const owner4 = owner3.Clone()
                     const brush5 = brush4.Clone()
-                    m.AddItem(i18n.Tr("Brush Options…"), "document-edit-symbolic", fn() void capture($owner4, $brush5) {
+                    m.AddItem(Tr("Brush Options…"), "document-edit-symbolic", fn() void capture($owner4, $brush5) {
                         DialogsBrushOptions(owner4.Win(), brush5)
                     })
                 }))
@@ -463,17 +463,17 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             g.AddRow(row.AsWidget())
         }
         const owner = self.Clone()
-        discard FormsHeaderMenu(g, i18n.Tr("New"), NewMenuFill(fn(m sinty.ContextMenu) void capture($owner) {
+        discard FormsHeaderMenu(g, Tr("New"), NewMenuFill(fn(m sinty.ContextMenu) void capture($owner) {
             const ids = cells.TextsOf(["calligraphic", "scatter", "art", "pattern"])
-            const labels = cells.TextsOf([i18n.Tr("Calligraphic Brush"), i18n.Tr("Scatter Brush"), i18n.Tr("Art Brush"), i18n.Tr("Pattern Brush")])
+            const labels = cells.TextsOf([Tr("Calligraphic Brush"), Tr("Scatter Brush"), Tr("Art Brush"), Tr("Pattern Brush")])
             for i in range(0, ids.Size(), 1) {
                 const id = ids.At(i)
                 const owner = owner.Clone()
                 const id2 = strings.Copy(id)
                 m.AddItem(labels.At(i), "", fn() void capture($owner, $id2) {
-                    const nb = CommandsNewBrush(owner.Win().Canvas(), id2, i18n.Fill1(i18n.Tr("Brush %d"), format.I32(owner.Doc().Brushes().Size() + 1)))
+                    const nb = CommandsNewBrush(owner.Win().Canvas(), id2, i18n.Fill1(Tr("Brush %d"), format.I32(owner.Doc().Brushes().Size() + 1)))
                     if nb.IsNull() {
-                        owner.Win().Toast(i18n.Tr("Select the artwork to use for this brush."))
+                        owner.Win().Toast(Tr("Select the artwork to use for this brush."))
                     } else {
                         DialogsBrushOptions(owner.Win(), nb)
                     }
@@ -484,9 +484,9 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
     }
 
     fn BuildPatterns(self) void {
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Patterns"))
+        const g = sinty.NewPreferencesGroup(Tr("Patterns"))
         if self.Doc().Patterns().Size() == 0 {
-            g.SetDescription(i18n.Tr("Select artwork and choose New to tile it as a pattern."))
+            g.SetDescription(Tr("Select artwork and choose New to tile it as a pattern."))
         }
         for p in self.Doc().Patterns().Items() {
             const pat = p.Clone()
@@ -517,18 +517,18 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             const more2 = more.Clone()
             const pat4 = pat.Clone()
             const owner3 = self.Clone()
-            more.Set(.Some(FormsFlatIcon("view-more-symbolic", i18n.Tr("More"), NewDone(fn() void capture($more2, $pat4, $owner3) {
+            more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $pat4, $owner3) {
                 const pat4 = pat4.Clone()
                 const owner3 = owner3.Clone()
                 FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($pat4, $owner3) {
                     const owner3 = owner3.Clone()
                     const pat4 = pat4.Clone()
-                    m.AddItem(i18n.Tr("Apply to Fill"), "object-select-symbolic", fn() void capture($owner3, $pat4) {
+                    m.AddItem(Tr("Apply to Fill"), "object-select-symbolic", fn() void capture($owner3, $pat4) {
                         owner3.ApplyPattern(pat4)
                     })
                     const owner4 = owner3.Clone()
                     const pat5 = pat4.Clone()
-                    m.AddItem(i18n.Tr("Pattern Options…"), "document-edit-symbolic", fn() void capture($owner4, $pat5) {
+                    m.AddItem(Tr("Pattern Options…"), "document-edit-symbolic", fn() void capture($owner4, $pat5) {
                         DialogsPatternOptions(owner4.Win(), pat5)
                     })
                 }))
@@ -537,9 +537,9 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             g.AddRow(row.AsWidget())
         }
         const owner = self.Clone()
-        FormsHeaderButton(g, i18n.Tr("New"), NewDone(fn() void capture($owner) {
+        FormsHeaderButton(g, Tr("New"), NewDone(fn() void capture($owner) {
             owner.Win().ActivateNamed("pattern-make", appcore.NoVariant())
-        })).SetTooltipText(i18n.Tr("New Pattern from Selection"))
+        })).SetTooltipText(Tr("New Pattern from Selection"))
         self.base().Append(g.AsWidget())
     }
 
@@ -574,9 +574,9 @@ fn NewLibrariesPanel(win VectorWindow) LibrariesPanel {
 }
 
 fn LibrariesPanelTilingLabel(id String) String {
-    if id == "brick-row" return i18n.Tr("Brick by Row")
-    if id == "brick-col" return i18n.Tr("Brick by Column")
-    if id == "hex-col" return i18n.Tr("Hex by Column")
-    if id == "hex-row" return i18n.Tr("Hex by Row")
-    i18n.Tr("Grid")
+    if id == "brick-row" return Tr("Brick by Row")
+    if id == "brick-col" return Tr("Brick by Column")
+    if id == "hex-col" return Tr("Hex by Column")
+    if id == "hex-row" return Tr("Hex by Row")
+    Tr("Grid")
 }

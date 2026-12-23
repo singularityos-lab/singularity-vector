@@ -183,7 +183,7 @@ fn drawIcons3(folder String) void {
     acc = shapes.CurveOffsetStroke(shapes.NewPathDataEllipse(8.0, 8.0, 3.0, 3.0), 1.0, shapes.JoinKind.Round, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
     var turn = 0
     while turn < 8 {
-        const a = values.Real(turn) * numeric.Pi() / 4.0
+        const a = f64.From(turn) * numeric.Pi() / 4.0
         circle(acc, 8.0 + numeric.Cos(a) * 6.0, 8.0 + numeric.Sin(a) * 6.0, 1.3)
         turn += 1
     }

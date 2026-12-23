@@ -1,0 +1,12 @@
+package main
+
+import sinty.i18n
+
+/// The text domain of the application.
+fn TextDomain() String { "singularity-vector" }
+
+/// Translates a message of the application.
+fn Tr(message String) String { i18n.TrIn(TextDomain(), message) }
+
+/// Translates a message that depends on a count.
+fn TrN(one String, many String, count i32) String { i18n.TrNIn(TextDomain(), one, many, count) }

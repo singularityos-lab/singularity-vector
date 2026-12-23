@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.values
 import std.format
@@ -43,7 +42,7 @@ fn NewPalettes() Palettes {
 }
 
 fn PalettesNames() cells.List<String> {
-    return cells.TextsOf([i18n.Tr("Earth Tones"), i18n.Tr("Pastels"), i18n.Tr("Grays"), i18n.Tr("Brights"), i18n.Tr("Process CMYK"), i18n.Tr("Spot Inks")])
+    return cells.TextsOf([Tr("Earth Tones"), Tr("Pastels"), Tr("Grays"), Tr("Brights"), Tr("Process CMYK"), Tr("Spot Inks")])
 }
 
 fn PalettesColors(index i32) cells.List<String> {
@@ -66,7 +65,7 @@ fn PalettesAddLibrary(doc VectorDocument, index i32) void {
     const group = PalettesNames().At(index)
     if index == 4 {
         const cmyk = values.GridOf<f64>(cells.RealsOf([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.6, 0.4, 0.4, 1.0]), 4)
-        const labels = cells.TextsOf(["C", "M", "Y", "K", "C+M", "M+Y", "C+Y", i18n.Tr("Rich Black")])
+        const labels = cells.TextsOf(["C", "M", "Y", "K", "C+M", "M+Y", "C+Y", Tr("Rich Black")])
         for i in range(0, labels.Size(), 1) {
             const s = NewSwatch(labels.At(i), NewPaintSolid(NewInkCmyk(cmyk.At(i, 0), cmyk.At(i, 1), cmyk.At(i, 2), cmyk.At(i, 3))))
             s.SetIdValue(doc.NewId("sw"))
@@ -110,7 +109,7 @@ fn PalettesImportGpl(doc VectorDocument, path String) Result<i32, values.Fault> 
     const got = values.ReadFile(path) else fault { return .Err(fault) }
     text = .Some(got.Text())
     if !strings.StartsWith(cells.OrEmpty(text), "GIMP Palette") {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("This is not a GIMP palette file.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("This is not a GIMP palette file.")))
     }
     var group = values.BaseName(path)
     var count = 0

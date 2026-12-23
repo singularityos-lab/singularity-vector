@@ -257,9 +257,9 @@ struct PdfImport implements cells.Handle<PdfImport> {
         self.Doc().SetTitle(strings.Copy(title))
         const pages = pdf.PageCount()
         if pages == 0 {
-            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The PDF has no pages.")))
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("The PDF has no pages.")))
         }
-        const layer = self.Doc().NewLayer(i18n.Tr("Layer 1"))
+        const layer = self.Doc().NewLayer(Tr("Layer 1"))
         self.Doc().Layers().Add(layer.Clone())
         self.Doc().SetActiveLayer(layer.Clone())
         self.SetOffsetY(0.0)
@@ -274,7 +274,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
             const w = numeric.Abs(box.At(2) - box.At(0))
             const h = numeric.Abs(box.At(3) - box.At(1))
             const s = 96.0 / 72.0
-            const a = NewArtboard(i18n.Fill1(i18n.Tr("Page %d"), format.I32(p + 1)) if pages > 1 else i18n.Tr("Artboard 1"), 0.0, self.OffsetY(), w * s, h * s)
+            const a = NewArtboard(i18n.Fill1(Tr("Page %d"), format.I32(p + 1)) if pages > 1 else Tr("Artboard 1"), 0.0, self.OffsetY(), w * s, h * s)
             self.Doc().AddArtboard(a)
             const pageGroup = NewGroupNode()
             pageGroup.base.SetName(a.Name())
@@ -925,7 +925,7 @@ fn PdfImportLoad(path String) Result<VectorDocument, values.Fault> {
 
 fn PdfImportLoadAi(path String) Result<VectorDocument, values.Fault> {
     const whole = values.ReadFile(path) else {
-        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", i18n.Tr("Couldn't read the file.")))
+        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", Tr("Couldn't read the file.")))
     }
     const head = values.NewOctets(8)
     head.Write(0, whole, 0, numeric.MinInt(8, whole.Size()))
@@ -937,7 +937,7 @@ fn PdfImportLoadAi(path String) Result<VectorDocument, values.Fault> {
         const got = PdfImportLoadPostscript(path) else fault { return .Err(fault) }
         return .Ok(got.Clone())
     }
-    return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Tr("This Illustrator file was saved without PDF compatibility, so its private data cannot be read. Save it again with Create PDF Compatible File turned on, or export SVG or PDF.")))
+    return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", Tr("This Illustrator file was saved without PDF compatibility, so its private data cannot be read. Save it again with Create PDF Compatible File turned on, or export SVG or PDF.")))
 }
 
 fn PdfImportGhostscript() Option<String> {
@@ -949,7 +949,7 @@ fn PdfImportGhostscript() Option<String> {
 }
 
 fn ghostscriptFault(problem process.Error) values.Fault {
-    values.NewFault("GLib.SpawnError.FAILED", i18n.Tr("could not be started"))
+    values.NewFault("GLib.SpawnError.FAILED", Tr("could not be started"))
 }
 
 /// Runs the program to its end and returns its exit status.
@@ -1007,7 +1007,7 @@ fn PdfImportLoadPostscript(path String) Result<VectorDocument, values.Fault> {
         d.SetModified(false)
         return .Ok(d)
     }
-    return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Tr("Opening PostScript artwork needs Ghostscript, and this file has no preview image to show instead.")))
+    return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", Tr("Opening PostScript artwork needs Ghostscript, and this file has no preview image to show instead.")))
 }
 
 fn PdfImportEpsPreview(path String) drawing.Picture {

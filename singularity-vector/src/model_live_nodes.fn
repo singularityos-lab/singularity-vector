@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -53,7 +52,7 @@ struct BlendNode implements cells.Handle<BlendNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("Blend")
+        return Tr("Blend")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -445,9 +444,9 @@ struct RepeatNode implements cells.Handle<RepeatNode> {
 
     fn KindLabel(self) String {
         const subject = self.Mode()
-        if subject == "grid" return i18n.Tr("Grid Repeat")
-        if subject == "mirror" return i18n.Tr("Mirror Repeat")
-        return i18n.Tr("Radial Repeat")
+        if subject == "grid" return Tr("Grid Repeat")
+        if subject == "mirror" return Tr("Mirror Repeat")
+        return Tr("Radial Repeat")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -633,7 +632,7 @@ struct EnvelopeNode implements cells.Handle<EnvelopeNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("Envelope")
+        return Tr("Envelope")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -883,7 +882,7 @@ struct LivePaintNode implements cells.Handle<LivePaintNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("Live Paint Group")
+        return Tr("Live Paint Group")
     }
 
     fn MakeEmpty(self) VectorNode {

@@ -124,7 +124,7 @@ fn CommandsSelectSame(c VectorCanvas, what String) void {
 
 fn CommandsDeleteSelection(c VectorCanvas) void {
     if c.Selection().Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Delete"))
+    c.Doc().Begin(Tr("Delete"))
     for n in c.Selection().Items() {
         if !n.Parent().IsNull() {
             n.Parent().Remove(n)
@@ -136,7 +136,7 @@ fn CommandsDeleteSelection(c VectorCanvas) void {
 
 fn CommandsDuplicate(c VectorCanvas, dx f64, dy f64) void {
     if c.Selection().Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Duplicate"))
+    c.Doc().Begin(Tr("Duplicate"))
     const copies = cells.Handles<VectorNode>()
     for n in CommandsOrdered(c).Items() {
         const copy = n.Duplicate()
@@ -270,11 +270,11 @@ fn CommandsPasteImage(c VectorCanvas, data values.Octets, mime String) void {
 
 fn CommandsInsertNodes(c VectorCanvas, nodes cells.List<VectorNode>, mode String) void {
     if nodes.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Paste"))
+    c.Doc().Begin(Tr("Paste"))
     const found = c.Isolation()
     var target = found.Clone() if !found.IsNull() else c.Doc().ActiveLayer()
     if target.IsNull() {
-        target = c.Doc().NewLayer(i18n.Tr("Layer 1"))
+        target = c.Doc().NewLayer(Tr("Layer 1"))
         c.Doc().Layers().Add(target.Clone())
         c.Doc().SetActiveLayer(target.Clone())
     }
@@ -340,11 +340,11 @@ fn CommandsPasteText(c VectorCanvas, text String, mode String) void {
         None: {}
     }
     if nodes.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Paste"))
+    c.Doc().Begin(Tr("Paste"))
     const found = c.Isolation()
     var target = found.Clone() if !found.IsNull() else c.Doc().ActiveLayer()
     if target.IsNull() {
-        target = c.Doc().NewLayer(i18n.Tr("Layer 1"))
+        target = c.Doc().NewLayer(Tr("Layer 1"))
         c.Doc().Layers().Add(target.Clone())
         c.Doc().SetActiveLayer(target.Clone())
     }
@@ -385,7 +385,7 @@ fn CommandsPasteText(c VectorCanvas, text String, mode String) void {
 fn CommandsGroup(c VectorCanvas) void {
     const list = CommandsOrdered(c)
     if list.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Group"))
+    c.Doc().Begin(Tr("Group"))
     const parent = list.At(list.Size() - 1).Parent()
     var index = parent.Children().IndexOf(list.At(list.Size() - 1))
     const g = NewGroupNode()
@@ -408,7 +408,7 @@ fn CommandsGroup(c VectorCanvas) void {
 
 fn CommandsUngroup(c VectorCanvas) void {
     const result = cells.Handles<VectorNode>()
-    c.Doc().Begin(i18n.Tr("Ungroup"))
+    c.Doc().Begin(Tr("Ungroup"))
     var any = false
     for n in CommandsOrdered(c).Items() {
         const g = n.AsGroupNode()
@@ -446,7 +446,7 @@ fn CommandsUngroup(c VectorCanvas) void {
 
 fn CommandsArrange(c VectorCanvas, how String) void {
     if c.Selection().Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Arrange"))
+    c.Doc().Begin(Tr("Arrange"))
     var list = CommandsOrdered(c)
     if how == "front" || how == "backward" {
         const rev = cells.Handles<VectorNode>()
@@ -487,7 +487,7 @@ fn CommandsArrange(c VectorCanvas, how String) void {
 }
 
 fn CommandsMoveToLayer(c VectorCanvas, layer GroupNode) void {
-    c.Doc().Begin(i18n.Tr("Move to Layer"))
+    c.Doc().Begin(Tr("Move to Layer"))
     for n in CommandsOrdered(c).Items() {
         if !n.Parent().IsNull() {
             n.Parent().Remove(n)
@@ -498,7 +498,7 @@ fn CommandsMoveToLayer(c VectorCanvas, layer GroupNode) void {
 }
 
 fn CommandsSetLocked(c VectorCanvas, locked bool) void {
-    c.Doc().Begin(i18n.Tr("Lock") if locked else i18n.Tr("Unlock All"))
+    c.Doc().Begin(Tr("Lock") if locked else Tr("Unlock All"))
     if locked {
         for n in c.Selection().Items() {
             n.SetLocked(true)
@@ -515,7 +515,7 @@ fn CommandsSetLocked(c VectorCanvas, locked bool) void {
 }
 
 fn CommandsSetHidden(c VectorCanvas, hidden bool) void {
-    c.Doc().Begin(i18n.Tr("Hide") if hidden else i18n.Tr("Show All"))
+    c.Doc().Begin(Tr("Hide") if hidden else Tr("Show All"))
     if hidden {
         for n in c.Selection().Items() {
             n.SetHidden(true)
@@ -543,18 +543,18 @@ fn CommandsTransform(c VectorCanvas, m sit.Matrix, label String, each bool) void
 fn CommandsFlip(c VectorCanvas, horizontal bool) void {
     const b = c.SelectionBounds(false)
     if b.W < 0.0 return
-    CommandsTransform(c, TransformsReflect(90.0 if horizontal else 0.0, shapes.NewPoint(b.Cx(), b.Cy())), i18n.Tr("Flip Horizontal") if horizontal else i18n.Tr("Flip Vertical"), false)
+    CommandsTransform(c, TransformsReflect(90.0 if horizontal else 0.0, shapes.NewPoint(b.Cx(), b.Cy())), Tr("Flip Horizontal") if horizontal else Tr("Flip Vertical"), false)
 }
 
 fn CommandsRotate(c VectorCanvas, degrees f64) void {
     const b = c.SelectionBounds(false)
     if b.W < 0.0 return
-    CommandsTransform(c, TransformsRotate(degrees * numeric.Pi() / 180.0, shapes.NewPoint(b.Cx(), b.Cy())), i18n.Tr("Rotate"), false)
+    CommandsTransform(c, TransformsRotate(degrees * numeric.Pi() / 180.0, shapes.NewPoint(b.Cx(), b.Cy())), Tr("Rotate"), false)
 }
 
 fn CommandsTransformEach(c VectorCanvas, sx f64, sy f64, dx f64, dy f64, angle f64, flipH bool, flipV bool, origin i32, random bool, copies i32) void {
     if c.Selection().Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Transform Each"))
+    c.Doc().Begin(Tr("Transform Each"))
     const rand = platform.NewRandWithSeed(11)
     const made = cells.Handles<VectorNode>()
     for n in CommandsOrdered(c).Items() {
@@ -612,7 +612,7 @@ fn CommandsAlign(c VectorCanvas, how String, relative String) void {
             }
         }
     }
-    c.Doc().Begin(i18n.Tr("Align"))
+    c.Doc().Begin(Tr("Align"))
     for n in list.Items() {
         if n.Same(key) continue
         const b = n.GeometricBounds()
@@ -653,7 +653,7 @@ fn CommandsDistribute(c VectorCanvas, how String, spacing f64) void {
         const vb = bb.Cx() if horizontal else bb.Cy()
         return -1 if va < vb else (1 if va > vb else 0)
     })
-    c.Doc().Begin(i18n.Tr("Distribute"))
+    c.Doc().Begin(Tr("Distribute"))
     const first = list.At(0).GeometricBounds()
     const last = list.At(list.Size() - 1).GeometricBounds()
     if strings.EndsWith(how, "space") {
@@ -866,7 +866,7 @@ fn CommandsPathfinder(c VectorCanvas, op shapes.PathfinderOp) void {
         }
         made.Add(g.base.Clone())
     }
-    c.Doc().Begin(i18n.Tr("Pathfinder"))
+    c.Doc().Begin(Tr("Pathfinder"))
     for node in list.Items() {
         if !node.Parent().IsNull() {
             if node.Parent().Same(parent) && parent.Children().IndexOf(node) <= index {
@@ -892,7 +892,7 @@ fn CommandsMergeKey(n PathNode) String {
 }
 
 fn CommandsCompound(c VectorCanvas, make bool) void {
-    c.Doc().Begin(i18n.Tr("Make Compound Path") if make else i18n.Tr("Release Compound Path"))
+    c.Doc().Begin(Tr("Make Compound Path") if make else Tr("Release Compound Path"))
     const made = cells.Handles<VectorNode>()
     if make {
         const list = CommandsSelectedPaths(c)
@@ -943,7 +943,7 @@ fn CommandsCompound(c VectorCanvas, make bool) void {
 }
 
 fn CommandsReverseDirection(c VectorCanvas) void {
-    c.Doc().Begin(i18n.Tr("Reverse Path Direction"))
+    c.Doc().Begin(Tr("Reverse Path Direction"))
     for pn in CommandsSelectedPaths(c).Items() {
         PathEditDetachLive(pn)
         pn.SetPath(shapes.PathOpsReversed(pn.Path()))
@@ -953,7 +953,7 @@ fn CommandsReverseDirection(c VectorCanvas) void {
 }
 
 fn CommandsEvenOdd(c VectorCanvas, valueValue bool) void {
-    c.Doc().Begin(i18n.Tr("Fill Rule"))
+    c.Doc().Begin(Tr("Fill Rule"))
     for pn in CommandsSelectedPaths(c).Items() {
         pn.SetEvenOdd(valueValue)
     }
@@ -963,7 +963,7 @@ fn CommandsEvenOdd(c VectorCanvas, valueValue bool) void {
 fn CommandsOffsetPath(c VectorCanvas, distance f64, join shapes.JoinKind, miter f64) void {
     const list = CommandsSelectedPaths(c)
     if list.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Offset Path"))
+    c.Doc().Begin(Tr("Offset Path"))
     const made = cells.Handles<VectorNode>()
     for pn in list.Items() {
         const r = pn.base.Duplicate().AsPathNode()
@@ -1012,7 +1012,7 @@ fn CommandsOutlineNode(pn PathNode) GroupNode {
 fn CommandsOutlineStroke(c VectorCanvas) void {
     const list = CommandsSelectedPaths(c)
     if list.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Outline Stroke"))
+    c.Doc().Begin(Tr("Outline Stroke"))
     const made = cells.Handles<VectorNode>()
     for pn in list.Items() {
         if pn.base.FirstStroke().IsNull() continue
@@ -1038,7 +1038,7 @@ fn CommandsOutlineStroke(c VectorCanvas) void {
 fn CommandsSimplify(c VectorCanvas, tolerance f64, cornerAngle f64, straight bool) i32 {
     var before = 0
     var after = 0
-    c.Doc().Begin(i18n.Tr("Simplify"))
+    c.Doc().Begin(Tr("Simplify"))
     for pn in CommandsSelectedPaths(c).Items() {
         PathEditDetachLive(pn)
         before += shapes.PathSimplifyAnchorCount(pn.Path())
@@ -1051,7 +1051,7 @@ fn CommandsSimplify(c VectorCanvas, tolerance f64, cornerAngle f64, straight boo
 }
 
 fn CommandsAddAnchorPoints(c VectorCanvas) void {
-    c.Doc().Begin(i18n.Tr("Add Anchor Points"))
+    c.Doc().Begin(Tr("Add Anchor Points"))
     for pn in CommandsSelectedPaths(c).Items() {
         PathEditDetachLive(pn)
         var p = pn.Path()
@@ -1069,14 +1069,14 @@ fn CommandsAddAnchorPoints(c VectorCanvas) void {
 fn CommandsJoinPaths(c VectorCanvas) void {
     const list = CommandsSelectedPaths(c)
     if list.Size() == 1 && !shapes.PathOpsAllClosed(list.At(0).Path()) {
-        c.Doc().Begin(i18n.Tr("Join"))
+        c.Doc().Begin(Tr("Join"))
         PathEditDetachLive(list.At(0))
         list.At(0).Path().Close()
         c.Doc().Commit()
         return
     }
     if list.Size() < 2 return
-    c.Doc().Begin(i18n.Tr("Join"))
+    c.Doc().Begin(Tr("Join"))
     const baseNode = list.At(0)
     PathEditDetachLive(baseNode)
     var joined = baseNode.Path()
@@ -1106,7 +1106,7 @@ fn CommandsAveragePoints(c VectorCanvas, horizontal bool, vertical bool) void {
     if n < 2 return
     sx = sx / f64.From(n)
     sy = sy / f64.From(n)
-    c.Doc().Begin(i18n.Tr("Average"))
+    c.Doc().Begin(Tr("Average"))
     const table2 = c.Anchors()
     for key2 in table2.Keys().Items() {
         const entry2 = table2.At(key2)
@@ -1124,7 +1124,7 @@ fn CommandsClippingMask(c VectorCanvas, make bool) void {
     if make {
         const list = CommandsOrdered(c)
         if list.Size() < 2 return
-        c.Doc().Begin(i18n.Tr("Make Clipping Mask"))
+        c.Doc().Begin(Tr("Make Clipping Mask"))
         const top = list.At(list.Size() - 1)
         const parent = top.Parent()
         var index = parent.Children().IndexOf(top)
@@ -1149,7 +1149,7 @@ fn CommandsClippingMask(c VectorCanvas, make bool) void {
         c.Doc().Commit()
         c.SelectOnly(g.base)
     } else {
-        c.Doc().Begin(i18n.Tr("Release Clipping Mask"))
+        c.Doc().Begin(Tr("Release Clipping Mask"))
         const result = cells.Handles<VectorNode>()
         for n in CommandsOrdered(c).Items() {
             const g = n.AsGroupNode()
@@ -1172,7 +1172,7 @@ fn CommandsOpacityMask(c VectorCanvas, make bool, clip bool, invert bool) void {
     if make {
         const list = CommandsOrdered(c)
         if list.Size() < 2 return
-        c.Doc().Begin(i18n.Tr("Make Opacity Mask"))
+        c.Doc().Begin(Tr("Make Opacity Mask"))
         const mask = list.At(list.Size() - 1)
         mask.Parent().Remove(mask)
         var target = NoVectorNode()
@@ -1197,7 +1197,7 @@ fn CommandsOpacityMask(c VectorCanvas, make bool, clip bool, invert bool) void {
         c.Doc().Commit()
         c.SelectOnly(target)
     } else {
-        c.Doc().Begin(i18n.Tr("Release Opacity Mask"))
+        c.Doc().Begin(Tr("Release Opacity Mask"))
         const result = cells.Handles<VectorNode>()
         for n in CommandsOrdered(c).Items() {
             result.Add(n.Clone())
@@ -1216,7 +1216,7 @@ fn CommandsOpacityMask(c VectorCanvas, make bool, clip bool, invert bool) void {
 fn CommandsMakeBlend(c VectorCanvas) BlendNode {
     const list = CommandsOrdered(c)
     if list.Size() < 2 return NoBlendNode()
-    c.Doc().Begin(i18n.Tr("Make Blend"))
+    c.Doc().Begin(Tr("Make Blend"))
     const parent = list.At(list.Size() - 1).Parent()
     var index = parent.Children().IndexOf(list.At(list.Size() - 1))
     const b = NewBlendNode()
@@ -1253,7 +1253,7 @@ fn CommandsReplaceSpine(c VectorCanvas) void {
         }
     }
     if blend.IsNull() || spine.IsNull() return
-    c.Doc().Begin(i18n.Tr("Replace Spine"))
+    c.Doc().Begin(Tr("Replace Spine"))
     blend.SetSpine(spine.RenderPath().Copy())
     spine.base.Parent().Remove(spine.base)
     c.Doc().Commit()
@@ -1262,7 +1262,7 @@ fn CommandsReplaceSpine(c VectorCanvas) void {
 
 fn CommandsReleaseGroupLike(c VectorCanvas) void {
     const result = cells.Handles<VectorNode>()
-    c.Doc().Begin(i18n.Tr("Release"))
+    c.Doc().Begin(Tr("Release"))
     for n in CommandsOrdered(c).Items() {
         const g = n.AsGroupNode()
         if g.IsNull() || g.base.Parent().IsNull() || g.IsLayer() continue
@@ -1324,7 +1324,7 @@ fn CommandsExpandNode(n VectorNode, doc VectorDocument) VectorNode {
 
 fn CommandsExpand(c VectorCanvas) void {
     const result = cells.Handles<VectorNode>()
-    c.Doc().Begin(i18n.Tr("Expand"))
+    c.Doc().Begin(Tr("Expand"))
     for n in CommandsOrdered(c).Items() {
         const parent = n.Parent()
         if parent.IsNull() continue
@@ -1392,7 +1392,7 @@ fn CommandsExpandAppearanceNode(n VectorNode, doc VectorDocument) VectorNode {
 
 fn CommandsExpandAppearance(c VectorCanvas) void {
     const result = cells.Handles<VectorNode>()
-    c.Doc().Begin(i18n.Tr("Expand Appearance"))
+    c.Doc().Begin(Tr("Expand Appearance"))
     for n in CommandsOrdered(c).Items() {
         const parent = n.Parent()
         if parent.IsNull() continue
@@ -1413,7 +1413,7 @@ fn CommandsExpandAppearance(c VectorCanvas) void {
 
 fn CommandsTextOutlines(c VectorCanvas) void {
     const result = cells.Handles<VectorNode>()
-    c.Doc().Begin(i18n.Tr("Create Outlines"))
+    c.Doc().Begin(Tr("Create Outlines"))
     for n in CommandsOrdered(c).Items() {
         const tn = n.AsTextNode()
         if tn.IsNull() {
@@ -1464,7 +1464,7 @@ fn CommandsThreadText(c VectorCanvas) void {
         }
     }
     if textsValue.Size() < 2 return
-    c.Doc().Begin(i18n.Tr("Thread Text"))
+    c.Doc().Begin(Tr("Thread Text"))
     const head = textsValue.At(0)
     const builder = cells.NewWriterWith(head.Text())
     for i in range(1, textsValue.Size(), 1) {
@@ -1485,7 +1485,7 @@ fn CommandsThreadText(c VectorCanvas) void {
 }
 
 fn CommandsUnthreadText(c VectorCanvas) void {
-    c.Doc().Begin(i18n.Tr("Remove Threading"))
+    c.Doc().Begin(Tr("Remove Threading"))
     for n in c.Selection().Items() {
         const t = n.AsTextNode()
         if t.IsNull() continue
@@ -1511,7 +1511,7 @@ fn CommandsUnthreadText(c VectorCanvas) void {
 fn CommandsMakeLivePaint(c VectorCanvas) LivePaintNode {
     const list = CommandsOrdered(c)
     if list.Size() == 0 return NoLivePaintNode()
-    c.Doc().Begin(i18n.Tr("Make Live Paint"))
+    c.Doc().Begin(Tr("Make Live Paint"))
     const parent = list.At(list.Size() - 1).Parent()
     var index = parent.Children().IndexOf(list.At(list.Size() - 1))
     const lp = NewLivePaintNode()
@@ -1541,7 +1541,7 @@ fn CommandsMakeLivePaint(c VectorCanvas) LivePaintNode {
 fn CommandsMakeRepeat(c VectorCanvas, mode String) void {
     const list = CommandsOrdered(c)
     if list.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Make Repeat"))
+    c.Doc().Begin(Tr("Make Repeat"))
     const parent = list.At(list.Size() - 1).Parent()
     var index = parent.Children().IndexOf(list.At(list.Size() - 1))
     const r = NewRepeatNode()
@@ -1577,7 +1577,7 @@ fn CommandsMakeEnvelope(c VectorCanvas, mode String, style String, bend f64, row
         topShape = list.At(list.Size() - 1)
         discard list.Remove(topShape)
     }
-    c.Doc().Begin(i18n.Tr("Make Envelope"))
+    c.Doc().Begin(Tr("Make Envelope"))
     const parent = list.At(list.Size() - 1).Parent()
     var index = parent.Children().IndexOf(list.At(list.Size() - 1))
     const env = NewEnvelopeNode()
@@ -1697,7 +1697,7 @@ fn CommandsExtreme(pts cells.List<shapes.Point>, at f64, byX bool, minimum bool)
 }
 
 fn CommandsMakeMesh(c VectorCanvas, pn PathNode, rows i32, cols i32) void {
-    c.Doc().Begin(i18n.Tr("Create Gradient Mesh"))
+    c.Doc().Begin(Tr("Create Gradient Mesh"))
     const box = pn.GeometricBounds()
     const mesh = NewMeshNode()
     const f = pn.base.FirstFill()
@@ -1806,7 +1806,7 @@ fn CommandsSampleColor(m MeshNode, u f64, v f64) Ink {
 fn CommandsNewSymbol(c VectorCanvas, name String, replaceWithInstance bool) SymbolDef {
     const list = CommandsOrdered(c)
     if list.Size() == 0 return NoSymbolDef()
-    c.Doc().Begin(i18n.Tr("New Symbol"))
+    c.Doc().Begin(Tr("New Symbol"))
     const def = NewSymbolDef()
     def.SetIdValue(c.Doc().NewId("sym"))
     def.SetName(strings.Copy(name))
@@ -1850,7 +1850,7 @@ fn CommandsPlaceSymbol(c VectorCanvas, def SymbolDef, at shapes.Point) SymbolNod
     inst.SetDoc(c.Doc())
     const box = def.Art().GeometricBounds()
     inst.SetMatrix(TransformsTranslate(at.X - box.Cx(), at.Y - box.Cy()))
-    c.Doc().Begin(i18n.Tr("Place Symbol"))
+    c.Doc().Begin(Tr("Place Symbol"))
     const found = c.Isolation()
     const target = found.Clone() if !found.IsNull() else c.Doc().ActiveLayer()
     target.Add(inst.base, -1)
@@ -1865,7 +1865,7 @@ fn CommandsBreakSymbolLink(c VectorCanvas) void {
 }
 
 fn CommandsReplaceSymbol(c VectorCanvas, def SymbolDef) void {
-    c.Doc().Begin(i18n.Tr("Replace Symbol"))
+    c.Doc().Begin(Tr("Replace Symbol"))
     for n in c.Selection().Items() {
         const s = n.AsSymbolNode()
         if !s.IsNull() {
@@ -1879,7 +1879,7 @@ fn CommandsReplaceSymbol(c VectorCanvas, def SymbolDef) void {
 fn CommandsRedefineSymbol(c VectorCanvas, def SymbolDef) void {
     const list = CommandsOrdered(c)
     if list.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Redefine Symbol"))
+    c.Doc().Begin(Tr("Redefine Symbol"))
     const box = c.SelectionBounds(false)
     def.SetArt(NewGroupNode())
     for n in list.Items() {
@@ -1894,7 +1894,7 @@ fn CommandsRedefineSymbol(c VectorCanvas, def SymbolDef) void {
 
 fn CommandsNewStyle(c VectorCanvas, name String) GraphicStyle {
     if c.Selection().Size() == 0 return NoGraphicStyle()
-    c.Doc().Begin(i18n.Tr("New Graphic Style"))
+    c.Doc().Begin(Tr("New Graphic Style"))
     const s = NewGraphicStyle()
     s.SetIdValue(c.Doc().NewId("gs"))
     s.SetName(strings.Copy(name))
@@ -1907,7 +1907,7 @@ fn CommandsNewStyle(c VectorCanvas, name String) GraphicStyle {
 
 fn CommandsApplyStyle(c VectorCanvas, s GraphicStyle) void {
     if c.Selection().Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Apply Graphic Style"))
+    c.Doc().Begin(Tr("Apply Graphic Style"))
     for n in c.Selection().Items() {
         s.Apply(n)
     }
@@ -1916,7 +1916,7 @@ fn CommandsApplyStyle(c VectorCanvas, s GraphicStyle) void {
 
 fn CommandsRedefineStyle(c VectorCanvas, s GraphicStyle) void {
     if c.Selection().Size() == 0 return
-    c.Doc().Begin(i18n.Tr("Redefine Graphic Style"))
+    c.Doc().Begin(Tr("Redefine Graphic Style"))
     s.Capture(c.Selection().At(0))
     for n in c.Doc().AllNodes().Items() {
         if n.StyleId() == s.IdValue() {
@@ -1927,7 +1927,7 @@ fn CommandsRedefineStyle(c VectorCanvas, s GraphicStyle) void {
 }
 
 fn CommandsApplyBrush(c VectorCanvas, brushId String) void {
-    c.Doc().Begin(i18n.Tr("Apply Brush"))
+    c.Doc().Begin(Tr("Apply Brush"))
     for n in c.Selection().Items() {
         const s = n.EnsureStroke()
         if !s.Paint().Visible() {
@@ -1941,7 +1941,7 @@ fn CommandsApplyBrush(c VectorCanvas, brushId String) void {
 fn CommandsNewBrush(c VectorCanvas, kind String, name String) BrushDef {
     const list = CommandsOrdered(c)
     if list.Size() == 0 && kind != "calligraphic" return NoBrushDef()
-    c.Doc().Begin(i18n.Tr("New Brush"))
+    c.Doc().Begin(Tr("New Brush"))
     const b = NewBrushDef()
     b.SetIdValue(c.Doc().NewId("br"))
     b.SetName(strings.Copy(name))
@@ -1966,7 +1966,7 @@ fn CommandsNewBrush(c VectorCanvas, kind String, name String) BrushDef {
 fn CommandsNewPattern(c VectorCanvas, name String, tiling String) PatternDef {
     const list = CommandsOrdered(c)
     if list.Size() == 0 return NoPatternDef()
-    c.Doc().Begin(i18n.Tr("New Pattern"))
+    c.Doc().Begin(Tr("New Pattern"))
     const p = NewPatternDef()
     p.SetIdValue(c.Doc().NewId("pt"))
     p.SetName(strings.Copy(name))
@@ -1985,7 +1985,7 @@ fn CommandsNewPattern(c VectorCanvas, name String, tiling String) PatternDef {
     sw.SetIdValue(c.Doc().NewId("sw"))
     sw.Paint().SetKind(PaintKind.Pattern)
     sw.Paint().SetPattern(p.IdValue())
-    sw.SetGroup(i18n.Tr("Patterns"))
+    sw.SetGroup(Tr("Patterns"))
     c.Doc().Swatches().Add(sw.Clone())
     c.Doc().EnsureIds()
     c.Doc().Commit()
@@ -1995,16 +1995,16 @@ fn CommandsNewPattern(c VectorCanvas, name String, tiling String) PatternDef {
 fn CommandsEditPatternTile(c VectorCanvas, p PatternDef) GroupNode {
     const g = p.Tile().base.Duplicate().AsGroupNode()
     CommandsClearIds(g.base)
-    g.base.SetName(i18n.Fill1(i18n.Tr("Pattern Tile %s"), p.Name()))
+    g.base.SetName(i18n.Fill1(Tr("Pattern Tile %s"), p.Name()))
     const frame = NewPathNodeWithPath(shapes.NewPathDataRect(0.0, 0.0, p.W(), p.H()))
     frame.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#4a90d9"), 0.5))
     frame.SetGuide(false)
-    frame.base.SetName(i18n.Tr("Tile Bounds"))
+    frame.base.SetName(Tr("Tile Bounds"))
     frame.base.SetLocked(true)
     g.Add(frame.base, 0)
     const center = c.ToDoc(f64.From(c.base().GetWidth()) / 2.0, f64.From(c.base().GetHeight()) / 2.0)
     g.ApplyTransform(TransformsTranslate(center.X - p.W() / 2.0, center.Y - p.H() / 2.0), false)
-    c.Doc().Begin(i18n.Tr("Edit Pattern"))
+    c.Doc().Begin(Tr("Edit Pattern"))
     const found = c.Doc().ActiveLayer()
     (found.Clone() if !found.IsNull() else c.Doc().Layers().At(0)).Add(g.base, -1)
     c.Doc().EnsureIds()
@@ -2016,16 +2016,16 @@ fn CommandsEditPatternTile(c VectorCanvas, p PatternDef) GroupNode {
 }
 
 fn CommandsSavePatternTile(c VectorCanvas, p PatternDef, g GroupNode) void {
-    c.Doc().Begin(i18n.Tr("Update Pattern"))
+    c.Doc().Begin(Tr("Update Pattern"))
     const tile = NewGroupNode()
     var bounds = shapes.NewRect(0.0, 0.0, p.W(), p.H())
     for ch in g.Children().Items() {
-        if ch.Name() == i18n.Tr("Tile Bounds") {
+        if ch.Name() == Tr("Tile Bounds") {
             bounds = ch.GeometricBounds()
         }
     }
     for ch2 in g.Children().Items() {
-        if ch2.Name() == i18n.Tr("Tile Bounds") continue
+        if ch2.Name() == Tr("Tile Bounds") continue
         const copy = ch2.Duplicate()
         CommandsClearIds(copy)
         copy.ApplyTransform(TransformsTranslate(-bounds.X, -bounds.Y), false)
@@ -2052,7 +2052,7 @@ fn CommandsApplyPaint(c VectorCanvas, paint Paint, stroke bool) void {
         c.EmitSelectionChanged()
         return
     }
-    c.Doc().Begin(i18n.Tr("Stroke Color") if stroke else i18n.Tr("Fill Color"))
+    c.Doc().Begin(Tr("Stroke Color") if stroke else Tr("Fill Color"))
     for n in c.Selection().Items() {
         CommandsApplyPaintNode(n, paint, stroke)
     }
@@ -2110,7 +2110,7 @@ fn CommandsSwapFillStroke(c VectorCanvas) void {
         c.EmitSelectionChanged()
         return
     }
-    c.Doc().Begin(i18n.Tr("Swap Fill and Stroke"))
+    c.Doc().Begin(Tr("Swap Fill and Stroke"))
     for n in c.Selection().Items() {
         const f = n.EnsureFill()
         const s = n.EnsureStroke()
@@ -2124,7 +2124,7 @@ fn CommandsSwapFillStroke(c VectorCanvas) void {
 fn CommandsMake3d(c VectorCanvas, mode String) void {
     const list = CommandsSelectedPaths(c)
     if list.Size() == 0 return
-    c.Doc().Begin(i18n.Tr("3D Revolve") if mode == "revolve" else i18n.Tr("3D Extrude"))
+    c.Doc().Begin(Tr("3D Revolve") if mode == "revolve" else Tr("3D Extrude"))
     const made = cells.Handles<VectorNode>()
     for pn in list.Items() {
         const s = NewShape3DNode()
@@ -2157,7 +2157,7 @@ fn CommandsMakeChart(c VectorCanvas, kind String, r shapes.Rect) ChartNode {
     ch.SetY(r.Y)
     ch.SetW(numeric.Max(r.W, 120.0))
     ch.SetH(numeric.Max(r.H, 90.0))
-    c.Doc().Begin(i18n.Tr("Graph"))
+    c.Doc().Begin(Tr("Graph"))
     const found = c.Isolation()
     (found.Clone() if !found.IsNull() else c.Doc().ActiveLayer()).Add(ch.base.base, -1)
     c.Doc().EnsureIds()
@@ -2167,7 +2167,7 @@ fn CommandsMakeChart(c VectorCanvas, kind String, r shapes.Rect) ChartNode {
 }
 
 fn CommandsEmbedImages(c VectorCanvas, embed bool) void {
-    c.Doc().Begin(i18n.Tr("Embed Image") if embed else i18n.Tr("Unembed Image"))
+    c.Doc().Begin(Tr("Embed Image") if embed else Tr("Unembed Image"))
     for n in c.Selection().Items() {
         const im = n.AsImageNode()
         if im.IsNull() continue
@@ -2201,7 +2201,7 @@ fn CommandsArtboardFit(c VectorCanvas) void {
     if a.IsNull() return
     const b = c.SelectionBounds(true) if c.Selection().Size() > 0 else c.Doc().ContentBounds()
     if b.W <= 0.0 return
-    c.Doc().Begin(i18n.Tr("Fit Artboard"))
+    c.Doc().Begin(Tr("Fit Artboard"))
     a.SetX(b.X)
     a.SetY(b.Y)
     a.SetW(b.W)
@@ -2211,7 +2211,7 @@ fn CommandsArtboardFit(c VectorCanvas) void {
 }
 
 fn CommandsRecolor(c VectorCanvas, mapping cells.Map<String, Ink>) void {
-    c.Doc().Begin(i18n.Tr("Recolor Artwork"))
+    c.Doc().Begin(Tr("Recolor Artwork"))
     for n in c.Selection().Items() {
         CommandsRecolorNode(n, mapping)
     }

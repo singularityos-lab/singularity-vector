@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.platform
 import sinty.shapes
@@ -251,7 +250,7 @@ fn ArrowsIds() cells.List<String> {
 }
 
 fn ArrowsLabels() cells.List<String> {
-    return cells.TextsOf([i18n.Tr("None"), i18n.Tr("Triangle"), i18n.Tr("Open Arrow"), i18n.Tr("Circle"), i18n.Tr("Square"), i18n.Tr("Bar"), i18n.Tr("Diamond")])
+    return cells.TextsOf([Tr("None"), Tr("Triangle"), Tr("Open Arrow"), Tr("Circle"), Tr("Square"), Tr("Bar"), Tr("Diamond")])
 }
 
 fn ArrowsTrim(path shapes.PathData, l PaintLayer) shapes.PathData {

@@ -755,7 +755,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         }
         board = shapes.NewRect(0.0, 0.0, w, h)
         self.Doc().SetTitle(cells.Or(root.Prop("title"), ""))
-        const a = NewArtboard(i18n.Tr("Artboard 1"), board.X, board.Y, board.W, board.H)
+        const a = NewArtboard(Tr("Artboard 1"), board.X, board.Y, board.W, board.H)
         self.Doc().AddArtboard(a)
         const rootStyle = self.ApplyStyle(NewSvgStyle(), self.PropsOf(root))
         var hasLayers = false
@@ -786,7 +786,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
             const mode = c2.NsProp("groupmode", "http://www.inkscape.org/namespaces/inkscape")
             const isLayer = hasLayers && c2.Name() == "g" && (cells.IsText(mode, "layer") || !c2.Prop("data-layer").IsNone())
             if isLayer {
-                const layer = self.Doc().NewLayer(cells.Or(c2.NsProp("label", "http://www.inkscape.org/namespaces/inkscape"), cells.Or(c2.Prop("data-layer"), cells.Or(c2.Prop("id"), i18n.Fill1(i18n.Tr("Layer %d"), format.I32(self.Doc().Layers().Size() + 1))))))
+                const layer = self.Doc().NewLayer(cells.Or(c2.NsProp("label", "http://www.inkscape.org/namespaces/inkscape"), cells.Or(c2.Prop("data-layer"), cells.Or(c2.Prop("id"), i18n.Fill1(Tr("Layer %d"), format.I32(self.Doc().Layers().Size() + 1))))))
                 const lp = self.PropsOf(c2)
                 const ls = self.ApplyStyle(rootStyle, lp)
                 if lp.Has("opacity") {
@@ -800,14 +800,14 @@ struct SvgReader implements cells.Handle<SvgReader> {
                 continue
             }
             if loose.IsNull() {
-                loose = self.Doc().NewLayer(i18n.Fill1(i18n.Tr("Layer %d"), format.I32(self.Doc().Layers().Size() + 1)))
+                loose = self.Doc().NewLayer(i18n.Fill1(Tr("Layer %d"), format.I32(self.Doc().Layers().Size() + 1)))
                 self.Doc().Layers().Add(loose.Clone())
             }
             self.Element(c2, loose, rootStyle, baseM)
             c2 = c2.Next()
         }
         if self.Doc().Layers().Size() == 0 {
-            self.Doc().Layers().Add(self.Doc().NewLayer(i18n.Tr("Layer 1")))
+            self.Doc().Layers().Add(self.Doc().NewLayer(Tr("Layer 1")))
         }
         self.Doc().SetActiveLayer(self.Doc().Layers().At(self.Doc().Layers().Size() - 1))
         self.Doc().DefaultBrushes()
@@ -1361,11 +1361,11 @@ fn NewSvgReader(baseDir Option<String>) SvgReader {
 fn SvgReaderParse(text String, baseDir Option<String>) Result<VectorDocument, values.Fault> {
     const xml = xmldoc.Parse(text, ((xmldoc.NoNet() | xmldoc.NoError()) | xmldoc.NoWarning()) | xmldoc.Huge())
     if xml.IsNull() || xml.Root().IsNull() {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file is not a valid SVG document.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("The file is not a valid SVG document.")))
     }
     const root = xml.Root()
     if root.Name() != "svg" {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file is not an SVG document.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("The file is not an SVG document.")))
     }
     const native = SvgReaderNativeDocument(root, text)
     if !native.IsNull() return .Ok(native)

@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.jsondoc
 import sinty.numeric
 import sinty.shapes
@@ -69,7 +68,7 @@ struct ChartNode implements cells.Handle<ChartNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("Graph")
+        return Tr("Graph")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -365,7 +364,7 @@ fn freshChartNode() ChartNode {
 
 fn NewChartNode() ChartNode {
     const made = freshChartNode()
-    made.Rows().Add("\t" + i18n.Tr("Series A") + "\t" + i18n.Tr("Series B"))
+    made.Rows().Add("\t" + Tr("Series A") + "\t" + Tr("Series B"))
     made.Rows().Add("2024\t12\t8")
     made.Rows().Add("2025\t18\t11")
     made.Rows().Add("2026\t24\t15")
@@ -468,7 +467,7 @@ struct Shape3DNode implements cells.Handle<Shape3DNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("3D Revolve") if self.Mode() == "revolve" else i18n.Tr("3D Extrude")
+        return Tr("3D Revolve") if self.Mode() == "revolve" else Tr("3D Extrude")
     }
 
     fn MakeEmpty(self) VectorNode {

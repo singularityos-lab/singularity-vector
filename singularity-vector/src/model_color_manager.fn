@@ -2,7 +2,6 @@ package main
 
 import sinty.cells
 import sinty.drawing
-import sinty.i18n
 import sinty.values
 import std.text as strings
 
@@ -44,7 +43,7 @@ struct ColorManager implements cells.Handle<ColorManager> {
     fn HasProfile(self) bool { cmsHasProfile(self.handle()) != 0 }
 
     fn ProfileName(self) String {
-        const path = self.ProfilePath() else { return i18n.Tr("Built-in conversion") }
+        const path = self.ProfilePath() else { return Tr("Built-in conversion") }
         values.BaseName(path)
     }
 

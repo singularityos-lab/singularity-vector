@@ -82,16 +82,16 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             return
         }
         if canvas.Selection().Size() == 0 {
-            const empty = sinty.NewWelcomePage("dev.sinty.vector", i18n.Tr("No Selection"), i18n.Tr("Select an object to see its fills, strokes and effects."))
+            const empty = sinty.NewWelcomePage("dev.sinty.vector", Tr("No Selection"), Tr("Select an object to see its fills, strokes and effects."))
             empty.SetSection(true)
             empty.SetEmbedded(true)
             empty.SetCompact(true)
             const owner = self.Clone()
-            empty.AddAction("dev.sinty.vector", i18n.Tr("Select All"), i18n.Tr("Every unlocked object"), fn() void capture($owner) {
+            empty.AddAction("dev.sinty.vector", Tr("Select All"), Tr("Every unlocked object"), fn() void capture($owner) {
                 owner.Win().ActivateNamed("select-all", appcore.NoVariant())
             })
             const owner2 = self.Clone()
-            empty.AddAction("image-x-generic", i18n.Tr("Place Image…"), i18n.Tr("Add a picture"), fn() void capture($owner2) {
+            empty.AddAction("image-x-generic", Tr("Place Image…"), Tr("Add a picture"), fn() void capture($owner2) {
                 owner2.Win().ActivateNamed("place-image", appcore.NoVariant())
             })
             self.base().Append(empty.Root)
@@ -100,17 +100,17 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             return
         }
         const n = canvas.Selection().At(0)
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Fills and Strokes"))
+        const g = sinty.NewPreferencesGroup(Tr("Fills and Strokes"))
         g.SetDescription(n.DisplayName())
         for i in range(n.Appearance().Size() - 1, 0 - 1, -1) {
             g.AddRow(self.LayerRow(n, i))
         }
         const n2 = n.Clone()
         const owner = self.Clone()
-        discard FormsHeaderMenu(g, i18n.Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($n2, $owner) {
+        discard FormsHeaderMenu(g, Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($n2, $owner) {
             const owner = owner.Clone()
             const n2 = n2.Clone()
-            m.AddItem(i18n.Tr("Fill"), "", fn() void capture($owner, $n2) {
+            m.AddItem(Tr("Fill"), "", fn() void capture($owner, $n2) {
                 const n2 = n2.Clone()
                 owner.Edit(n2, NewChange(fn() void capture($n2) {
                     n2.Appearance().Insert(0, NewPaintLayerFill(NewPaintHex("#cccccc")))
@@ -118,7 +118,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             })
             const owner2 = owner.Clone()
             const n3 = n2.Clone()
-            m.AddItem(i18n.Tr("Stroke"), "", fn() void capture($owner2, $n3) {
+            m.AddItem(Tr("Stroke"), "", fn() void capture($owner2, $n3) {
                 const n3 = n3.Clone()
                 owner2.Edit(n3, NewChange(fn() void capture($n3) {
                     n3.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 2.0))
@@ -127,7 +127,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             m.AddSeparator()
             const owner3 = owner.Clone()
             const n4 = n2.Clone()
-            m.AddStyledItem(i18n.Tr("Clear Appearance"), "", "destructive-action", fn() void capture($owner3, $n4) {
+            m.AddStyledItem(Tr("Clear Appearance"), "", "destructive-action", fn() void capture($owner3, $n4) {
                 const n4 = n4.Clone()
                 owner3.Edit(n4, NewChange(fn() void capture($n4) {
                     n4.Appearance().Clear()
@@ -138,18 +138,18 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             })
         }))
         self.base().Append(g.AsWidget())
-        const fx = sinty.NewPreferencesGroup(i18n.Tr("Effects"))
+        const fx = sinty.NewPreferencesGroup(Tr("Effects"))
         var i = 0
         while i < n.Effects().Size() {
             fx.AddRow(self.EffectRow(n, n.Effects(), i))
             i += 1
         }
         if n.Effects().Size() == 0 {
-            fx.SetDescription(i18n.Tr("Effects change how the object looks without editing its paths."))
+            fx.SetDescription(Tr("Effects change how the object looks without editing its paths."))
         }
         const n3 = n.Clone()
         const owner2 = self.Clone()
-        discard FormsHeaderMenu(fx, i18n.Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($n3, $owner2) {
+        discard FormsHeaderMenu(fx, Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($n3, $owner2) {
             for k in AppearancePanelEffectKinds().Items() {
                 const kind = strings.Copy(k)
                 const kind2 = strings.Copy(kind)
@@ -173,7 +173,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
 
     fn Edit(self, n VectorNode, change Change) void {
         const doc = self.Win().Doc()
-        doc.Begin(i18n.Tr("Appearance"))
+        doc.Begin(Tr("Appearance"))
         change.Call()
         for other in self.Win().Canvas().Selection().Items() {
             if other.Same(n) continue
@@ -192,10 +192,10 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
 
     fn LayerRow(self, n VectorNode, index i32) sit.WidgetRef {
         const l = n.Appearance().At(index)
-        const name = i18n.Fill1(i18n.Tr("Stroke %s px"), UnitsFormat(l.Width())) if l.Stroke() else i18n.Tr("Fill")
-        var sub = i18n.Fill1(i18n.Tr("Opacity %d%%"), format.I32(values.IntOfF64(numeric.Round(l.Opacity() * 100.0))))
+        const name = i18n.Fill1(Tr("Stroke %s px"), UnitsFormat(l.Width())) if l.Stroke() else Tr("Fill")
+        var sub = i18n.Fill1(Tr("Opacity %d%%"), format.I32(values.IntOfF64(numeric.Round(l.Opacity() * 100.0))))
         if l.Effects().Size() > 0 {
-            sub += ", " + i18n.Fill1(i18n.TrN("%d effect", "%d effects", l.Effects().Size()), format.I32(l.Effects().Size()))
+            sub += ", " + i18n.Fill1(TrN("%d effect", "%d effects", l.Effects().Size()), format.I32(l.Effects().Size()))
         }
         const row = sinty.NewActionRow(name, sub)
         const swatch = sit.NewDrawingArea()
@@ -229,7 +229,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         vis.AddCssClass("flat")
         vis.AddCssClass("sx-layer-toggle")
         vis.SetValign(sit.Align.Center)
-        vis.SetTooltipText(i18n.Tr("Hide") if l.Visible() else i18n.Tr("Show"))
+        vis.SetTooltipText(Tr("Hide") if l.Visible() else Tr("Show"))
         const owner2 = self.Clone()
         const n3 = n.Clone()
         const l4 = l.Clone()
@@ -245,7 +245,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         const n4 = n.Clone()
         const l5 = l.Clone()
         const owner3 = self.Clone()
-        more.Set(.Some(FormsFlatIcon("view-more-symbolic", i18n.Tr("More"), NewDone(fn() void capture($more2, $n4, $l5, index, $owner3) {
+        more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $n4, $l5, index, $owner3) {
             const n4 = n4.Clone()
             const l5 = l5.Clone()
             const owner3 = owner3.Clone()
@@ -253,13 +253,13 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
                 const owner3 = owner3.Clone()
                 const n4 = n4.Clone()
                 const l5 = l5.Clone()
-                m.AddItem(i18n.Tr("Edit…"), "document-edit-symbolic", fn() void capture($owner3, $n4, $l5) {
+                m.AddItem(Tr("Edit…"), "document-edit-symbolic", fn() void capture($owner3, $n4, $l5) {
                     DialogsPaintLayer(owner3.Win(), n4, l5)
                 })
                 const owner4 = owner3.Clone()
                 const n5 = n4.Clone()
                 const l6 = l5.Clone()
-                m.AddItem(i18n.Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner4, $n5, index, $l6) {
+                m.AddItem(Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner4, $n5, index, $l6) {
                     const n5 = n5.Clone()
                     const l6 = l6.Clone()
                     owner4.Edit(n5, NewChange(fn() void capture($n5, index, $l6) {
@@ -270,7 +270,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
                     const owner5 = owner3.Clone()
                     const n6 = n4.Clone()
                     const l7 = l5.Clone()
-                    m.AddItem(i18n.Tr("Move Up"), "go-up-symbolic", fn() void capture($owner5, $n6, index, $l7) {
+                    m.AddItem(Tr("Move Up"), "go-up-symbolic", fn() void capture($owner5, $n6, index, $l7) {
                         const n6 = n6.Clone()
                         const l7 = l7.Clone()
                         owner5.Edit(n6, NewChange(fn() void capture($n6, index, $l7) {
@@ -283,7 +283,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
                     const owner5 = owner3.Clone()
                     const n6 = n4.Clone()
                     const l7 = l5.Clone()
-                    m.AddItem(i18n.Tr("Move Down"), "go-down-symbolic", fn() void capture($owner5, $n6, index, $l7) {
+                    m.AddItem(Tr("Move Down"), "go-down-symbolic", fn() void capture($owner5, $n6, index, $l7) {
                         const n6 = n6.Clone()
                         const l7 = l7.Clone()
                         owner5.Edit(n6, NewChange(fn() void capture($n6, index, $l7) {
@@ -295,7 +295,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
                 m.AddSeparator()
                 const owner5 = owner3.Clone()
                 const n6 = n4.Clone()
-                m.AddStyledItem(i18n.Tr("Remove"), "list-remove-symbolic", "destructive-action", fn() void capture($owner5, $n6, index) {
+                m.AddStyledItem(Tr("Remove"), "list-remove-symbolic", "destructive-action", fn() void capture($owner5, $n6, index) {
                     const n6 = n6.Clone()
                     owner5.Edit(n6, NewChange(fn() void capture($n6, index) {
                         discard n6.Appearance().RemoveAt(index)
@@ -335,7 +335,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         const e4 = e.Clone()
         const list2 = list.Clone()
         const owner3 = self.Clone()
-        more.Set(.Some(FormsFlatIcon("view-more-symbolic", i18n.Tr("More"), NewDone(fn() void capture($more2, $n4, $e4, $list2, index, $owner3) {
+        more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $n4, $e4, $list2, index, $owner3) {
             const n4 = n4.Clone()
             const e4 = e4.Clone()
             const owner3 = owner3.Clone()
@@ -344,14 +344,14 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
                 const owner3 = owner3.Clone()
                 const n4 = n4.Clone()
                 const e4 = e4.Clone()
-                m.AddItem(i18n.Tr("Options…"), "document-edit-symbolic", fn() void capture($owner3, $n4, $e4) {
+                m.AddItem(Tr("Options…"), "document-edit-symbolic", fn() void capture($owner3, $n4, $e4) {
                     DialogsEffect(owner3.Win(), n4, e4)
                 })
                 m.AddSeparator()
                 const owner4 = owner3.Clone()
                 const n5 = n4.Clone()
                 const list2 = list2.Clone()
-                m.AddStyledItem(i18n.Tr("Remove"), "list-remove-symbolic", "destructive-action", fn() void capture($owner4, $n5, $list2, index) {
+                m.AddStyledItem(Tr("Remove"), "list-remove-symbolic", "destructive-action", fn() void capture($owner4, $n5, $list2, index) {
                     const list2 = list2.Clone()
                     owner4.Edit(n5, NewChange(fn() void capture($list2, index) {
                         discard list2.RemoveAt(index)
@@ -364,13 +364,13 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
     }
 
     fn BuildStyles(self, n VectorNode) void {
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Graphic Styles"))
+        const g = sinty.NewPreferencesGroup(Tr("Graphic Styles"))
         const doc = self.Win().Doc()
         if doc.Styles().Size() == 0 {
-            g.SetDescription(i18n.Tr("Save the look of an object to apply it to others."))
+            g.SetDescription(Tr("Save the look of an object to apply it to others."))
         }
         for s in doc.Styles().Items() {
-            const row = sinty.NewActionRow(s.Name(), i18n.Fill1(i18n.TrN("%d fill or stroke", "%d fills and strokes", s.Appearance().Size()), format.I32(s.Appearance().Size())))
+            const row = sinty.NewActionRow(s.Name(), i18n.Fill1(TrN("%d fill or stroke", "%d fills and strokes", s.Appearance().Size()), format.I32(s.Appearance().Size())))
             const preview = sit.NewDrawingArea()
             preview.SetSizeRequest(28, 28)
             preview.SetValign(sit.Align.Center)
@@ -398,7 +398,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             const style3 = style.Clone()
             const doc3 = doc.Clone()
             const owner = self.Clone()
-            more.Set(.Some(FormsFlatIcon("view-more-symbolic", i18n.Tr("More"), NewDone(fn() void capture($more2, $n2, $style3, $doc3, $owner) {
+            more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $n2, $style3, $doc3, $owner) {
                 const n2 = n2.Clone()
                 const style3 = style3.Clone()
                 const owner = owner.Clone()
@@ -407,12 +407,12 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
                     if !n2.IsNull() {
                         const owner = owner.Clone()
                         const style3 = style3.Clone()
-                        m.AddItem(i18n.Tr("Apply"), "object-select-symbolic", fn() void capture($owner, $style3) {
+                        m.AddItem(Tr("Apply"), "object-select-symbolic", fn() void capture($owner, $style3) {
                             CommandsApplyStyle(owner.Win().Canvas(), style3)
                         })
                         const owner2 = owner.Clone()
                         const style4 = style3.Clone()
-                        m.AddItem(i18n.Tr("Redefine from Selection"), "view-refresh-symbolic", fn() void capture($owner2, $style4) {
+                        m.AddItem(Tr("Redefine from Selection"), "view-refresh-symbolic", fn() void capture($owner2, $style4) {
                             CommandsRedefineStyle(owner2.Win().Canvas(), style4)
                         })
                         m.AddSeparator()
@@ -420,8 +420,8 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
                     const doc3 = doc3.Clone()
                     const style3 = style3.Clone()
                     const owner = owner.Clone()
-                    m.AddStyledItem(i18n.Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture($doc3, $style3, $owner) {
-                        doc3.Begin(i18n.Tr("Delete Graphic Style"))
+                    m.AddStyledItem(Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture($doc3, $style3, $owner) {
+                        doc3.Begin(Tr("Delete Graphic Style"))
                         discard doc3.Styles().Remove(style3)
                         doc3.Commit()
                         owner.Refresh()
@@ -433,7 +433,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         }
         if !n.IsNull() {
             const owner = self.Clone()
-            discard FormsHeaderButton(g, i18n.Tr("New…"), NewDone(fn() void capture($owner) {
+            discard FormsHeaderButton(g, Tr("New…"), NewDone(fn() void capture($owner) {
                 DialogsNewStyle(owner.Win())
             }))
         }

@@ -302,8 +302,8 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
         }
         self.base().Clear()
         self.base().SetDescription("")
-        const kinds = cells.TextsOf([i18n.Tr("None"), i18n.Tr("Color"), i18n.Tr("Linear Gradient"), i18n.Tr("Radial Gradient"), i18n.Tr("Freeform Gradient"), i18n.Tr("Pattern")])
-        const kind = self.Choice(i18n.Tr("Type"), kinds, self.Paint().Kind().Value())
+        const kinds = cells.TextsOf([Tr("None"), Tr("Color"), Tr("Linear Gradient"), Tr("Radial Gradient"), Tr("Freeform Gradient"), Tr("Pattern")])
+        const kind = self.Choice(Tr("Type"), kinds, self.Paint().Kind().Value())
         const owner = self.Clone()
         discard kind.OnSelected(fn(chosen u32) void capture(kind, $owner) {
             const k = PaintKindOf(values.IntOfU32(kind.Selected()))
@@ -332,13 +332,13 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
         const subject = self.Paint().Kind()
         if subject == PaintKind.Solid {
             const owner2 = self.Clone()
-            self.ColorRows(i18n.Tr("Color"), self.Paint().Color(), NewInkFunc(fn(ink Ink) void capture($owner2) {
+            self.ColorRows(Tr("Color"), self.Paint().Color(), NewInkFunc(fn(ink Ink) void capture($owner2) {
                 owner2.Paint().SetColor(ink.Clone())
                 owner2.Emit()
             }), true)
         }
         if subject == PaintKind.Linear || subject == PaintKind.Radial {
-            self.base().SetDescription(i18n.Tr("Drag on the canvas with the Gradient tool to set direction and length."))
+            self.base().SetDescription(Tr("Drag on the canvas with the Gradient tool to set direction and length."))
             const bar = NewGradientBar(self.Paint().Gradient())
             bar.SetSelected(numeric.ClampInt(self.SelectedStop(), 0, self.Paint().Gradient().Stops().Size() - 1))
             const owner2 = self.Clone()
@@ -368,12 +368,12 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                 const s2 = s.Clone()
                 const bar2 = bar.Clone()
                 const owner4 = self.Clone()
-                self.ColorRows(i18n.Tr("Stop Color"), s.Color(), NewInkFunc(fn(ink Ink) void capture($s2, $bar2, $owner4) {
+                self.ColorRows(Tr("Stop Color"), s.Color(), NewInkFunc(fn(ink Ink) void capture($s2, $bar2, $owner4) {
                     s2.SetColor(ink.Clone())
                     bar2.base().QueueDraw()
                     owner4.Emit()
                 }), false)
-                const loc = self.Spin(i18n.Tr("Location (%)"), 0.0, 100.0, 1.0, numeric.Round(s.Offset() * 100.0))
+                const loc = self.Spin(Tr("Location (%)"), 0.0, 100.0, 1.0, numeric.Round(s.Offset() * 100.0))
                 const s3 = s.Clone()
                 const bar3 = bar.Clone()
                 const owner5 = self.Clone()
@@ -382,7 +382,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                     bar3.base().QueueDraw()
                     owner5.Emit()
                 })
-                const op = self.Spin(i18n.Tr("Opacity (%)"), 0.0, 100.0, 1.0, numeric.Round(s.Opacity() * 100.0))
+                const op = self.Spin(Tr("Opacity (%)"), 0.0, 100.0, 1.0, numeric.Round(s.Opacity() * 100.0))
                 const s4 = s.Clone()
                 const bar4 = bar.Clone()
                 const owner6 = self.Clone()
@@ -391,22 +391,22 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                     bar4.base().QueueDraw()
                     owner6.Emit()
                 })
-                const mid = self.Spin(i18n.Tr("Midpoint (%)"), 5.0, 95.0, 1.0, numeric.Round(s.Midpoint() * 100.0))
+                const mid = self.Spin(Tr("Midpoint (%)"), 5.0, 95.0, 1.0, numeric.Round(s.Midpoint() * 100.0))
                 const s5 = s.Clone()
                 const owner7 = self.Clone()
                 discard mid.OnValueChanged(fn() void capture($s5, mid, $owner7) {
                     s5.SetMidpoint(mid.GetValue() / 100.0)
                     owner7.Emit()
                 })
-                const stopRow = sinty.NewActionRow(i18n.Tr("Color Stop"), "")
+                const stopRow = sinty.NewActionRow(Tr("Color Stop"), "")
                 const owner8 = self.Clone()
-                stopRow.AddSuffix(FormsFlatIcon("object-flip-horizontal-symbolic", i18n.Tr("Reverse Gradient"), NewDone(fn() void capture($owner8) {
+                stopRow.AddSuffix(FormsFlatIcon("object-flip-horizontal-symbolic", Tr("Reverse Gradient"), NewDone(fn() void capture($owner8) {
                     owner8.Paint().Gradient().Reverse()
                     owner8.Emit()
                     owner8.Rebuild()
                 })))
                 const owner9 = self.Clone()
-                const del = FormsFlatIcon("list-remove-symbolic", i18n.Tr("Remove Color Stop"), NewDone(fn() void capture($owner9, i) {
+                const del = FormsFlatIcon("list-remove-symbolic", Tr("Remove Color Stop"), NewDone(fn() void capture($owner9, i) {
                     if owner9.Paint().Gradient().Stops().Size() <= 2 return
                     discard owner9.Paint().Gradient().Stops().RemoveAt(i)
                     owner9.SetSelectedStop(0)
@@ -418,14 +418,14 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                 self.base().AddRow(stopRow.AsWidget())
             }
             if self.Paint().Kind() == PaintKind.Radial {
-                const asp = self.Spin(i18n.Tr("Aspect Ratio (%)"), 1.0, 1000.0, 1.0, numeric.Round(self.Paint().Gradient().Aspect() * 100.0))
+                const asp = self.Spin(Tr("Aspect Ratio (%)"), 1.0, 1000.0, 1.0, numeric.Round(self.Paint().Gradient().Aspect() * 100.0))
                 const owner4 = self.Clone()
                 discard asp.OnValueChanged(fn() void capture($owner4, asp) {
                     owner4.Paint().Gradient().SetAspect(asp.GetValue() / 100.0)
                     owner4.Emit()
                 })
             }
-            const spread = self.Choice(i18n.Tr("Spread"), cells.TextsOf([i18n.Tr("Pad"), i18n.Tr("Reflect"), i18n.Tr("Repeat")]), 1 if self.Paint().Gradient().Spread() == "reflect" else (2 if self.Paint().Gradient().Spread() == "repeat" else 0))
+            const spread = self.Choice(Tr("Spread"), cells.TextsOf([Tr("Pad"), Tr("Reflect"), Tr("Repeat")]), 1 if self.Paint().Gradient().Spread() == "reflect" else (2 if self.Paint().Gradient().Spread() == "repeat" else 0))
             const owner4 = self.Clone()
             discard spread.OnSelected(fn(chosen u32) void capture($owner4, spread) {
                 owner4.Paint().Gradient().SetSpread("reflect" if spread.Selected() == 1 else ("repeat" if spread.Selected() == 2 else "pad"))
@@ -434,13 +434,13 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
         }
         if subject == PaintKind.Freeform {
             if self.Paint().Freeform().Size() == 0 {
-                self.base().SetDescription(i18n.Tr("Add color points, then drag them on the canvas with the Gradient tool."))
+                self.base().SetDescription(Tr("Add color points, then drag them on the canvas with the Gradient tool."))
             }
             var i = 0
             while i < self.Paint().Freeform().Size() {
                 const f = self.Paint().Freeform().At(i)
                 const idx = i
-                const row = sinty.NewActionRow(i18n.Fill1(i18n.Tr("Point %d"), format.I32(i + 1)), "")
+                const row = sinty.NewActionRow(i18n.Fill1(Tr("Point %d"), format.I32(i + 1)), "")
                 const picker = sinty.NewColorPickerButton(FormsRgba(f.Color()))
                 picker.Button.SetValign(sit.Align.Center)
                 const f2 = f.Clone()
@@ -453,7 +453,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                 const spread = sit.NewSpinButtonWithRange(5.0, 300.0, 5.0)
                 spread.SetValue(f.Spread() * 100.0)
                 spread.SetValign(sit.Align.Center)
-                spread.SetTooltipText(i18n.Tr("Spread"))
+                spread.SetTooltipText(Tr("Spread"))
                 const f3 = f.Clone()
                 const owner3 = self.Clone()
                 discard spread.OnValueChanged(fn() void capture($f3, spread, $owner3) {
@@ -462,7 +462,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                 })
                 row.AddSuffix(spread)
                 const owner4 = self.Clone()
-                row.AddSuffix(FormsFlatIcon("list-remove-symbolic", i18n.Tr("Remove Point"), NewDone(fn() void capture($owner4, idx) {
+                row.AddSuffix(FormsFlatIcon("list-remove-symbolic", Tr("Remove Point"), NewDone(fn() void capture($owner4, idx) {
                     discard owner4.Paint().Freeform().RemoveAt(idx)
                     owner4.Emit()
                     owner4.Rebuild()
@@ -471,7 +471,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                 i += 1
             }
             const owner2 = self.Clone()
-            discard FormsAction(self.base().AsWidget(), i18n.Tr("Color Points"), .None, i18n.Tr("Add"), NewDone(fn() void capture($owner2) {
+            discard FormsAction(self.base().AsWidget(), Tr("Color Points"), .None, Tr("Add"), NewDone(fn() void capture($owner2) {
                 const cv = owner2.Win().Canvas()
                 const b = cv.SelectionBounds(false) if !cv.IsNull() else shapes.NewRect(0.0, 0.0, 100.0, 100.0)
                 owner2.Paint().Freeform().Add(NewFreeformPoint(b.Cx() + (values.RandomReal() - 0.5) * b.W / 2.0, b.Cy() + (values.RandomReal() - 0.5) * b.H / 2.0, InkHex("#3aaa35")))
@@ -490,18 +490,18 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                     }
                 }
                 if names.Size() == 0 {
-                    self.base().SetDescription(i18n.Tr("Select artwork and choose Object, Make Pattern to create one."))
+                    self.base().SetDescription(Tr("Select artwork and choose Object, Make Pattern to create one."))
                     break
                 }
-                const dd = self.Choice(i18n.Tr("Pattern"), names, sel)
+                const dd = self.Choice(Tr("Pattern"), names, sel)
                 const owner2 = self.Clone()
                 discard dd.OnSelected(fn(chosen u32) void capture($owner2) {
                     owner2.Paint().SetPattern(owner2.Win().Doc().Patterns().At(values.IntOfU32(chosen)).IdValue())
                     owner2.Emit()
                 })
                 const cur = numeric.Sqrt(numeric.Abs(self.Paint().PatternMatrix().Xx * self.Paint().PatternMatrix().Yy - self.Paint().PatternMatrix().Xy * self.Paint().PatternMatrix().Yx))
-                const sc = self.Spin(i18n.Tr("Scale (%)"), 1.0, 2000.0, 5.0, numeric.Round(cur * 100.0))
-                const an = self.Spin(i18n.Tr("Angle"), -360.0, 360.0, 5.0, numeric.Round(numeric.Atan2(self.Paint().PatternMatrix().Yx, self.Paint().PatternMatrix().Xx) * 180.0 / numeric.Pi()))
+                const sc = self.Spin(Tr("Scale (%)"), 1.0, 2000.0, 5.0, numeric.Round(cur * 100.0))
+                const an = self.Spin(Tr("Angle"), -360.0, 360.0, 5.0, numeric.Round(numeric.Atan2(self.Paint().PatternMatrix().Yx, self.Paint().PatternMatrix().Xx) * 180.0 / numeric.Pi()))
                 const owner3 = self.Clone()
                 const turned = NewDone(fn() void capture(an, sc, $owner3) {
                     var m = sit.IdentityMatrix()
@@ -519,7 +519,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
             }
         }
         if self.Paint().Kind() != PaintKind.None {
-            const over = sinty.NewSwitchRow(i18n.Tr("Overprint"), "", self.Paint().Overprint())
+            const over = sinty.NewSwitchRow(Tr("Overprint"), "", self.Paint().Overprint())
             const owner2 = self.Clone()
             discard over.OnActiveChanged(fn() void capture($owner2, over) {
                 owner2.Paint().SetOverprint(over.GetActive())
@@ -564,7 +564,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
             ink.EnsureCmyk()
             const spins = values.NewVar<cells.List<sit.SpinButton>>(cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false }), fn(value cells.List<sit.SpinButton>) cells.List<sit.SpinButton> { value.Clone() })
             const vals = cells.RealsOf([ink.C(), ink.M(), ink.Y(), ink.K()])
-            const names = cells.TextsOf([i18n.Tr("Cyan (%)"), i18n.Tr("Magenta (%)"), i18n.Tr("Yellow (%)"), i18n.Tr("Black (%)")])
+            const names = cells.TextsOf([Tr("Cyan (%)"), Tr("Magenta (%)"), Tr("Yellow (%)"), Tr("Black (%)")])
             for i in range(0, 4, 1) {
                 spins.Get().Add(self.Spin(names.At(i), 0.0, 100.0, 1.0, numeric.Round(vals.At(i) * 100.0)))
             }
@@ -595,7 +595,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
             const b = sit.NewButton()
             b.AddCssClass("flat")
             b.AddCssClass("vector-swatch")
-            b.SetTooltipText(sw.Name() + (" " + i18n.Tr("(global)") if sw.IsGlobal() else "") + (" " + i18n.Tr("(spot)") if sw.Paint().Color().Spot() != "" else ""))
+            b.SetTooltipText(sw.Name() + (" " + Tr("(global)") if sw.IsGlobal() else "") + (" " + Tr("(spot)") if sw.Paint().Color().Spot() != "" else ""))
             const da = sit.NewDrawingArea()
             da.SetSizeRequest(18, 18)
             const swc = sw.Paint().Color()
@@ -668,7 +668,7 @@ fn freshPaintEditor() PaintEditor {
 
 fn NewPaintEditor(win VectorWindow, paint Paint, stroke bool, title Option<String>) PaintEditor {
     const made = freshPaintEditor()
-    made.base().SetTitle(cells.OrEmpty(values.EitherText(title, .Some(i18n.Tr("Stroke")) if stroke else .Some(i18n.Tr("Fill")))))
+    made.base().SetTitle(cells.OrEmpty(values.EitherText(title, .Some(Tr("Stroke")) if stroke else .Some(Tr("Fill")))))
     made.SetWin(win.Clone())
     made.SetPaint(paint.Copy())
     made.SetStroke(stroke)

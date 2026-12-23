@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -132,7 +131,7 @@ fn BlendModeIds() cells.List<String> {
 }
 
 fn BlendModeLabels() cells.List<String> {
-    return cells.TextsOf([i18n.Tr("Normal"), i18n.Tr("Darken"), i18n.Tr("Multiply"), i18n.Tr("Color Burn"), i18n.Tr("Lighten"), i18n.Tr("Screen"), i18n.Tr("Color Dodge"), i18n.Tr("Overlay"), i18n.Tr("Soft Light"), i18n.Tr("Hard Light"), i18n.Tr("Difference"), i18n.Tr("Exclusion"), i18n.Tr("Hue"), i18n.Tr("Saturation"), i18n.Tr("Color"), i18n.Tr("Luminosity")])
+    return cells.TextsOf([Tr("Normal"), Tr("Darken"), Tr("Multiply"), Tr("Color Burn"), Tr("Lighten"), Tr("Screen"), Tr("Color Dodge"), Tr("Overlay"), Tr("Soft Light"), Tr("Hard Light"), Tr("Difference"), Tr("Exclusion"), Tr("Hue"), Tr("Saturation"), Tr("Color"), Tr("Luminosity")])
 }
 
 fn BlendModeFromId(id Option<String>) BlendMode {
@@ -878,21 +877,21 @@ struct Effect implements cells.Handle<Effect> {
 
     fn Label(self) String {
         const subject = self.Kind()
-        if subject == "drop-shadow" return i18n.Tr("Drop Shadow")
-        if subject == "outer-glow" return i18n.Tr("Outer Glow")
-        if subject == "inner-glow" return i18n.Tr("Inner Glow")
-        if subject == "blur" return i18n.Tr("Gaussian Blur")
-        if subject == "feather" return i18n.Tr("Feather")
-        if subject == "round-corners" return i18n.Tr("Round Corners")
-        if subject == "offset" return i18n.Tr("Offset Path")
-        if subject == "roughen" return i18n.Tr("Roughen")
-        if subject == "zigzag" return i18n.Tr("Zig Zag")
-        if subject == "pucker" return i18n.Tr("Pucker and Bloat")
-        if subject == "twist" return i18n.Tr("Twist")
-        if subject == "transform" return i18n.Tr("Transform")
-        if subject == "warp" return i18n.Tr("Warp")
-        if subject == "free-distort" return i18n.Tr("Free Distort")
-        if subject == "outline-stroke" return i18n.Tr("Outline Stroke")
+        if subject == "drop-shadow" return Tr("Drop Shadow")
+        if subject == "outer-glow" return Tr("Outer Glow")
+        if subject == "inner-glow" return Tr("Inner Glow")
+        if subject == "blur" return Tr("Gaussian Blur")
+        if subject == "feather" return Tr("Feather")
+        if subject == "round-corners" return Tr("Round Corners")
+        if subject == "offset" return Tr("Offset Path")
+        if subject == "roughen" return Tr("Roughen")
+        if subject == "zigzag" return Tr("Zig Zag")
+        if subject == "pucker" return Tr("Pucker and Bloat")
+        if subject == "twist" return Tr("Twist")
+        if subject == "transform" return Tr("Transform")
+        if subject == "warp" return Tr("Warp")
+        if subject == "free-distort" return Tr("Free Distort")
+        if subject == "outline-stroke" return Tr("Outline Stroke")
         return self.Kind()
     }
 }

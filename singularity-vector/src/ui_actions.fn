@@ -282,7 +282,7 @@ fn WindowActionsInstall(win VectorWindow) void {
         CommandsReverseDirection(w.Canvas())
     }), true)
     WindowActionsAdd(win, "path-convert-anchor", NewHandler(fn(w VectorWindow) void {
-        w.Doc().Begin(i18n.Tr("Convert Anchor Point"))
+        w.Doc().Begin(Tr("Convert Anchor Point"))
         const table = w.Canvas().Anchors()
         for key in table.Keys().Items() {
             const entry = table.At(key)
@@ -362,7 +362,7 @@ fn WindowActionsInstall(win VectorWindow) void {
                 return
             }
         }
-        w.Toast(i18n.Tr("Select an image to trace."))
+        w.Toast(Tr("Select an image to trace."))
     }), true)
     WindowActionsAdd(win, "image-embed", NewHandler(fn(w VectorWindow) void {
         CommandsEmbedImages(w.Canvas(), true)
@@ -380,13 +380,13 @@ fn WindowActionsInstall(win VectorWindow) void {
         DialogsGraphCreate(w)
     }), true)
     WindowActionsAdd(win, "symbol-new", NewHandler(fn(w VectorWindow) void {
-        discard CommandsNewSymbol(w.Canvas(), i18n.Fill1(i18n.Tr("Symbol %d"), format.I32(w.Doc().Symbols().Size() + 1)), true)
+        discard CommandsNewSymbol(w.Canvas(), i18n.Fill1(Tr("Symbol %d"), format.I32(w.Doc().Symbols().Size() + 1)), true)
     }), true)
     WindowActionsAdd(win, "symbol-break", NewHandler(fn(w VectorWindow) void {
         CommandsBreakSymbolLink(w.Canvas())
     }), true)
     WindowActionsAdd(win, "pattern-make", NewHandler(fn(w VectorWindow) void {
-        const p = CommandsNewPattern(w.Canvas(), i18n.Fill1(i18n.Tr("Pattern %d"), format.I32(w.Doc().Patterns().Size() + 1)), "grid")
+        const p = CommandsNewPattern(w.Canvas(), i18n.Fill1(Tr("Pattern %d"), format.I32(w.Doc().Patterns().Size() + 1)), "grid")
         if !p.IsNull() {
             DialogsPatternOptions(w, p)
         }
@@ -419,12 +419,12 @@ fn WindowActionsInstall(win VectorWindow) void {
     WindowActionsAdd(win, "artboard-new", NewHandler(fn(w VectorWindow) void {
         const d = w.Doc()
         const cur = d.CurrentArtboard()
-        d.Begin(i18n.Tr("New Artboard"))
+        d.Begin(Tr("New Artboard"))
         var x = 0.0
         for a in d.Artboards().Items() {
             x = numeric.Max(x, a.X() + a.W())
         }
-        const a2 = NewArtboard(i18n.Fill1(i18n.Tr("Artboard %d"), format.I32(d.Artboards().Size() + 1)), x + 60.0, cur.Y() if !cur.IsNull() else 0.0, cur.W() if !cur.IsNull() else 800.0, cur.H() if !cur.IsNull() else 600.0)
+        const a2 = NewArtboard(i18n.Fill1(Tr("Artboard %d"), format.I32(d.Artboards().Size() + 1)), x + 60.0, cur.Y() if !cur.IsNull() else 0.0, cur.W() if !cur.IsNull() else 800.0, cur.H() if !cur.IsNull() else 600.0)
         d.AddArtboard(a2)
         d.SetActiveArtboard(d.Artboards().Size() - 1)
         d.Commit()
@@ -435,14 +435,14 @@ fn WindowActionsInstall(win VectorWindow) void {
         const d = w.Doc()
         const cur = d.CurrentArtboard()
         if cur.IsNull() return
-        d.Begin(i18n.Tr("Duplicate Artboard"))
+        d.Begin(Tr("Duplicate Artboard"))
         var x = 0.0
         for a in d.Artboards().Items() {
             x = numeric.Max(x, a.X() + a.W())
         }
         const copy = cur.Copy()
         copy.SetIdValue("")
-        copy.SetName(i18n.Fill1(i18n.Tr("%s Copy"), cur.Name()))
+        copy.SetName(i18n.Fill1(Tr("%s Copy"), cur.Name()))
         copy.SetX(x + 60.0)
         d.AddArtboard(copy)
         const m = TransformsTranslate(copy.X() - cur.X(), copy.Y() - cur.Y())
@@ -465,7 +465,7 @@ fn WindowActionsInstall(win VectorWindow) void {
     WindowActionsAdd(win, "artboard-delete", NewHandler(fn(w VectorWindow) void {
         const d = w.Doc()
         if d.Artboards().Size() <= 1 return
-        d.Begin(i18n.Tr("Delete Artboard"))
+        d.Begin(Tr("Delete Artboard"))
         discard d.Artboards().RemoveAt(numeric.ClampInt(d.ActiveArtboard(), 0, d.Artboards().Size() - 1))
         d.SetActiveArtboard(0)
         d.Commit()
@@ -476,8 +476,8 @@ fn WindowActionsInstall(win VectorWindow) void {
     }), true)
     WindowActionsAdd(win, "layer-new", NewHandler(fn(w VectorWindow) void {
         const d = w.Doc()
-        d.Begin(i18n.Tr("New Layer"))
-        const l = d.NewLayer(i18n.Fill1(i18n.Tr("Layer %d"), format.I32(d.Layers().Size() + 1)))
+        d.Begin(Tr("New Layer"))
+        const l = d.NewLayer(i18n.Fill1(Tr("Layer %d"), format.I32(d.Layers().Size() + 1)))
         d.Layers().Add(l.Clone())
         d.SetActiveLayer(l.Clone())
         d.Commit()
@@ -486,8 +486,8 @@ fn WindowActionsInstall(win VectorWindow) void {
     WindowActionsAdd(win, "layer-sublayer", NewHandler(fn(w VectorWindow) void {
         const d = w.Doc()
         if d.ActiveLayer().IsNull() return
-        d.Begin(i18n.Tr("New Sublayer"))
-        const l = d.NewLayer(i18n.Fill1(i18n.Tr("Sublayer %d"), format.I32(d.ActiveLayer().Children().Size() + 1)))
+        d.Begin(Tr("New Sublayer"))
+        const l = d.NewLayer(i18n.Fill1(Tr("Sublayer %d"), format.I32(d.ActiveLayer().Children().Size() + 1)))
         d.ActiveLayer().Add(l.base, -1)
         d.SetActiveLayer(l.Clone())
         d.EnsureIds()
@@ -499,7 +499,7 @@ fn WindowActionsInstall(win VectorWindow) void {
         const l = d.ActiveLayer()
         if l.IsNull() return
         if l.base.Parent().IsNull() && d.Layers().Size() <= 1 return
-        d.Begin(i18n.Tr("Delete Layer"))
+        d.Begin(Tr("Delete Layer"))
         if !l.base.Parent().IsNull() {
             l.base.Parent().Remove(l.base)
         } else {
@@ -582,12 +582,12 @@ fn WindowActionsInstall(win VectorWindow) void {
         WindowActionsPerspective(w, 3)
     }), true)
     WindowActionsAdd(win, "guides-clear", NewHandler(fn(w VectorWindow) void {
-        w.Doc().Begin(i18n.Tr("Clear Guides"))
+        w.Doc().Begin(Tr("Clear Guides"))
         w.Doc().Guides().Clear()
         w.Doc().Commit()
     }), true)
     WindowActionsAdd(win, "guides-make", NewHandler(fn(w VectorWindow) void {
-        w.Doc().Begin(i18n.Tr("Make Guides"))
+        w.Doc().Begin(Tr("Make Guides"))
         for n in w.Canvas().Selection().Items() {
             const b = n.GeometricBounds()
             w.Doc().Guides().Add(NewGuide(true, b.X))
@@ -624,17 +624,17 @@ fn WindowActionsInstall(win VectorWindow) void {
     }), true)
     WindowActionsAdd(win, "history", NewHandler(fn(w VectorWindow) void {
         const body = sit.NewBox(sit.Orientation.Vertical, 12)
-        const dlg = FormsForm(w.base().Window, i18n.Tr("History"), i18n.Tr("Close"), body, NewDone(fn() void {
+        const dlg = FormsForm(w.base().Window, Tr("History"), Tr("Close"), body, NewDone(fn() void {
 
         }), 440)
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Undo Steps"))
+        const g = sinty.NewPreferencesGroup(Tr("Undo Steps"))
         const labels = w.Doc().HistoryLabels()
         var i = labels.Size() - 1
         while i >= 0 && i >= labels.Size() - 60 {
             const steps = labels.Size() - i
-            const row = sinty.NewActionRow(labels.At(i), i18n.Fill1(i18n.TrN("Undo %d step", "Undo %d steps", steps), format.I32(steps)))
+            const row = sinty.NewActionRow(labels.At(i), i18n.Fill1(TrN("Undo %d step", "Undo %d steps", steps), format.I32(steps)))
             const w2 = w.Clone()
-            row.AddSuffix(FormsTextButton(i18n.Tr("Go Back"), NewDone(fn() void capture(steps, $w2, dlg) {
+            row.AddSuffix(FormsTextButton(Tr("Go Back"), NewDone(fn() void capture(steps, $w2, dlg) {
                 for k in range(0, steps, 1) {
                     discard w2.Doc().Undo()
                 }
@@ -644,7 +644,7 @@ fn WindowActionsInstall(win VectorWindow) void {
             i -= 1
         }
         if labels.Size() == 0 {
-            g.SetDescription(i18n.Tr("Nothing to undo yet."))
+            g.SetDescription(Tr("Nothing to undo yet."))
         }
         body.Append(g.AsWidget())
         dlg.OpenDialog()
@@ -717,9 +717,9 @@ fn WindowActionsPerspective(w VectorWindow, points i32) void {
 
 fn WindowActionsPlaceImage(w VectorWindow, linked bool) void {
     const dialog = sit.NewFileDialog()
-    dialog.SetTitle(i18n.Tr("Place Linked Image") if linked else i18n.Tr("Place Image"))
+    dialog.SetTitle(Tr("Place Linked Image") if linked else Tr("Place Image"))
     const f = sit.NewFileFilter()
-    f.SetName(i18n.Tr("Images"))
+    f.SetName(Tr("Images"))
     for s in cells.TextsOf(["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff"]).Items() {
         f.AddSuffix(s)
     }
@@ -743,7 +743,7 @@ fn WindowActionsPlaceImage(w VectorWindow, linked bool) void {
         match failure {
             Some(e): {
                 if !e.Matches("Sit.DialogError.DISMISSED") {
-                    FormsMessage(w2.base().Window, i18n.Tr("Can't Place Image"), e.Message)
+                    FormsMessage(w2.base().Window, Tr("Can't Place Image"), e.Message)
                 }
             }
             None: {}
@@ -779,7 +779,7 @@ fn WindowActionsPlaceFile(w VectorWindow, path String, linked bool) Result<Image
         scale = numeric.Min(a.W() / f64.From(pix.Width()), a.H() / f64.From(pix.Height())) * 0.8
     }
     im.SetMatrix(sit.NewMatrix(scale, 0.0, 0.0, scale, center.X - f64.From(pix.Width()) * scale / 2.0, center.Y - f64.From(pix.Height()) * scale / 2.0))
-    w.Doc().Begin(i18n.Tr("Place Linked Image") if linked else i18n.Tr("Place Image"))
+    w.Doc().Begin(Tr("Place Linked Image") if linked else Tr("Place Image"))
     const found = c.Isolation()
     (found.Clone() if !found.IsNull() else w.Doc().ActiveLayer()).Add(im.base, -1)
     w.Doc().EnsureIds()
@@ -846,8 +846,8 @@ struct ActionRecorder implements cells.Handle<ActionRecorder> {
 
     fn Start(self) void {
         self.SetCurrent(NewRecordedAction())
-        self.Current().SetName(i18n.Fill1(i18n.Tr("Action %d"), format.I32(self.Win().Doc().Actions().Size() + 1)))
-        self.Win().Toast(i18n.Tr("Recording. Choose Stop Recording when done."))
+        self.Current().SetName(i18n.Fill1(Tr("Action %d"), format.I32(self.Win().Doc().Actions().Size() + 1)))
+        self.Win().Toast(Tr("Recording. Choose Stop Recording when done."))
     }
 
     fn Stop(self) void {
@@ -855,7 +855,7 @@ struct ActionRecorder implements cells.Handle<ActionRecorder> {
         if self.Current().Steps().Size() > 0 {
             self.Win().Doc().Actions().Add(self.Current())
             self.Win().Doc().NotifyChanged()
-            self.Win().Toast(i18n.Fill1(i18n.TrN("Recorded %d step", "Recorded %d steps", self.Current().Steps().Size()), format.I32(self.Current().Steps().Size())))
+            self.Win().Toast(i18n.Fill1(TrN("Recorded %d step", "Recorded %d steps", self.Current().Steps().Size()), format.I32(self.Current().Steps().Size())))
         }
         self.SetCurrent(NoRecordedAction())
     }
@@ -874,21 +874,21 @@ struct ActionRecorder implements cells.Handle<ActionRecorder> {
 
     fn ShowPanel(self) void {
         const body = sit.NewBox(sit.Orientation.Vertical, 12)
-        const dlg = FormsForm(self.Win().base().Window, i18n.Tr("Actions"), i18n.Tr("Close"), body, NewDone(fn() void {
+        const dlg = FormsForm(self.Win().base().Window, Tr("Actions"), Tr("Close"), body, NewDone(fn() void {
 
         }), 440)
-        const g = sinty.NewPreferencesGroup(i18n.Tr("Recorded Actions"))
+        const g = sinty.NewPreferencesGroup(Tr("Recorded Actions"))
         for a in self.Win().Doc().Actions().Items() {
             const act = a.Clone()
             const row = sinty.NewActionRow(a.Name(), cells.Join(", ", a.Steps().Copy()))
             const owner = self.Clone()
             const act2 = act.Clone()
-            row.AddSuffix(FormsTextButton(i18n.Tr("Play"), NewDone(fn() void capture($owner, $act2) {
+            row.AddSuffix(FormsTextButton(Tr("Play"), NewDone(fn() void capture($owner, $act2) {
                 owner.Play(act2)
             })))
             const owner2 = self.Clone()
             const act3 = act.Clone()
-            row.AddSuffix(FormsIconButton("list-remove-symbolic", i18n.Tr("Delete"), NewDone(fn() void capture($owner2, $act3, dlg) {
+            row.AddSuffix(FormsIconButton("list-remove-symbolic", Tr("Delete"), NewDone(fn() void capture($owner2, $act3, dlg) {
                 discard owner2.Win().Doc().Actions().Remove(act3)
                 owner2.Win().Doc().NotifyChanged()
                 dlg.CloseDialog()
@@ -896,11 +896,11 @@ struct ActionRecorder implements cells.Handle<ActionRecorder> {
             g.AddRow(row.AsWidget())
         }
         if self.Win().Doc().Actions().Size() == 0 {
-            g.SetDescription(i18n.Tr("Choose Record Action, apply commands from the menus, then Stop Recording."))
+            g.SetDescription(Tr("Choose Record Action, apply commands from the menus, then Stop Recording."))
         }
         const buttons = sit.NewBox(sit.Orientation.Horizontal, 6)
         const owner = self.Clone()
-        buttons.Append(FormsTextButton(i18n.Tr("Stop Recording") if self.Recording() else i18n.Tr("Record Action"), NewDone(fn() void capture($owner, dlg) {
+        buttons.Append(FormsTextButton(Tr("Stop Recording") if self.Recording() else Tr("Record Action"), NewDone(fn() void capture($owner, dlg) {
             if owner.Recording() {
                 owner.Stop()
             } else {

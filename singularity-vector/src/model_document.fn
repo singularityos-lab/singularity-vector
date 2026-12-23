@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.platform
 import sinty.shapes
@@ -1408,40 +1407,40 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
     }
 
     fn DefaultSwatches(self) void {
-        const list = values.GridOf<String>(cells.TextsOf([i18n.Tr("White"), "#ffffff", i18n.Tr("Black"), "#000000", i18n.Tr("Graphite"), "#4d4d4d", i18n.Tr("Silver"), "#b3b3b3", i18n.Tr("Red"), "#e5322d", i18n.Tr("Orange"), "#f39200", i18n.Tr("Yellow"), "#ffed00", i18n.Tr("Green"), "#3aaa35", i18n.Tr("Teal"), "#009fa0", i18n.Tr("Blue"), "#1d71b8", i18n.Tr("Indigo"), "#3c3c8f", i18n.Tr("Purple"), "#951b81", i18n.Tr("Pink"), "#e6007e", i18n.Tr("Brown"), "#8b5a2b"]), 2)
+        const list = values.GridOf<String>(cells.TextsOf([Tr("White"), "#ffffff", Tr("Black"), "#000000", Tr("Graphite"), "#4d4d4d", Tr("Silver"), "#b3b3b3", Tr("Red"), "#e5322d", Tr("Orange"), "#f39200", Tr("Yellow"), "#ffed00", Tr("Green"), "#3aaa35", Tr("Teal"), "#009fa0", Tr("Blue"), "#1d71b8", Tr("Indigo"), "#3c3c8f", Tr("Purple"), "#951b81", Tr("Pink"), "#e6007e", Tr("Brown"), "#8b5a2b"]), 2)
         var i = 0
         while i < list.Rows() {
             const s = NewSwatch(list.At(i, 0), NewPaintHex(list.At(i, 1)))
             s.SetIdValue(self.NewId("sw"))
-            s.SetGroup(i18n.Tr("Basic"))
+            s.SetGroup(Tr("Basic"))
             self.Swatches().Add(s.Clone())
             i += 1
         }
         const grad = NewPaint()
         grad.SetKind(PaintKind.Linear)
         grad.SetGradient(NewGradientTwo(InkHex("#ffffff"), InkHex("#000000")))
-        const gs = NewSwatch(i18n.Tr("White, Black"), grad)
+        const gs = NewSwatch(Tr("White, Black"), grad)
         gs.SetIdValue(self.NewId("sw"))
-        gs.SetGroup(i18n.Tr("Gradients"))
+        gs.SetGroup(Tr("Gradients"))
         self.Swatches().Add(gs.Clone())
         const rad = NewPaint()
         rad.SetKind(PaintKind.Radial)
         rad.SetGradient(NewGradientTwo(InkHex("#ffed00"), InkHex("#e5322d")))
-        const rs = NewSwatch(i18n.Tr("Sunset Radial"), rad)
+        const rs = NewSwatch(Tr("Sunset Radial"), rad)
         rs.SetIdValue(self.NewId("sw"))
-        rs.SetGroup(i18n.Tr("Gradients"))
+        rs.SetGroup(Tr("Gradients"))
         self.Swatches().Add(rs.Clone())
     }
 
     fn DefaultBrushes(self) void {
         const cal = NewBrushDef()
         cal.SetIdValue(self.NewId("br"))
-        cal.SetName(i18n.Tr("Calligraphic 8 pt"))
+        cal.SetName(Tr("Calligraphic 8 pt"))
         cal.SetKind("calligraphic")
         self.Brushes().Add(cal.Clone())
         const art = NewBrushDef()
         art.SetIdValue(self.NewId("br"))
-        art.SetName(i18n.Tr("Tapered Stroke"))
+        art.SetName(Tr("Tapered Stroke"))
         art.SetKind("art")
         const shape = NewPathNode()
         shape.SetPath(shapes.NewPathData())
@@ -1456,7 +1455,7 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
         self.Brushes().Add(art.Clone())
         const scatter = NewBrushDef()
         scatter.SetIdValue(self.NewId("br"))
-        scatter.SetName(i18n.Tr("Dots Scatter"))
+        scatter.SetName(Tr("Dots Scatter"))
         scatter.SetKind("scatter")
         scatter.SetSpacing(1.5)
         scatter.SetScatter(0.4)
@@ -1469,7 +1468,7 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
         self.Brushes().Add(scatter.Clone())
         const pattern = NewBrushDef()
         pattern.SetIdValue(self.NewId("br"))
-        pattern.SetName(i18n.Tr("Chain Pattern"))
+        pattern.SetName(Tr("Chain Pattern"))
         pattern.SetKind("pattern")
         const link = NewPathNodeWithPath(shapes.NewPathDataRoundRect(0.0, 0.0, 16.0, 8.0, 4.0))
         link.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 1.5))
@@ -1483,13 +1482,13 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
     fn DefaultStyles(self) void {
         const s = NewGraphicStyle()
         s.SetIdValue(self.NewId("gs"))
-        s.SetName(i18n.Tr("Soft Shadow"))
+        s.SetName(Tr("Soft Shadow"))
         s.Appearance().Add(NewPaintLayerFill(NewPaintHex("#1d71b8")))
         s.Effects().Add(NewEffect("drop-shadow").ApplyNum("dx", 4.0).ApplyNum("dy", 6.0).ApplyNum("blur", 6.0).ApplyNum("opacity", 0.35))
         self.Styles().Add(s.Clone())
         const o = NewGraphicStyle()
         o.SetIdValue(self.NewId("gs"))
-        o.SetName(i18n.Tr("Double Outline"))
+        o.SetName(Tr("Double Outline"))
         o.Appearance().Add(NewPaintLayerFill(NewPaintHex("#ffed00")))
         o.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 8.0))
         o.Appearance().Add(NewPaintLayerLine(NewPaintHex("#ffffff"), 3.0))
@@ -1562,10 +1561,10 @@ fn NewVectorDocument() VectorDocument {
 
 fn VectorDocumentBlank(width f64, height f64) VectorDocument {
     const d = NewVectorDocument()
-    d.SetTitle(i18n.Tr("Untitled Illustration"))
-    const a = NewArtboard(i18n.Tr("Artboard 1"), 0.0, 0.0, width, height)
+    d.SetTitle(Tr("Untitled Illustration"))
+    const a = NewArtboard(Tr("Artboard 1"), 0.0, 0.0, width, height)
     d.AddArtboard(a)
-    const layer = d.NewLayer(i18n.Tr("Layer 1"))
+    const layer = d.NewLayer(Tr("Layer 1"))
     d.Layers().Add(layer.Clone())
     d.SetActiveLayer(layer.Clone())
     d.DefaultSwatches()

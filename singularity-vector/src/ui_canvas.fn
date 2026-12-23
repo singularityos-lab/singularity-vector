@@ -2,7 +2,6 @@ package main
 
 import sinty.cells
 import sinty.drawing
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -660,7 +659,7 @@ struct VectorCanvas implements cells.Handle<VectorCanvas> {
             }
             if !target.IsNone() {
                 if record {
-                    self.Hints().Add(NewSnapHint(values.Must(target), values.Must(target), i18n.Tr("anchor")))
+                    self.Hints().Add(NewSnapHint(values.Must(target), values.Must(target), Tr("anchor")))
                 }
                 return values.Must(target)
             }
@@ -675,7 +674,7 @@ struct VectorCanvas implements cells.Handle<VectorCanvas> {
             }
             if !onPath.IsNull() {
                 if record {
-                    self.Hints().Add(NewSnapHint(onPath.Point(), onPath.Point(), i18n.Tr("path")))
+                    self.Hints().Add(NewSnapHint(onPath.Point(), onPath.Point(), Tr("path")))
                 }
                 return onPath.Point()
             }
@@ -849,7 +848,7 @@ struct VectorCanvas implements cells.Handle<VectorCanvas> {
         if self.DraggingGuide() && !self.MovingGuide().IsNull() {
             self.SetDraggingGuide(false)
             const inside = self.Rulers().InsideView(self.DragStartX() + dx, self.DragStartY() + dy, self.base().GetHeight())
-            self.Doc().Begin(i18n.Tr("Move Guide"))
+            self.Doc().Begin(Tr("Move Guide"))
             if !self.Doc().Guides().Contains(self.MovingGuide()) {
                 if inside {
                     self.Doc().Guides().Add(self.MovingGuide())
@@ -935,7 +934,7 @@ struct VectorCanvas implements cells.Handle<VectorCanvas> {
         }
         if (dx != 0.0 || dy != 0.0) && !ctrl {
             if self.Anchors().Size() > 0 && self.Tool().IsDirectTool() {
-                self.Doc().Begin(i18n.Tr("Move Points"))
+                self.Doc().Begin(Tr("Move Points"))
                 const table = self.Anchors()
                 for key in table.Keys().Items() {
                     const entry = table.At(key)
@@ -944,7 +943,7 @@ struct VectorCanvas implements cells.Handle<VectorCanvas> {
                 self.Doc().Commit()
             } else {
                 if self.Selection().Size() > 0 {
-                    self.Doc().Begin(i18n.Tr("Move"))
+                    self.Doc().Begin(Tr("Move"))
                     const m = TransformsTranslate(dx, dy)
                     for n in self.Selection().Items() {
                         n.ApplyTransform(m, self.ScaleStrokes())
@@ -1573,9 +1572,9 @@ fn UnitsFormat(v f64) String {
 }
 
 fn UnitsLabel(unit String) String {
-    if unit == "pt" return i18n.Tr("pt")
-    if unit == "mm" return i18n.Tr("mm")
-    if unit == "cm" return i18n.Tr("cm")
-    if unit == "in" return i18n.Tr("in")
-    i18n.Tr("px")
+    if unit == "pt" return Tr("pt")
+    if unit == "mm" return Tr("mm")
+    if unit == "cm" return Tr("cm")
+    if unit == "in" return Tr("in")
+    Tr("px")
 }

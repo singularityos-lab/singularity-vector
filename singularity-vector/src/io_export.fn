@@ -195,7 +195,7 @@ fn ExportSaveRaster(doc VectorDocument, path String, area shapes.Rect, scale f64
     if formatValue == "png" && !cmyk {
         const status = drawing.StatusOf(surface.WritePng(path))
         if status != 0 {
-            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("Can't write the image: %s"), "error while writing to output stream")))
+            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(Tr("Can't write the image: %s"), "error while writing to output stream")))
         }
         return .Ok(true)
     }
@@ -205,7 +205,7 @@ fn ExportSaveRaster(doc VectorDocument, path String, area shapes.Rect, scale f64
         return .Ok(true)
     }
     const data = encodedRaster(ExportToRaster(surface, formatValue == "jpeg"), formatValue, quality) else {
-        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("Can't write the image: %s"), formatValue)))
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(Tr("Can't write the image: %s"), formatValue)))
     }
     const done = values.WriteFile(path, values.OctetsOfBytes(data)) else fault { return .Err(fault) }
     discard done
@@ -264,7 +264,7 @@ fn ExportWriteCmykTiff(s drawing.Picture, path String, dpi f64) Result<bool, val
     }
     const profile = cm.ProfileBytes()
     if !TiffCmyk(path, cmyk, w, h, values.NewOctets(0) if profile.IsNull() else profile, dpi) {
-        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Can't write the CMYK TIFF file.")))
+        return .Err(values.NewFault("GLib.IOError.FAILED", Tr("Can't write the CMYK TIFF file.")))
     }
     .Ok(true)
 }
@@ -301,7 +301,7 @@ fn ExportSavePdf(doc VectorDocument, path String, opts PdfOptions) Result<i32, v
         }
     }
     if boards.Size() == 0 {
-        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("There are no artboards to export.")))
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", Tr("There are no artboards to export.")))
     }
     const prep = NewPrepress(doc)
     const original = prep.Apply()
@@ -348,7 +348,7 @@ fn ExportSavePdf(doc VectorDocument, path String, opts PdfOptions) Result<i32, v
         }
         surf.Surface().Finish()
         if surf.Surface().Status() != 0 {
-            left = .Some(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Can't write the PDF.")))
+            left = .Some(values.NewFault("GLib.IOError.FAILED", Tr("Can't write the PDF.")))
             break
         }
         prep.Restore(original)
@@ -415,7 +415,7 @@ fn ExportSaveEps(doc VectorDocument, path String, artboard i32) Result<bool, val
     ctx.SetPrint(true)
     RendererDrawDocument(cr, ctx)
     if !surf.Surface().WriteEps(path, a.W() * pt, a.H() * pt) {
-        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("Can't write the image: %s"), path)))
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(Tr("Can't write the image: %s"), path)))
     }
     .Ok(true)
 

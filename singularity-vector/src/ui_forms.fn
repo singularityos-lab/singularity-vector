@@ -151,10 +151,10 @@ fn FormsForm(parent sit.Window, title String, actionValue String, body sit.Box, 
     buttons.SetHalign(sit.Align.End)
     buttons.SetMarginEnd(18)
     buttons.SetMarginBottom(18)
-    if actionValue == i18n.Tr("Close") {
-        buttons.Append(dlg.AddCancelButton(i18n.Tr("Close")))
+    if actionValue == Tr("Close") {
+        buttons.Append(dlg.AddCancelButton(Tr("Close")))
     } else {
-        buttons.Append(dlg.AddCancelButton(i18n.Tr("Cancel")))
+        buttons.Append(dlg.AddCancelButton(Tr("Cancel")))
         const ok = sit.NewButtonWithLabel(actionValue)
         ok.AddCssClass("suggested-action")
         const done2 = done.Clone()
@@ -188,13 +188,13 @@ fn FormsMessage(parent sit.Window, title String, body String) void {
 
 fn FormsSpin(g sinty.PreferencesGroup, title String, min f64, max f64, step f64, valueValue f64, digits i32, subtitle Option<String>) sit.SpinButton {
     const unit = !subtitle.IsNone() && FormsIsUnit(cells.OrEmpty(subtitle))
-    const percent = !subtitle.IsNone() && cells.IsText(subtitle, i18n.Tr("percent"))
+    const percent = !subtitle.IsNone() && cells.IsText(subtitle, Tr("percent"))
     const row = sinty.NewSpinRow(title + " (%)" if percent else strings.Copy(title), cells.OrEmpty(.None if unit || percent else cells.CopyOption(subtitle)), min, max, step, valueValue)
     row.Spin.SetDigits(values.UintOfI32(digits))
     row.Spin.SetValue(valueValue)
     row.Spin.SetWidthChars(6)
     if unit && g.Description() == "" {
-        g.SetDescription(i18n.Fill1(i18n.Tr("Lengths in %s"), cells.OrEmpty(subtitle)))
+        g.SetDescription(i18n.Fill1(Tr("Lengths in %s"), cells.OrEmpty(subtitle)))
     }
     g.AddRow(row.AsWidget())
     return row.Spin

@@ -54,15 +54,15 @@ fn DialogsShapeSize(win VectorWindow, tool ShapeTool, at shapes.Point) void {
     const tool2 = tool.Clone()
     const w2 = w.Clone()
     const h2 = h.Clone()
-    const dlg = FormsForm(win.base().Window, tool.base.Label(), i18n.Tr("Create"), body, NewDone(fn() void capture($tool2, at, $w2, $h2) {
+    const dlg = FormsForm(win.base().Window, tool.base.Label(), Tr("Create"), body, NewDone(fn() void capture($tool2, at, $w2, $h2) {
         discard tool2.CreateExact(at, values.Must(w2.Get()).GetValue(), values.Must(h2.Get()).GetValue())
     }), 440)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Size"))
+    const g = sinty.NewPreferencesGroup(Tr("Size"))
     const line = tool.base.IdValue() == "line"
-    w.Set(.Some(FormsSpin(g, i18n.Tr("Length X") if line else i18n.Tr("Width"), -100000.0 if line else 0.1, 100000.0, 1.0, 100.0, 1, .None)))
-    h.Set(.Some(FormsSpin(g, i18n.Tr("Length Y") if line else i18n.Tr("Height"), -100000.0 if line else 0.1, 100000.0, 1.0, 0.0 if line else 100.0, 1, .None)))
+    w.Set(.Some(FormsSpin(g, Tr("Length X") if line else Tr("Width"), -100000.0 if line else 0.1, 100000.0, 1.0, 100.0, 1, .None)))
+    h.Set(.Some(FormsSpin(g, Tr("Length Y") if line else Tr("Height"), -100000.0 if line else 0.1, 100000.0, 1.0, 0.0 if line else 100.0, 1, .None)))
     if tool.base.IdValue() == "polygon" || tool.base.IdValue() == "star" {
-        const sides = FormsSpin(g, i18n.Tr("Points") if tool.base.IdValue() == "star" else i18n.Tr("Sides"), 3.0, 100.0, 1.0, f64.From(tool.Points() if tool.base.IdValue() == "star" else tool.Sides()), 0, .None)
+        const sides = FormsSpin(g, Tr("Points") if tool.base.IdValue() == "star" else Tr("Sides"), 3.0, 100.0, 1.0, f64.From(tool.Points() if tool.base.IdValue() == "star" else tool.Sides()), 0, .None)
         const tool3 = tool.Clone()
         discard sides.OnValueChanged(fn() void capture($tool3, sides) {
             if tool3.base.IdValue() == "star" {
@@ -73,14 +73,14 @@ fn DialogsShapeSize(win VectorWindow, tool ShapeTool, at shapes.Point) void {
         })
     }
     if tool.base.IdValue() == "star" {
-        const inner = FormsSpin(g, i18n.Tr("Inner Radius"), 1.0, 99.0, 1.0, tool.Inner() * 100.0, 0, .Some(i18n.Tr("percent")))
+        const inner = FormsSpin(g, Tr("Inner Radius"), 1.0, 99.0, 1.0, tool.Inner() * 100.0, 0, .Some(Tr("percent")))
         const tool3 = tool.Clone()
         discard inner.OnValueChanged(fn() void capture($tool3, inner) {
             tool3.SetInner(inner.GetValue() / 100.0)
         })
     }
     if tool.base.IdValue() == "rounded" {
-        const r = FormsSpin(g, i18n.Tr("Corner Radius"), 0.0, 10000.0, 1.0, tool.Radius(), 1, .None)
+        const r = FormsSpin(g, Tr("Corner Radius"), 0.0, 10000.0, 1.0, tool.Radius(), 1, .None)
         const tool3 = tool.Clone()
         discard r.OnValueChanged(fn() void capture($tool3, r) {
             tool3.SetRadius(r.GetValue())
@@ -94,13 +94,13 @@ fn DialogsTransform(win VectorWindow, kind String) void {
     const c = win.Canvas()
     if c.Selection().Size() == 0 return
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Options"))
+    const g = sinty.NewPreferencesGroup(Tr("Options"))
     const a = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const b = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const copy = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
     const strokes = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
     const reference = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
-    const title = i18n.Tr("Move") if kind == "move" else (i18n.Tr("Rotate") if kind == "rotate" else (i18n.Tr("Scale") if kind == "scale" else (i18n.Tr("Reflect") if kind == "reflect" else i18n.Tr("Shear"))))
+    const title = Tr("Move") if kind == "move" else (Tr("Rotate") if kind == "rotate" else (Tr("Scale") if kind == "scale" else (Tr("Reflect") if kind == "reflect" else Tr("Shear"))))
     const c2 = c.Clone()
     const reference2 = reference.Clone()
     const kind2 = strings.Copy(kind)
@@ -109,7 +109,7 @@ fn DialogsTransform(win VectorWindow, kind String) void {
     const strokes2 = strokes.Clone()
     const copy2 = copy.Clone()
     const title2 = strings.Copy(title)
-    const dlg = FormsForm(win.base().Window, title, i18n.Tr("OK") if copy.Get().IsNone() else i18n.Tr("OK"), body, NewDone(fn() void capture($c2, $reference2, $kind2, $a2, $b2, $strokes2, $copy2, $title2) {
+    const dlg = FormsForm(win.base().Window, title, Tr("OK") if copy.Get().IsNone() else Tr("OK"), body, NewDone(fn() void capture($c2, $reference2, $kind2, $a2, $b2, $strokes2, $copy2, $title2) {
         const box = c2.SelectionBounds(false)
         var o = shapes.NewPoint(box.Cx(), box.Cy())
         const map = cells.IntsOf([-1, 0, 1, 2, 3, 4, 5, 6, 7])
@@ -154,26 +154,26 @@ fn DialogsTransform(win VectorWindow, kind String) void {
         c2.SetScaleStrokes(old)
     }), 440)
     if kind == "move" {
-        a.Set(.Some(FormsSpin(g, i18n.Tr("Horizontal"), -100000.0, 100000.0, 1.0, 10.0, 2, .None)))
-        b.Set(.Some(FormsSpin(g, i18n.Tr("Vertical"), -100000.0, 100000.0, 1.0, 10.0, 2, .None)))
+        a.Set(.Some(FormsSpin(g, Tr("Horizontal"), -100000.0, 100000.0, 1.0, 10.0, 2, .None)))
+        b.Set(.Some(FormsSpin(g, Tr("Vertical"), -100000.0, 100000.0, 1.0, 10.0, 2, .None)))
     }
     if kind == "rotate" {
-        a.Set(.Some(FormsSpin(g, i18n.Tr("Angle"), -360.0, 360.0, 1.0, 45.0, 2, .None)))
+        a.Set(.Some(FormsSpin(g, Tr("Angle"), -360.0, 360.0, 1.0, 45.0, 2, .None)))
     }
     if kind == "scale" {
-        a.Set(.Some(FormsSpin(g, i18n.Tr("Horizontal"), 0.1, 10000.0, 1.0, 100.0, 1, .Some(i18n.Tr("percent")))))
-        b.Set(.Some(FormsSpin(g, i18n.Tr("Vertical"), 0.1, 10000.0, 1.0, 100.0, 1, .Some(i18n.Tr("percent")))))
+        a.Set(.Some(FormsSpin(g, Tr("Horizontal"), 0.1, 10000.0, 1.0, 100.0, 1, .Some(Tr("percent")))))
+        b.Set(.Some(FormsSpin(g, Tr("Vertical"), 0.1, 10000.0, 1.0, 100.0, 1, .Some(Tr("percent")))))
     }
     if kind == "reflect" {
-        a.Set(.Some(FormsSpin(g, i18n.Tr("Axis Angle"), -360.0, 360.0, 1.0, 90.0, 1, .None)))
+        a.Set(.Some(FormsSpin(g, Tr("Axis Angle"), -360.0, 360.0, 1.0, 90.0, 1, .None)))
     }
     if kind != "move" && kind != "rotate" && kind != "scale" && kind != "reflect" {
-        a.Set(.Some(FormsSpin(g, i18n.Tr("Shear Angle"), -89.0, 89.0, 1.0, 15.0, 1, .None)))
-        b.Set(.Some(FormsSpin(g, i18n.Tr("Vertical Axis"), 0.0, 1.0, 1.0, 0.0, 0, .Some(i18n.Tr("0 horizontal, 1 vertical")))))
+        a.Set(.Some(FormsSpin(g, Tr("Shear Angle"), -89.0, 89.0, 1.0, 15.0, 1, .None)))
+        b.Set(.Some(FormsSpin(g, Tr("Vertical Axis"), 0.0, 1.0, 1.0, 0.0, 0, .Some(Tr("0 horizontal, 1 vertical")))))
     }
-    reference.Set(.Some(FormsChoice(g, i18n.Tr("Reference Point"), cells.TextsOf([i18n.Tr("Center"), i18n.Tr("Top Left"), i18n.Tr("Top Center"), i18n.Tr("Top Right"), i18n.Tr("Right Center"), i18n.Tr("Bottom Right"), i18n.Tr("Bottom Center"), i18n.Tr("Bottom Left"), i18n.Tr("Left Center")]), 0)))
-    copy.Set(.Some(FormsToggle(g, i18n.Tr("Copy"), false, .None)))
-    strokes.Set(.Some(FormsToggle(g, i18n.Tr("Scale Strokes and Effects"), c.ScaleStrokes(), .None)))
+    reference.Set(.Some(FormsChoice(g, Tr("Reference Point"), cells.TextsOf([Tr("Center"), Tr("Top Left"), Tr("Top Center"), Tr("Top Right"), Tr("Right Center"), Tr("Bottom Right"), Tr("Bottom Center"), Tr("Bottom Left"), Tr("Left Center")]), 0)))
+    copy.Set(.Some(FormsToggle(g, Tr("Copy"), false, .None)))
+    strokes.Set(.Some(FormsToggle(g, Tr("Scale Strokes and Effects"), c.ScaleStrokes(), .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
@@ -181,7 +181,7 @@ fn DialogsTransform(win VectorWindow, kind String) void {
 fn DialogsTransformEach(win VectorWindow) void {
     const c = win.Canvas()
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Options"))
+    const g = sinty.NewPreferencesGroup(Tr("Options"))
     const sx = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const sy = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const dx = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
@@ -203,28 +203,28 @@ fn DialogsTransformEach(win VectorWindow) void {
     const fv2 = fv.Clone()
     const rnd2 = rnd.Clone()
     const copies2 = copies.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Transform Each"), i18n.Tr("OK"), body, NewDone(fn() void capture($origin2, $c2, $sx2, $sy2, $dx2, $dy2, $an2, $fh2, $fv2, $rnd2, $copies2) {
+    const dlg = FormsForm(win.base().Window, Tr("Transform Each"), Tr("OK"), body, NewDone(fn() void capture($origin2, $c2, $sx2, $sy2, $dx2, $dy2, $an2, $fh2, $fv2, $rnd2, $copies2) {
         const o = values.IntOfU32(values.Must(origin2.Get()).Selected())
         const map = cells.IntsOf([8, 0, 2, 4, 6])
         CommandsTransformEach(c2, values.Must(sx2.Get()).GetValue() / 100.0, values.Must(sy2.Get()).GetValue() / 100.0, values.Must(dx2.Get()).GetValue(), values.Must(dy2.Get()).GetValue(), values.Must(an2.Get()).GetValue(), values.Must(fh2.Get()).GetActive(), values.Must(fv2.Get()).GetActive(), map.At(o), values.Must(rnd2.Get()).GetActive(), values.IntOfF64(values.Must(copies2.Get()).GetValue()))
     }), 440)
-    sx.Set(.Some(FormsSpin(g, i18n.Tr("Scale Horizontal"), 1.0, 10000.0, 1.0, 100.0, 0, .Some(i18n.Tr("percent")))))
-    sy.Set(.Some(FormsSpin(g, i18n.Tr("Scale Vertical"), 1.0, 10000.0, 1.0, 100.0, 0, .Some(i18n.Tr("percent")))))
-    dx.Set(.Some(FormsSpin(g, i18n.Tr("Move Horizontal"), -10000.0, 10000.0, 1.0, 0.0, 1, .None)))
-    dy.Set(.Some(FormsSpin(g, i18n.Tr("Move Vertical"), -10000.0, 10000.0, 1.0, 0.0, 1, .None)))
-    an.Set(.Some(FormsSpin(g, i18n.Tr("Rotate"), -360.0, 360.0, 1.0, 0.0, 1, .None)))
-    fh.Set(.Some(FormsToggle(g, i18n.Tr("Reflect X"), false, .None)))
-    fv.Set(.Some(FormsToggle(g, i18n.Tr("Reflect Y"), false, .None)))
-    origin.Set(.Some(FormsChoice(g, i18n.Tr("Reference Point"), cells.TextsOf([i18n.Tr("Center"), i18n.Tr("Top Left"), i18n.Tr("Top Right"), i18n.Tr("Bottom Right"), i18n.Tr("Bottom Left")]), 0)))
-    rnd.Set(.Some(FormsToggle(g, i18n.Tr("Random"), false, .None)))
-    copies.Set(.Some(FormsSpin(g, i18n.Tr("Copies"), 0.0, 500.0, 1.0, 0.0, 0, .None)))
+    sx.Set(.Some(FormsSpin(g, Tr("Scale Horizontal"), 1.0, 10000.0, 1.0, 100.0, 0, .Some(Tr("percent")))))
+    sy.Set(.Some(FormsSpin(g, Tr("Scale Vertical"), 1.0, 10000.0, 1.0, 100.0, 0, .Some(Tr("percent")))))
+    dx.Set(.Some(FormsSpin(g, Tr("Move Horizontal"), -10000.0, 10000.0, 1.0, 0.0, 1, .None)))
+    dy.Set(.Some(FormsSpin(g, Tr("Move Vertical"), -10000.0, 10000.0, 1.0, 0.0, 1, .None)))
+    an.Set(.Some(FormsSpin(g, Tr("Rotate"), -360.0, 360.0, 1.0, 0.0, 1, .None)))
+    fh.Set(.Some(FormsToggle(g, Tr("Reflect X"), false, .None)))
+    fv.Set(.Some(FormsToggle(g, Tr("Reflect Y"), false, .None)))
+    origin.Set(.Some(FormsChoice(g, Tr("Reference Point"), cells.TextsOf([Tr("Center"), Tr("Top Left"), Tr("Top Right"), Tr("Bottom Right"), Tr("Bottom Left")]), 0)))
+    rnd.Set(.Some(FormsToggle(g, Tr("Random"), false, .None)))
+    copies.Set(.Some(FormsSpin(g, Tr("Copies"), 0.0, 500.0, 1.0, 0.0, 0, .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsOffset(win VectorWindow) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Options"))
+    const g = sinty.NewPreferencesGroup(Tr("Options"))
     const d = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const miter = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const join = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
@@ -232,19 +232,19 @@ fn DialogsOffset(win VectorWindow) void {
     const d2 = d.Clone()
     const join2 = join.Clone()
     const miter2 = miter.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Offset Path"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $d2, $join2, $miter2) {
+    const dlg = FormsForm(win.base().Window, Tr("Offset Path"), Tr("OK"), body, NewDone(fn() void capture($win2, $d2, $join2, $miter2) {
         CommandsOffsetPath(win2.Canvas(), values.Must(d2.Get()).GetValue(), shapes.JoinKindOf(values.IntOfU32(values.Must(join2.Get()).Selected())), values.Must(miter2.Get()).GetValue())
     }), 440)
-    d.Set(.Some(FormsSpin(g, i18n.Tr("Offset"), -10000.0, 10000.0, 1.0, 10.0, 2, .None)))
-    join.Set(.Some(FormsChoice(g, i18n.Tr("Joins"), cells.TextsOf([i18n.Tr("Miter"), i18n.Tr("Round"), i18n.Tr("Bevel")]), 0)))
-    miter.Set(.Some(FormsSpin(g, i18n.Tr("Miter Limit"), 1.0, 100.0, 1.0, 4.0, 0, .None)))
+    d.Set(.Some(FormsSpin(g, Tr("Offset"), -10000.0, 10000.0, 1.0, 10.0, 2, .None)))
+    join.Set(.Some(FormsChoice(g, Tr("Joins"), cells.TextsOf([Tr("Miter"), Tr("Round"), Tr("Bevel")]), 0)))
+    miter.Set(.Some(FormsSpin(g, Tr("Miter Limit"), 1.0, 100.0, 1.0, 4.0, 0, .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsSimplify(win VectorWindow) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Options"))
+    const g = sinty.NewPreferencesGroup(Tr("Options"))
     const tol = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const angle = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const straight = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
@@ -276,18 +276,18 @@ fn DialogsSimplify(win VectorWindow) void {
     const tol2 = tol.Clone()
     const angle2 = angle.Clone()
     const straight2 = straight.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Simplify"), i18n.Tr("OK"), body, NewDone(fn() void capture($restore2, $applied2, $win2, $tol2, $angle2, $straight2) {
+    const dlg = FormsForm(win.base().Window, Tr("Simplify"), Tr("OK"), body, NewDone(fn() void capture($restore2, $applied2, $win2, $tol2, $angle2, $straight2) {
         restore2.Call()
         applied2.Set(true)
         const removed = CommandsSimplify(win2.Canvas(), values.Must(tol2.Get()).GetValue(), values.Must(angle2.Get()).GetValue(), values.Must(straight2.Get()).GetActive())
-        win2.Toast(i18n.Fill1(i18n.TrN("%d point removed", "%d points removed", removed), format.I32(removed)))
+        win2.Toast(i18n.Fill1(TrN("%d point removed", "%d points removed", removed), format.I32(removed)))
     }), 440)
-    g.AddRow(sinty.NewActionRow(i18n.Tr("Current Points"), format.I32(before)).AsWidget())
-    const resultRow = sinty.NewActionRow(i18n.Tr("Points After"), "")
+    g.AddRow(sinty.NewActionRow(Tr("Current Points"), format.I32(before)).AsWidget())
+    const resultRow = sinty.NewActionRow(Tr("Points After"), "")
     g.AddRow(resultRow.AsWidget())
-    tol.Set(.Some(FormsSpin(g, i18n.Tr("Tolerance"), 0.05, 200.0, 0.25, 1.5, 2, .Some(i18n.Tr("pixels")))))
-    angle.Set(.Some(FormsSpin(g, i18n.Tr("Corner Angle Threshold"), 0.0, 180.0, 1.0, 40.0, 0, .Some(i18n.Tr("degrees")))))
-    straight.Set(.Some(FormsToggle(g, i18n.Tr("Straight Lines"), false, .None)))
+    tol.Set(.Some(FormsSpin(g, Tr("Tolerance"), 0.05, 200.0, 0.25, 1.5, 2, .Some(Tr("pixels")))))
+    angle.Set(.Some(FormsSpin(g, Tr("Corner Angle Threshold"), 0.0, 180.0, 1.0, 40.0, 0, .Some(Tr("degrees")))))
+    straight.Set(.Some(FormsToggle(g, Tr("Straight Lines"), false, .None)))
     const previewPaths3 = previewPaths.Clone()
     const originals3 = originals.Clone()
     const live3 = live.Clone()
@@ -338,36 +338,36 @@ fn DialogsSimplify(win VectorWindow) void {
 
 fn DialogsEnvelopeWarp(win VectorWindow) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Warp"))
+    const g = sinty.NewPreferencesGroup(Tr("Warp"))
     const style = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
     const bend = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
-    const labels = cells.TextsOf([i18n.Tr("Arc"), i18n.Tr("Arc Lower"), i18n.Tr("Arc Upper"), i18n.Tr("Arch"), i18n.Tr("Bulge"), i18n.Tr("Shell Lower"), i18n.Tr("Shell Upper"), i18n.Tr("Flag"), i18n.Tr("Wave"), i18n.Tr("Fish"), i18n.Tr("Rise"), i18n.Tr("Fisheye"), i18n.Tr("Inflate"), i18n.Tr("Squeeze"), i18n.Tr("Twist")])
+    const labels = cells.TextsOf([Tr("Arc"), Tr("Arc Lower"), Tr("Arc Upper"), Tr("Arch"), Tr("Bulge"), Tr("Shell Lower"), Tr("Shell Upper"), Tr("Flag"), Tr("Wave"), Tr("Fish"), Tr("Rise"), Tr("Fisheye"), Tr("Inflate"), Tr("Squeeze"), Tr("Twist")])
     const win2 = win.Clone()
     const style2 = style.Clone()
     const bend2 = bend.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Make with Warp"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $style2, $bend2) {
+    const dlg = FormsForm(win.base().Window, Tr("Make with Warp"), Tr("OK"), body, NewDone(fn() void capture($win2, $style2, $bend2) {
         discard CommandsMakeEnvelope(win2.Canvas(), "warp", shapes.WarpStyleIds().At(values.IntOfU32(values.Must(style2.Get()).Selected())), values.Must(bend2.Get()).GetValue() / 100.0, 2, 2)
     }), 440)
-    style.Set(.Some(FormsChoice(g, i18n.Tr("Style"), labels, 0)))
-    bend.Set(.Some(FormsSpin(g, i18n.Tr("Bend"), -100.0, 100.0, 1.0, 50.0, 0, .Some(i18n.Tr("percent")))))
+    style.Set(.Some(FormsChoice(g, Tr("Style"), labels, 0)))
+    bend.Set(.Some(FormsSpin(g, Tr("Bend"), -100.0, 100.0, 1.0, 50.0, 0, .Some(Tr("percent")))))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsEnvelopeMesh(win VectorWindow) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Mesh"))
+    const g = sinty.NewPreferencesGroup(Tr("Mesh"))
     const rows = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const cols = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const win2 = win.Clone()
     const rows2 = rows.Clone()
     const cols2 = cols.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Make with Mesh"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $rows2, $cols2) {
+    const dlg = FormsForm(win.base().Window, Tr("Make with Mesh"), Tr("OK"), body, NewDone(fn() void capture($win2, $rows2, $cols2) {
         discard CommandsMakeEnvelope(win2.Canvas(), "mesh", "arc", 0.0, values.IntOfF64(values.Must(rows2.Get()).GetValue()), values.IntOfF64(values.Must(cols2.Get()).GetValue()))
         win2.Canvas().ApplyTool("direct")
     }), 440)
-    rows.Set(.Some(FormsSpin(g, i18n.Tr("Rows"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
-    cols.Set(.Some(FormsSpin(g, i18n.Tr("Columns"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
+    rows.Set(.Some(FormsSpin(g, Tr("Rows"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
+    cols.Set(.Some(FormsSpin(g, Tr("Columns"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
@@ -376,25 +376,25 @@ fn DialogsMeshCreate(win VectorWindow) void {
     const pn = win.Canvas().Selection().At(0).AsPathNode() if win.Canvas().Selection().Size() > 0 else NoPathNode()
     if pn.IsNull() return
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Mesh"))
+    const g = sinty.NewPreferencesGroup(Tr("Mesh"))
     const rows = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const cols = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const win2 = win.Clone()
     const pn2 = pn.Clone()
     const rows2 = rows.Clone()
     const cols2 = cols.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Create Gradient Mesh"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $pn2, $rows2, $cols2) {
+    const dlg = FormsForm(win.base().Window, Tr("Create Gradient Mesh"), Tr("OK"), body, NewDone(fn() void capture($win2, $pn2, $rows2, $cols2) {
         CommandsMakeMesh(win2.Canvas(), pn2, values.IntOfF64(values.Must(rows2.Get()).GetValue()), values.IntOfF64(values.Must(cols2.Get()).GetValue()))
     }), 440)
-    rows.Set(.Some(FormsSpin(g, i18n.Tr("Rows"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
-    cols.Set(.Some(FormsSpin(g, i18n.Tr("Columns"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
+    rows.Set(.Some(FormsSpin(g, Tr("Rows"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
+    cols.Set(.Some(FormsSpin(g, Tr("Columns"), 1.0, 50.0, 1.0, 2.0, 0, .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsEffect(win VectorWindow, node VectorNode, e Effect) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Options"))
+    const g = sinty.NewPreferencesGroup(Tr("Options"))
     const edits = cells.TextMap<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value })
     const color = values.NewVar<Option<sinty.ColorPickerButton>>(.None, fn(value Option<sinty.ColorPickerButton>) Option<sinty.ColorPickerButton> { value })
     const warpStyle = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
@@ -407,7 +407,7 @@ fn DialogsEffect(win VectorWindow, node VectorNode, e Effect) void {
     const edits2 = edits.Clone()
     const color2 = color.Clone()
     const warpStyle2 = warpStyle.Clone()
-    const dlg = FormsForm(win.base().Window, e.Label(), i18n.Tr("OK"), body, NewDone(fn() void capture($applied2, $backup2, $e2, $win2, $edits2, $color2, $warpStyle2) {
+    const dlg = FormsForm(win.base().Window, e.Label(), Tr("OK"), body, NewDone(fn() void capture($applied2, $backup2, $e2, $win2, $edits2, $color2, $warpStyle2) {
         applied2.Set(true)
         const table = backup2.Num()
         for key in table.Keys().Items() {
@@ -438,13 +438,13 @@ fn DialogsEffect(win VectorWindow, node VectorNode, e Effect) void {
         i += 1
     }
     if e.Str().Has("color") {
-        color.Set(.Some(FormsColor(g, i18n.Tr("Color"), InkHex(e.GetStr("color", "#000000")))))
+        color.Set(.Some(FormsColor(g, Tr("Color"), InkHex(e.GetStr("color", "#000000")))))
     }
     if e.Kind() == "warp" {
-        const labels = cells.TextsOf([i18n.Tr("Arc"), i18n.Tr("Arc Lower"), i18n.Tr("Arc Upper"), i18n.Tr("Arch"), i18n.Tr("Bulge"), i18n.Tr("Shell Lower"), i18n.Tr("Shell Upper"), i18n.Tr("Flag"), i18n.Tr("Wave"), i18n.Tr("Fish"), i18n.Tr("Rise"), i18n.Tr("Fisheye"), i18n.Tr("Inflate"), i18n.Tr("Squeeze"), i18n.Tr("Twist")])
-        warpStyle.Set(.Some(FormsChoice(g, i18n.Tr("Style"), labels, shapes.WarpStyleFromId(e.GetStr("style", "arc")).Value())))
+        const labels = cells.TextsOf([Tr("Arc"), Tr("Arc Lower"), Tr("Arc Upper"), Tr("Arch"), Tr("Bulge"), Tr("Shell Lower"), Tr("Shell Upper"), Tr("Flag"), Tr("Wave"), Tr("Fish"), Tr("Rise"), Tr("Fisheye"), Tr("Inflate"), Tr("Squeeze"), Tr("Twist")])
+        warpStyle.Set(.Some(FormsChoice(g, Tr("Style"), labels, shapes.WarpStyleFromId(e.GetStr("style", "arc")).Value())))
     }
-    const preview = FormsToggle(g, i18n.Tr("Preview"), true, .None)
+    const preview = FormsToggle(g, Tr("Preview"), true, .None)
     for s in edits.Values().Items() {
         const edits3 = edits.Clone()
         const e3 = e.Clone()
@@ -483,40 +483,40 @@ fn DialogsScaled(key String) bool {
 
 fn DialogsFieldsFor(kind String) values.Grid<String> {
     if kind == "drop-shadow" {
-        return values.GridOf<String>(cells.TextsOf(["dx", i18n.Tr("X Offset"), "-1000", "1000", "dy", i18n.Tr("Y Offset"), "-1000", "1000", "blur", i18n.Tr("Blur"), "0", "500", "opacity", i18n.Tr("Opacity"), "0", "100"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["dx", Tr("X Offset"), "-1000", "1000", "dy", Tr("Y Offset"), "-1000", "1000", "blur", Tr("Blur"), "0", "500", "opacity", Tr("Opacity"), "0", "100"]), 4)
     }
     if kind == "outer-glow" || kind == "inner-glow" {
-        return values.GridOf<String>(cells.TextsOf(["blur", i18n.Tr("Blur"), "0", "500", "opacity", i18n.Tr("Opacity"), "0", "100"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["blur", Tr("Blur"), "0", "500", "opacity", Tr("Opacity"), "0", "100"]), 4)
     }
     if kind == "blur" || kind == "feather" {
-        return values.GridOf<String>(cells.TextsOf(["blur", i18n.Tr("Radius"), "0", "500"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["blur", Tr("Radius"), "0", "500"]), 4)
     }
     if kind == "round-corners" {
-        return values.GridOf<String>(cells.TextsOf(["radius", i18n.Tr("Radius"), "0", "10000"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["radius", Tr("Radius"), "0", "10000"]), 4)
     }
     if kind == "offset" {
-        return values.GridOf<String>(cells.TextsOf(["distance", i18n.Tr("Offset"), "-10000", "10000", "join", i18n.Tr("Joins 0 Miter, 1 Round, 2 Bevel"), "0", "2", "miter", i18n.Tr("Miter Limit"), "1", "100"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["distance", Tr("Offset"), "-10000", "10000", "join", Tr("Joins 0 Miter, 1 Round, 2 Bevel"), "0", "2", "miter", Tr("Miter Limit"), "1", "100"]), 4)
     }
     if kind == "roughen" {
-        return values.GridOf<String>(cells.TextsOf(["size", i18n.Tr("Size"), "0", "1000", "detail", i18n.Tr("Detail per 100 px"), "1", "200", "smooth", i18n.Tr("Smooth 1 or Corner 0"), "0", "1", "seed", i18n.Tr("Variation"), "1", "1000"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["size", Tr("Size"), "0", "1000", "detail", Tr("Detail per 100 px"), "1", "200", "smooth", Tr("Smooth 1 or Corner 0"), "0", "1", "seed", Tr("Variation"), "1", "1000"]), 4)
     }
     if kind == "zigzag" {
-        return values.GridOf<String>(cells.TextsOf(["size", i18n.Tr("Size"), "0", "1000", "ridges", i18n.Tr("Ridges per Segment"), "1", "100", "smooth", i18n.Tr("Smooth 1 or Corner 0"), "0", "1"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["size", Tr("Size"), "0", "1000", "ridges", Tr("Ridges per Segment"), "1", "100", "smooth", Tr("Smooth 1 or Corner 0"), "0", "1"]), 4)
     }
     if kind == "pucker" {
-        return values.GridOf<String>(cells.TextsOf(["amount", i18n.Tr("Pucker or Bloat"), "-200", "200"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["amount", Tr("Pucker or Bloat"), "-200", "200"]), 4)
     }
     if kind == "twist" {
-        return values.GridOf<String>(cells.TextsOf(["angle", i18n.Tr("Angle"), "-3600", "3600"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["angle", Tr("Angle"), "-3600", "3600"]), 4)
     }
     if kind == "transform" {
-        return values.GridOf<String>(cells.TextsOf(["sx", i18n.Tr("Scale Horizontal"), "1", "1000", "sy", i18n.Tr("Scale Vertical"), "1", "1000", "dx", i18n.Tr("Move Horizontal"), "-10000", "10000", "dy", i18n.Tr("Move Vertical"), "-10000", "10000", "angle", i18n.Tr("Rotate"), "-360", "360", "copies", i18n.Tr("Copies"), "0", "500"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["sx", Tr("Scale Horizontal"), "1", "1000", "sy", Tr("Scale Vertical"), "1", "1000", "dx", Tr("Move Horizontal"), "-10000", "10000", "dy", Tr("Move Vertical"), "-10000", "10000", "angle", Tr("Rotate"), "-360", "360", "copies", Tr("Copies"), "0", "500"]), 4)
     }
     if kind == "warp" {
-        return values.GridOf<String>(cells.TextsOf(["bend", i18n.Tr("Bend"), "-100", "100", "h", i18n.Tr("Horizontal Distortion"), "-100", "100", "v", i18n.Tr("Vertical Distortion"), "-100", "100"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["bend", Tr("Bend"), "-100", "100", "h", Tr("Horizontal Distortion"), "-100", "100", "v", Tr("Vertical Distortion"), "-100", "100"]), 4)
     }
     if kind == "free-distort" {
-        return values.GridOf<String>(cells.TextsOf(["u0", i18n.Tr("Top Left X"), "-100", "200", "v0", i18n.Tr("Top Left Y"), "-100", "200", "u1", i18n.Tr("Top Right X"), "-100", "200", "v1", i18n.Tr("Top Right Y"), "-100", "200", "u2", i18n.Tr("Bottom Right X"), "-100", "200", "v2", i18n.Tr("Bottom Right Y"), "-100", "200", "u3", i18n.Tr("Bottom Left X"), "-100", "200", "v3", i18n.Tr("Bottom Left Y"), "-100", "200"]), 4)
+        return values.GridOf<String>(cells.TextsOf(["u0", Tr("Top Left X"), "-100", "200", "v0", Tr("Top Left Y"), "-100", "200", "u1", Tr("Top Right X"), "-100", "200", "v1", Tr("Top Right Y"), "-100", "200", "u2", Tr("Bottom Right X"), "-100", "200", "v2", Tr("Bottom Right Y"), "-100", "200", "u3", Tr("Bottom Left X"), "-100", "200", "v3", Tr("Bottom Left Y"), "-100", "200"]), 4)
     }
     values.NewGrid<String>(cells.Texts(), 0, 4, "")
 }
@@ -529,15 +529,15 @@ fn DialogsPaintLayer(win VectorWindow, n VectorNode, l PaintLayer) void {
     discard editor.OnChanged(fn(p Paint) void capture($result2) {
         result2.Set(p.Clone())
     })
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Blending"))
-    const opacity = FormsSpin(g, i18n.Tr("Opacity"), 0.0, 100.0, 1.0, numeric.Round(l.Opacity() * 100.0), 0, .Some(i18n.Tr("percent")))
-    const blend = FormsChoice(g, i18n.Tr("Blending Mode"), BlendModeLabels(), l.Blend().Value())
+    const g = sinty.NewPreferencesGroup(Tr("Blending"))
+    const opacity = FormsSpin(g, Tr("Opacity"), 0.0, 100.0, 1.0, numeric.Round(l.Opacity() * 100.0), 0, .Some(Tr("percent")))
+    const blend = FormsChoice(g, Tr("Blending Mode"), BlendModeLabels(), l.Blend().Value())
     const win2 = win.Clone()
     const l2 = l.Clone()
     const result4 = result.Clone()
     const n2 = n.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Stroke") if l.Stroke() else i18n.Tr("Fill"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $l2, $result4, opacity, blend, $n2) {
-        win2.Doc().Begin(i18n.Tr("Appearance"))
+    const dlg = FormsForm(win.base().Window, Tr("Stroke") if l.Stroke() else Tr("Fill"), Tr("OK"), body, NewDone(fn() void capture($win2, $l2, $result4, opacity, blend, $n2) {
+        win2.Doc().Begin(Tr("Appearance"))
         l2.SetPaint(result4.Get())
         l2.SetOpacity(opacity.GetValue() / 100.0)
         l2.SetBlend(BlendModeOf(values.IntOfU32(blend.Selected())))
@@ -552,7 +552,7 @@ fn DialogsPaintLayer(win VectorWindow, n VectorNode, l PaintLayer) void {
     }), 440)
     body.Append(editor.base().AsWidget())
     body.Append(g.AsWidget())
-    const fx = sinty.NewPreferencesGroup(i18n.Tr("Effects on This Stroke") if l.Stroke() else i18n.Tr("Effects on This Fill"))
+    const fx = sinty.NewPreferencesGroup(Tr("Effects on This Stroke") if l.Stroke() else Tr("Effects on This Fill"))
     for e in l.Effects().Items() {
         const eff = e.Clone()
         const row = sinty.NewActionRow(eff.Label(), "")
@@ -565,14 +565,14 @@ fn DialogsPaintLayer(win VectorWindow, n VectorNode, l PaintLayer) void {
         const win4 = win.Clone()
         const n4 = n.Clone()
         const eff3 = eff.Clone()
-        row.AddSuffix(FormsFlatIcon("document-edit-symbolic", i18n.Tr("Options"), NewDone(fn() void capture($win4, $n4, $eff3) {
+        row.AddSuffix(FormsFlatIcon("document-edit-symbolic", Tr("Options"), NewDone(fn() void capture($win4, $n4, $eff3) {
             DialogsEffect(win4, n4, eff3)
         })))
         const win5 = win.Clone()
         const l3 = l.Clone()
         const eff4 = eff.Clone()
-        row.AddSuffix(FormsFlatIcon("list-remove-symbolic", i18n.Tr("Remove"), NewDone(fn() void capture($win5, $l3, $eff4, dlg) {
-            win5.Doc().Begin(i18n.Tr("Remove Effect"))
+        row.AddSuffix(FormsFlatIcon("list-remove-symbolic", Tr("Remove"), NewDone(fn() void capture($win5, $l3, $eff4, dlg) {
+            win5.Doc().Begin(Tr("Remove Effect"))
             discard l3.Effects().Remove(eff4)
             win5.Doc().Commit()
             dlg.CloseDialog()
@@ -580,12 +580,12 @@ fn DialogsPaintLayer(win VectorWindow, n VectorNode, l PaintLayer) void {
         fx.AddRow(row.AsWidget())
     }
     if l.Effects().Size() == 0 {
-        fx.SetDescription(i18n.Tr("No effects yet."))
+        fx.SetDescription(Tr("No effects yet."))
     }
     const win3 = win.Clone()
     const l3 = l.Clone()
     const n3 = n.Clone()
-    discard FormsHeaderMenu(fx, i18n.Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($win3, $l3, $n3, dlg) {
+    discard FormsHeaderMenu(fx, Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($win3, $l3, $n3, dlg) {
         for k in AppearancePanelEffectKinds().Items() {
             const kind = strings.Copy(k)
             const kind2 = strings.Copy(kind)
@@ -594,7 +594,7 @@ fn DialogsPaintLayer(win VectorWindow, n VectorNode, l PaintLayer) void {
             const n3 = n3.Clone()
             m.AddItem(NewEffect(kind).Label(), "", fn() void capture($kind2, $win3, $l3, $n3, dlg) {
                 const e2 = AppearancePanelDefaultEffect(kind2)
-                win3.Doc().Begin(i18n.Tr("Add Effect"))
+                win3.Doc().Begin(Tr("Add Effect"))
                 l3.Effects().Add(e2.Clone())
                 win3.Doc().Commit()
                 DialogsEffect(win3, n3, e2)
@@ -608,23 +608,23 @@ fn DialogsPaintLayer(win VectorWindow, n VectorNode, l PaintLayer) void {
 
 fn DialogsNewStyle(win VectorWindow) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Graphic Style"))
+    const g = sinty.NewPreferencesGroup(Tr("Graphic Style"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const name2 = name.Clone()
     const win2 = win.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("New Graphic Style"), i18n.Tr("Create"), body, NewDone(fn() void capture($name2, $win2) {
+    const dlg = FormsForm(win.base().Window, Tr("New Graphic Style"), Tr("Create"), body, NewDone(fn() void capture($name2, $win2) {
         const text = cells.Strip(values.Must(name2.Get()).GetText())
-        discard CommandsNewStyle(win2.Canvas(), strings.Copy(text) if text != "" else i18n.Fill1(i18n.Tr("Style %d"), format.I32(win2.Doc().Styles().Size() + 1)))
+        discard CommandsNewStyle(win2.Canvas(), strings.Copy(text) if text != "" else i18n.Fill1(Tr("Style %d"), format.I32(win2.Doc().Styles().Size() + 1)))
         win2.Appearance().Refresh()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), i18n.Fill1(i18n.Tr("Style %d"), format.I32(win.Doc().Styles().Size() + 1)))))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), i18n.Fill1(Tr("Style %d"), format.I32(win.Doc().Styles().Size() + 1)))))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsNewSwatch(win VectorWindow) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Swatch"))
+    const g = sinty.NewPreferencesGroup(Tr("Swatch"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const group = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const spot = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
@@ -637,9 +637,9 @@ fn DialogsNewSwatch(win VectorWindow) void {
     const name2 = name.Clone()
     const global2 = global.Clone()
     const group2 = group.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("New Swatch"), i18n.Tr("Add"), body, NewDone(fn() void capture($win2, $color2, $spot2, $name2, $global2, $group2) {
+    const dlg = FormsForm(win.base().Window, Tr("New Swatch"), Tr("Add"), body, NewDone(fn() void capture($win2, $color2, $spot2, $name2, $global2, $group2) {
         const doc = win2.Doc()
-        doc.Begin(i18n.Tr("New Swatch"))
+        doc.Begin(Tr("New Swatch"))
         const ink = FormsInkOf(values.Must(color2.Get()).Color())
         if doc.ColorMode() == "cmyk" {
             ink.EnsureCmyk()
@@ -653,25 +653,25 @@ fn DialogsNewSwatch(win VectorWindow) void {
         doc.Commit()
         win2.Libraries().Refresh()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), "")))
-    color.Set(.Some(FormsColor(g, i18n.Tr("Color"), current)))
-    group.Set(.Some(FormsEntry(g, i18n.Tr("Group"), i18n.Tr("Custom"))))
-    global.Set(.Some(FormsToggle(g, i18n.Tr("Global"), false, .Some(i18n.Tr("Editing a global swatch updates every object that uses it")))))
-    spot.Set(.Some(FormsEntry(g, i18n.Tr("Spot Color Name"), "")))
-    values.Must(spot.Get()).SetPlaceholderText(i18n.Tr("Leave empty for a process color"))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), "")))
+    color.Set(.Some(FormsColor(g, Tr("Color"), current)))
+    group.Set(.Some(FormsEntry(g, Tr("Group"), Tr("Custom"))))
+    global.Set(.Some(FormsToggle(g, Tr("Global"), false, .Some(Tr("Editing a global swatch updates every object that uses it")))))
+    spot.Set(.Some(FormsEntry(g, Tr("Spot Color Name"), "")))
+    values.Must(spot.Get()).SetPlaceholderText(Tr("Leave empty for a process color"))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsSwatchOptions(win VectorWindow, sw Swatch) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Swatch"))
+    const g = sinty.NewPreferencesGroup(Tr("Swatch"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const group = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const spot = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const global = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
     const result = values.NewVar<Paint>(sw.Paint().Copy(), fn(value Paint) Paint { value.Clone() })
-    const editor = NewPaintEditor(win, sw.Paint(), false, .Some(i18n.Tr("Swatch Color")))
+    const editor = NewPaintEditor(win, sw.Paint(), false, .Some(Tr("Swatch Color")))
     const result2 = result.Clone()
     discard editor.OnChanged(fn(p Paint) void capture($result2) {
         result2.Set(p.Clone())
@@ -683,9 +683,9 @@ fn DialogsSwatchOptions(win VectorWindow, sw Swatch) void {
     const global2 = global.Clone()
     const result4 = result.Clone()
     const spot2 = spot.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Swatch Options"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $sw2, $name2, $group2, $global2, $result4, $spot2) {
+    const dlg = FormsForm(win.base().Window, Tr("Swatch Options"), Tr("OK"), body, NewDone(fn() void capture($win2, $sw2, $name2, $group2, $global2, $result4, $spot2) {
         const doc = win2.Doc()
-        doc.Begin(i18n.Tr("Swatch Options"))
+        doc.Begin(Tr("Swatch Options"))
         sw2.SetName(values.Must(name2.Get()).GetText())
         sw2.SetGroup(values.Must(group2.Get()).GetText())
         sw2.SetIsGlobal(values.Must(global2.Get()).GetActive())
@@ -704,16 +704,16 @@ fn DialogsSwatchOptions(win VectorWindow, sw Swatch) void {
         win2.Libraries().Refresh()
         win2.Canvas().base().QueueDraw()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), sw.Name())))
-    group.Set(.Some(FormsEntry(g, i18n.Tr("Group"), sw.Group())))
-    global.Set(.Some(FormsToggle(g, i18n.Tr("Global"), sw.IsGlobal(), .None)))
-    spot.Set(.Some(FormsEntry(g, i18n.Tr("Spot Color Name"), sw.Paint().Color().Spot())))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), sw.Name())))
+    group.Set(.Some(FormsEntry(g, Tr("Group"), sw.Group())))
+    global.Set(.Some(FormsToggle(g, Tr("Global"), sw.IsGlobal(), .None)))
+    spot.Set(.Some(FormsEntry(g, Tr("Spot Color Name"), sw.Paint().Color().Spot())))
     body.Append(g.AsWidget())
     body.Append(editor.base().AsWidget())
     const win3 = win.Clone()
     const sw3 = sw.Clone()
-    const del = FormsHeaderButton(g, i18n.Tr("Delete"), NewDone(fn() void capture($win3, $sw3, dlg) {
-        win3.Doc().Begin(i18n.Tr("Delete Swatch"))
+    const del = FormsHeaderButton(g, Tr("Delete"), NewDone(fn() void capture($win3, $sw3, dlg) {
+        win3.Doc().Begin(Tr("Delete Swatch"))
         discard win3.Doc().Swatches().Remove(sw3)
         win3.Doc().Commit()
         win3.Libraries().Refresh()
@@ -734,7 +734,7 @@ fn DialogsRecolor(win VectorWindow) void {
     const colors = CommandsArtworkColors(nodes)
     if colors.Size() == 0 return
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Colors"))
+    const g = sinty.NewPreferencesGroup(Tr("Colors"))
     const pickers = cells.NewList<sinty.ColorPickerButton>(fn(value sinty.ColorPickerButton) sinty.ColorPickerButton { value }, fn(left sinty.ColorPickerButton, right sinty.ColorPickerButton) bool { false })
     const hue = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const sat = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
@@ -746,7 +746,7 @@ fn DialogsRecolor(win VectorWindow) void {
     const sat2 = sat.Clone()
     const light2 = light.Clone()
     const c2 = c.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Recolor Artwork"), i18n.Tr("Apply"), body, NewDone(fn() void capture($colors2, $pickers2, $hue2, $sat2, $light2, $c2) {
+    const dlg = FormsForm(win.base().Window, Tr("Recolor Artwork"), Tr("Apply"), body, NewDone(fn() void capture($colors2, $pickers2, $hue2, $sat2, $light2, $c2) {
         const map = cells.TextMap<Ink>(fn(value Ink) Ink { value.Clone() })
         for i in range(0, colors2.Size(), 1) {
             const target = FormsInkOf(pickers2.At(i).Color())
@@ -762,11 +762,11 @@ fn DialogsRecolor(win VectorWindow) void {
         }
         CommandsRecolor(c2, map)
     }), 440)
-    harmony.Set(.Some(FormsChoice(g, i18n.Tr("Harmony"), cells.TextsOf([i18n.Tr("Keep Current"), i18n.Tr("Complementary"), i18n.Tr("Analogous"), i18n.Tr("Triad"), i18n.Tr("Monochrome"), i18n.Tr("Grayscale")]), 0)))
-    hue.Set(.Some(FormsSpin(g, i18n.Tr("Hue Shift"), -180.0, 180.0, 1.0, 0.0, 0, .Some(i18n.Tr("degrees")))))
-    sat.Set(.Some(FormsSpin(g, i18n.Tr("Saturation"), -100.0, 100.0, 1.0, 0.0, 0, .None)))
-    light.Set(.Some(FormsSpin(g, i18n.Tr("Brightness"), -100.0, 100.0, 1.0, 0.0, 0, .None)))
-    const mapGroup = sinty.NewPreferencesGroup(i18n.Tr("Current to New"))
+    harmony.Set(.Some(FormsChoice(g, Tr("Harmony"), cells.TextsOf([Tr("Keep Current"), Tr("Complementary"), Tr("Analogous"), Tr("Triad"), Tr("Monochrome"), Tr("Grayscale")]), 0)))
+    hue.Set(.Some(FormsSpin(g, Tr("Hue Shift"), -180.0, 180.0, 1.0, 0.0, 0, .Some(Tr("degrees")))))
+    sat.Set(.Some(FormsSpin(g, Tr("Saturation"), -100.0, 100.0, 1.0, 0.0, 0, .None)))
+    light.Set(.Some(FormsSpin(g, Tr("Brightness"), -100.0, 100.0, 1.0, 0.0, 0, .None)))
+    const mapGroup = sinty.NewPreferencesGroup(Tr("Current to New"))
     for ink in colors.Items() {
         const row = sinty.NewActionRow(ink.ToHex(), "")
         const from = sit.NewDrawingArea()
@@ -829,42 +829,42 @@ fn DialogsRecolor(win VectorWindow) void {
 
 fn DialogsSymbolOptions(win VectorWindow, def SymbolDef) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Symbol"))
+    const g = sinty.NewPreferencesGroup(Tr("Symbol"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const dyn = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
     const win2 = win.Clone()
     const def2 = def.Clone()
     const name2 = name.Clone()
     const dyn2 = dyn.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Symbol Options"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $def2, $name2, $dyn2) {
-        win2.Doc().Begin(i18n.Tr("Symbol Options"))
+    const dlg = FormsForm(win.base().Window, Tr("Symbol Options"), Tr("OK"), body, NewDone(fn() void capture($win2, $def2, $name2, $dyn2) {
+        win2.Doc().Begin(Tr("Symbol Options"))
         def2.SetName(values.Must(name2.Get()).GetText())
         def2.SetIsDynamic(values.Must(dyn2.Get()).GetActive())
         win2.Doc().Commit()
         win2.Libraries().Refresh()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), def.Name())))
-    dyn.Set(.Some(FormsToggle(g, i18n.Tr("Dynamic Symbol"), def.IsDynamic(), .Some(i18n.Tr("Instances can override colors")))))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), def.Name())))
+    dyn.Set(.Some(FormsToggle(g, Tr("Dynamic Symbol"), def.IsDynamic(), .Some(Tr("Instances can override colors")))))
     body.Append(g.AsWidget())
-    const ig = sinty.NewPreferencesGroup(i18n.Tr("Instances"))
+    const ig = sinty.NewPreferencesGroup(Tr("Instances"))
     const win3 = win.Clone()
     const def3 = def.Clone()
-    discard FormsAction(ig, i18n.Tr("Replace Selected Instances"), .None, i18n.Tr("Replace"), NewDone(fn() void capture($win3, $def3, dlg) {
+    discard FormsAction(ig, Tr("Replace Selected Instances"), .None, Tr("Replace"), NewDone(fn() void capture($win3, $def3, dlg) {
         CommandsReplaceSymbol(win3.Canvas(), def3)
         dlg.CloseDialog()
     }))
     const win4 = win.Clone()
     const def4 = def.Clone()
-    discard FormsAction(ig, i18n.Tr("Redefine from Selection"), .None, i18n.Tr("Redefine"), NewDone(fn() void capture($win4, $def4, dlg) {
+    discard FormsAction(ig, Tr("Redefine from Selection"), .None, Tr("Redefine"), NewDone(fn() void capture($win4, $def4, dlg) {
         CommandsRedefineSymbol(win4.Canvas(), def4)
         dlg.CloseDialog()
     }))
-    const delRow = sinty.NewActionRow(i18n.Tr("Delete Symbol"), i18n.Tr("Instances become ordinary artwork."))
+    const delRow = sinty.NewActionRow(Tr("Delete Symbol"), Tr("Instances become ordinary artwork."))
     const win5 = win.Clone()
     const def5 = def.Clone()
-    const del = FormsPill(i18n.Tr("Delete"), NewDone(fn() void capture($win5, $def5, dlg) {
+    const del = FormsPill(Tr("Delete"), NewDone(fn() void capture($win5, $def5, dlg) {
         const doc = win5.Doc()
-        doc.Begin(i18n.Tr("Delete Symbol"))
+        doc.Begin(Tr("Delete Symbol"))
         for n in doc.AllNodes().Items() {
             const sy = n.AsSymbolNode()
             if sy.IsNull() || !strings.Equal(sy.Symbol(), def5.IdValue()) || sy.base.Parent().IsNull() continue
@@ -892,7 +892,7 @@ fn DialogsSymbolOptions(win VectorWindow, def SymbolDef) void {
 
 fn DialogsBrushOptions(win VectorWindow, b BrushDef) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Brush"))
+    const g = sinty.NewPreferencesGroup(Tr("Brush"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const angle = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const round = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
@@ -915,8 +915,8 @@ fn DialogsBrushOptions(win VectorWindow, b BrushDef) void {
     const rot2 = rot.Clone()
     const rotate2 = rotate.Clone()
     const colorize2 = colorize.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Brush Options"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $b2, $name2, $angle2, $round2, $size2, $spacing2, $scatter2, $jitter2, $rot2, $rotate2, $colorize2) {
-        win2.Doc().Begin(i18n.Tr("Brush Options"))
+    const dlg = FormsForm(win.base().Window, Tr("Brush Options"), Tr("OK"), body, NewDone(fn() void capture($win2, $b2, $name2, $angle2, $round2, $size2, $spacing2, $scatter2, $jitter2, $rot2, $rotate2, $colorize2) {
+        win2.Doc().Begin(Tr("Brush Options"))
         b2.SetName(values.Must(name2.Get()).GetText())
         if !angle2.Get().IsNone() {
             b2.SetAngle(values.Must(angle2.Get()).GetValue())
@@ -948,20 +948,20 @@ fn DialogsBrushOptions(win VectorWindow, b BrushDef) void {
         win2.Doc().Commit()
         win2.Libraries().Refresh()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), b.Name())))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), b.Name())))
     if b.Kind() == "calligraphic" {
-        angle.Set(.Some(FormsSpin(g, i18n.Tr("Angle"), -180.0, 180.0, 1.0, b.Angle(), 0, .None)))
-        round.Set(.Some(FormsSpin(g, i18n.Tr("Roundness"), 1.0, 100.0, 1.0, b.Roundness() * 100.0, 0, .Some(i18n.Tr("percent")))))
-        size.Set(.Some(FormsSpin(g, i18n.Tr("Size"), 0.1, 500.0, 0.5, b.Size(), 1, .None)))
+        angle.Set(.Some(FormsSpin(g, Tr("Angle"), -180.0, 180.0, 1.0, b.Angle(), 0, .None)))
+        round.Set(.Some(FormsSpin(g, Tr("Roundness"), 1.0, 100.0, 1.0, b.Roundness() * 100.0, 0, .Some(Tr("percent")))))
+        size.Set(.Some(FormsSpin(g, Tr("Size"), 0.1, 500.0, 0.5, b.Size(), 1, .None)))
     } else {
-        spacing.Set(.Some(FormsSpin(g, i18n.Tr("Spacing"), 0.0, 1000.0, 5.0, b.Spacing() * 100.0, 0, .Some(i18n.Tr("percent")))))
+        spacing.Set(.Some(FormsSpin(g, Tr("Spacing"), 0.0, 1000.0, 5.0, b.Spacing() * 100.0, 0, .Some(Tr("percent")))))
         if b.Kind() == "scatter" {
-            scatter.Set(.Some(FormsSpin(g, i18n.Tr("Scatter"), 0.0, 1000.0, 5.0, b.Scatter() * 100.0, 0, .Some(i18n.Tr("percent")))))
-            jitter.Set(.Some(FormsSpin(g, i18n.Tr("Size Variation"), 0.0, 100.0, 5.0, b.SizeJitter() * 100.0, 0, .Some(i18n.Tr("percent")))))
-            rot.Set(.Some(FormsSpin(g, i18n.Tr("Rotation Variation"), 0.0, 100.0, 5.0, b.RotationJitter() * 100.0, 0, .Some(i18n.Tr("percent")))))
-            rotate.Set(.Some(FormsToggle(g, i18n.Tr("Rotate with Path"), b.RotateWithPath(), .None)))
+            scatter.Set(.Some(FormsSpin(g, Tr("Scatter"), 0.0, 1000.0, 5.0, b.Scatter() * 100.0, 0, .Some(Tr("percent")))))
+            jitter.Set(.Some(FormsSpin(g, Tr("Size Variation"), 0.0, 100.0, 5.0, b.SizeJitter() * 100.0, 0, .Some(Tr("percent")))))
+            rot.Set(.Some(FormsSpin(g, Tr("Rotation Variation"), 0.0, 100.0, 5.0, b.RotationJitter() * 100.0, 0, .Some(Tr("percent")))))
+            rotate.Set(.Some(FormsToggle(g, Tr("Rotate with Path"), b.RotateWithPath(), .None)))
         }
-        colorize.Set(.Some(FormsChoice(g, i18n.Tr("Colorization"), cells.TextsOf([i18n.Tr("None"), i18n.Tr("Tints"), i18n.Tr("Stroke Color")]), 1 if b.Colorize() == "tints" else (2 if b.Colorize() == "solid" else 0))))
+        colorize.Set(.Some(FormsChoice(g, Tr("Colorization"), cells.TextsOf([Tr("None"), Tr("Tints"), Tr("Stroke Color")]), 1 if b.Colorize() == "tints" else (2 if b.Colorize() == "solid" else 0))))
     }
     body.Append(g.AsWidget())
     dlg.OpenDialog()
@@ -969,7 +969,7 @@ fn DialogsBrushOptions(win VectorWindow, b BrushDef) void {
 
 fn DialogsPatternOptions(win VectorWindow, p PatternDef) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Pattern"))
+    const g = sinty.NewPreferencesGroup(Tr("Pattern"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const tiling = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
     const w = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
@@ -994,8 +994,8 @@ fn DialogsPatternOptions(win VectorWindow, p PatternDef) void {
     const hs2 = hs.Clone()
     const vs2 = vs.Clone()
     const off2 = off.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Pattern Options"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $p2, $name2, $tilings2, $tiling2, $w2, $h2, $hs2, $vs2, $off2) {
-        win2.Doc().Begin(i18n.Tr("Pattern Options"))
+    const dlg = FormsForm(win.base().Window, Tr("Pattern Options"), Tr("OK"), body, NewDone(fn() void capture($win2, $p2, $name2, $tilings2, $tiling2, $w2, $h2, $hs2, $vs2, $off2) {
+        win2.Doc().Begin(Tr("Pattern Options"))
         p2.SetName(values.Must(name2.Get()).GetText())
         p2.SetTiling(tilings2.At(values.IntOfU32(values.Must(tiling2.Get()).Selected())))
         p2.SetW(values.Must(w2.Get()).GetValue())
@@ -1007,27 +1007,27 @@ fn DialogsPatternOptions(win VectorWindow, p PatternDef) void {
         win2.Libraries().Refresh()
         win2.Canvas().base().QueueDraw()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), p.Name())))
-    tiling.Set(.Some(FormsChoice(g, i18n.Tr("Tile Type"), cells.TextsOf([i18n.Tr("Grid"), i18n.Tr("Brick by Row"), i18n.Tr("Brick by Column"), i18n.Tr("Hex by Column"), i18n.Tr("Hex by Row")]), ti)))
-    w.Set(.Some(FormsSpin(g, i18n.Tr("Tile Width"), 0.1, 10000.0, 1.0, p.W(), 1, .None)))
-    h.Set(.Some(FormsSpin(g, i18n.Tr("Tile Height"), 0.1, 10000.0, 1.0, p.H(), 1, .None)))
-    hs.Set(.Some(FormsSpin(g, i18n.Tr("Horizontal Spacing"), -10000.0, 10000.0, 1.0, p.Hspace(), 1, .None)))
-    vs.Set(.Some(FormsSpin(g, i18n.Tr("Vertical Spacing"), -10000.0, 10000.0, 1.0, p.Vspace(), 1, .None)))
-    off.Set(.Some(FormsSpin(g, i18n.Tr("Brick Offset"), 0.0, 100.0, 5.0, p.Offset() * 100.0, 0, .Some(i18n.Tr("percent")))))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), p.Name())))
+    tiling.Set(.Some(FormsChoice(g, Tr("Tile Type"), cells.TextsOf([Tr("Grid"), Tr("Brick by Row"), Tr("Brick by Column"), Tr("Hex by Column"), Tr("Hex by Row")]), ti)))
+    w.Set(.Some(FormsSpin(g, Tr("Tile Width"), 0.1, 10000.0, 1.0, p.W(), 1, .None)))
+    h.Set(.Some(FormsSpin(g, Tr("Tile Height"), 0.1, 10000.0, 1.0, p.H(), 1, .None)))
+    hs.Set(.Some(FormsSpin(g, Tr("Horizontal Spacing"), -10000.0, 10000.0, 1.0, p.Hspace(), 1, .None)))
+    vs.Set(.Some(FormsSpin(g, Tr("Vertical Spacing"), -10000.0, 10000.0, 1.0, p.Vspace(), 1, .None)))
+    off.Set(.Some(FormsSpin(g, Tr("Brick Offset"), 0.0, 100.0, 5.0, p.Offset() * 100.0, 0, .Some(Tr("percent")))))
     body.Append(g.AsWidget())
-    const tg = sinty.NewPreferencesGroup(i18n.Tr("Tile Artwork"))
+    const tg = sinty.NewPreferencesGroup(Tr("Tile Artwork"))
     var editing = NoGroupNode()
     for n in win.Doc().AllNodes().Items() {
-        if n.IsGroupNode() && n.Name() == i18n.Fill1(i18n.Tr("Pattern Tile %s"), p.Name()) {
+        if n.IsGroupNode() && n.Name() == i18n.Fill1(Tr("Pattern Tile %s"), p.Name()) {
             editing = n.AsGroupNode()
         }
     }
     if editing.IsNull() {
         const win3 = win.Clone()
         const p3 = p.Clone()
-        discard FormsAction(tg, i18n.Tr("Edit Tile on Canvas"), .None, i18n.Tr("Edit"), NewDone(fn() void capture($win3, $p3, dlg) {
+        discard FormsAction(tg, Tr("Edit Tile on Canvas"), .None, Tr("Edit"), NewDone(fn() void capture($win3, $p3, dlg) {
             discard CommandsEditPatternTile(win3.Canvas(), p3)
-            win3.Toast(i18n.Tr("Edit the tile, then open Pattern Options again and choose Save Tile."))
+            win3.Toast(Tr("Edit the tile, then open Pattern Options again and choose Save Tile."))
             dlg.CloseDialog()
         }))
     } else {
@@ -1035,7 +1035,7 @@ fn DialogsPatternOptions(win VectorWindow, p PatternDef) void {
         const win3 = win.Clone()
         const p3 = p.Clone()
         const g22 = g2.Clone()
-        discard FormsAction(tg, i18n.Tr("Save Edited Tile"), .None, i18n.Tr("Save Tile"), NewDone(fn() void capture($win3, $p3, $g22, dlg) {
+        discard FormsAction(tg, Tr("Save Edited Tile"), .None, Tr("Save Tile"), NewDone(fn() void capture($win3, $p3, $g22, dlg) {
             CommandsSavePatternTile(win3.Canvas(), p3, g22)
             win3.Libraries().Refresh()
             dlg.CloseDialog()
@@ -1047,25 +1047,25 @@ fn DialogsPatternOptions(win VectorWindow, p PatternDef) void {
 
 fn DialogsRenameNode(win VectorWindow, n VectorNode, layer bool) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Name"))
+    const g = sinty.NewPreferencesGroup(Tr("Name"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const win2 = win.Clone()
     const n2 = n.Clone()
     const name2 = name.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Rename Layer") if layer else i18n.Tr("Rename Object"), i18n.Tr("Rename"), body, NewDone(fn() void capture($win2, $n2, $name2) {
-        win2.Doc().Begin(i18n.Tr("Rename"))
+    const dlg = FormsForm(win.base().Window, Tr("Rename Layer") if layer else Tr("Rename Object"), Tr("Rename"), body, NewDone(fn() void capture($win2, $n2, $name2) {
+        win2.Doc().Begin(Tr("Rename"))
         n2.SetName(values.Must(name2.Get()).GetText())
         win2.Doc().Commit()
         win2.Layers().Rebuild()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), n.Name())))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), n.Name())))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsLayerOptions(win VectorWindow, layer GroupNode) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Layer"))
+    const g = sinty.NewPreferencesGroup(Tr("Layer"))
     const name = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
     const template = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
     const printable = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
@@ -1078,8 +1078,8 @@ fn DialogsLayerOptions(win VectorWindow, layer GroupNode) void {
     const printable2 = printable.Clone()
     const color2 = color.Clone()
     const opacity2 = opacity.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Layer Options"), i18n.Tr("OK"), body, NewDone(fn() void capture($win2, $layer2, $name2, $template2, $printable2, $color2, $opacity2) {
-        win2.Doc().Begin(i18n.Tr("Layer Options"))
+    const dlg = FormsForm(win.base().Window, Tr("Layer Options"), Tr("OK"), body, NewDone(fn() void capture($win2, $layer2, $name2, $template2, $printable2, $color2, $opacity2) {
+        win2.Doc().Begin(Tr("Layer Options"))
         layer2.base.SetName(values.Must(name2.Get()).GetText())
         layer2.SetTemplate(values.Must(template2.Get()).GetActive())
         layer2.SetPrintable(values.Must(printable2.Get()).GetActive() && !values.Must(template2.Get()).GetActive())
@@ -1091,11 +1091,11 @@ fn DialogsLayerOptions(win VectorWindow, layer GroupNode) void {
         win2.Doc().Commit()
         win2.Layers().Rebuild()
     }), 440)
-    name.Set(.Some(FormsEntry(g, i18n.Tr("Name"), layer.base.Name())))
-    color.Set(.Some(FormsColor(g, i18n.Tr("Selection Color"), InkHex(layer.Color()))))
-    template.Set(.Some(FormsToggle(g, i18n.Tr("Template"), layer.Template(), .Some(i18n.Tr("Locked, dimmed and not printed")))))
-    printable.Set(.Some(FormsToggle(g, i18n.Tr("Print and Export"), layer.Printable(), .None)))
-    opacity.Set(.Some(FormsSpin(g, i18n.Tr("Opacity"), 0.0, 100.0, 1.0, layer.base.Opacity() * 100.0, 0, .None)))
+    name.Set(.Some(FormsEntry(g, Tr("Name"), layer.base.Name())))
+    color.Set(.Some(FormsColor(g, Tr("Selection Color"), InkHex(layer.Color()))))
+    template.Set(.Some(FormsToggle(g, Tr("Template"), layer.Template(), .Some(Tr("Locked, dimmed and not printed")))))
+    printable.Set(.Some(FormsToggle(g, Tr("Print and Export"), layer.Printable(), .None)))
+    opacity.Set(.Some(FormsSpin(g, Tr("Opacity"), 0.0, 100.0, 1.0, layer.base.Opacity() * 100.0, 0, .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
@@ -1108,17 +1108,17 @@ fn DialogsChartData(win VectorWindow, ch ChartNode) void {
     viewValue.SetSizeRequest(420, 220)
     const win2 = win.Clone()
     const ch2 = ch.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Graph Data"), i18n.Tr("Apply"), body, NewDone(fn() void capture($win2, $ch2, viewValue) {
-        win2.Doc().Begin(i18n.Tr("Graph Data"))
+    const dlg = FormsForm(win.base().Window, Tr("Graph Data"), Tr("Apply"), body, NewDone(fn() void capture($win2, $ch2, viewValue) {
+        win2.Doc().Begin(Tr("Graph Data"))
         ch2.Rows().Clear()
-        for line in cells.Split(sit.TextBufferGetText(viewValue.GetBuffer(), sit.TextBufferIterAtOffset(viewValue.GetBuffer(), 0), sit.TextBufferIterAtOffset(viewValue.GetBuffer(), -1), false), "\n", 0).Items() {
+        for line in cells.Split(sit.TextBufferRangeText(viewValue.GetBuffer(), sit.TextBufferIterAtOffset(viewValue.GetBuffer(), 0), sit.TextBufferIterAtOffset(viewValue.GetBuffer(), -1), false), "\n", 0).Items() {
             if cells.Strip(line) != "" {
                 ch2.Rows().Add(values.Replaced(values.Replaced(line, ";", "\t"), ",", "\t"))
             }
         }
         win2.Doc().Commit()
     }), 520)
-    const dg = sinty.NewDescribedPreferencesGroup(i18n.Tr("Data"), i18n.Tr("First row: series names after a tab. Next rows: a label, then one value per series. Tabs, commas or semicolons separate cells."))
+    const dg = sinty.NewDescribedPreferencesGroup(Tr("Data"), Tr("First row: series names after a tab. Next rows: a label, then one value per series. Tabs, commas or semicolons separate cells."))
     const scroll = sit.NewScrolledWindow()
     scroll.SetChild(viewValue)
     scroll.SetMinContentHeight(220)
@@ -1132,7 +1132,7 @@ fn DialogsChartData(win VectorWindow, ch ChartNode) void {
 
 fn DialogsGraphCreate(win VectorWindow) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Graph"))
+    const g = sinty.NewPreferencesGroup(Tr("Graph"))
     const kind = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
     const w = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const h = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
@@ -1142,22 +1142,22 @@ fn DialogsGraphCreate(win VectorWindow) void {
     const kind2 = kind.Clone()
     const w2 = w.Clone()
     const h2 = h.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("New Graph"), i18n.Tr("Create"), body, NewDone(fn() void capture($win2, $kinds2, $kind2, $w2, $h2) {
+    const dlg = FormsForm(win.base().Window, Tr("New Graph"), Tr("Create"), body, NewDone(fn() void capture($win2, $kinds2, $kind2, $w2, $h2) {
         const c = win2.Canvas()
         const center = c.ToDoc(f64.From(c.base().GetWidth()) / 2.0, f64.From(c.base().GetHeight()) / 2.0)
         const ch = CommandsMakeChart(c, kinds2.At(values.IntOfU32(values.Must(kind2.Get()).Selected())), shapes.NewRect(center.X - values.Must(w2.Get()).GetValue() / 2.0, center.Y - values.Must(h2.Get()).GetValue() / 2.0, values.Must(w2.Get()).GetValue(), values.Must(h2.Get()).GetValue()))
         DialogsChartData(win2, ch)
     }), 440)
-    kind.Set(.Some(FormsChoice(g, i18n.Tr("Type"), cells.TextsOf([i18n.Tr("Column"), i18n.Tr("Stacked Column"), i18n.Tr("Line"), i18n.Tr("Area"), i18n.Tr("Pie"), i18n.Tr("Scatter")]), 0)))
-    w.Set(.Some(FormsSpin(g, i18n.Tr("Width"), 50.0, 10000.0, 10.0, 400.0, 0, .None)))
-    h.Set(.Some(FormsSpin(g, i18n.Tr("Height"), 50.0, 10000.0, 10.0, 260.0, 0, .None)))
+    kind.Set(.Some(FormsChoice(g, Tr("Type"), cells.TextsOf([Tr("Column"), Tr("Stacked Column"), Tr("Line"), Tr("Area"), Tr("Pie"), Tr("Scatter")]), 0)))
+    w.Set(.Some(FormsSpin(g, Tr("Width"), 50.0, 10000.0, 10.0, 400.0, 0, .None)))
+    h.Set(.Some(FormsSpin(g, Tr("Height"), 50.0, 10000.0, 10.0, 260.0, 0, .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }
 
 fn DialogsRelink(win VectorWindow, im ImageNode) void {
     const dialog = sit.NewFileDialog()
-    dialog.SetTitle(i18n.Tr("Relink Image"))
+    dialog.SetTitle(Tr("Relink Image"))
     const win2 = win.Clone()
     const im2 = im.Clone()
     fibers.Start(fn() void capture(dialog, $win2, $im2) {
@@ -1169,7 +1169,7 @@ fn DialogsRelink(win VectorWindow, im ImageNode) void {
             }
             const file = answered.Clone()
             if file.IsNull() || file.GetPath().IsNone() return
-            win2.Doc().Begin(i18n.Tr("Relink"))
+            win2.Doc().Begin(Tr("Relink"))
             RendererForgetImage("link:" + im2.Link())
             im2.SetLink(cells.OrEmpty(file.GetPath()))
             var data = values.NoOctets()
@@ -1195,7 +1195,7 @@ fn DialogsRelink(win VectorWindow, im ImageNode) void {
         match failure {
             Some(e): {
                 if !e.Matches("Sit.DialogError.DISMISSED") {
-                    FormsMessage(win2.base().Window, i18n.Tr("Can't Relink"), e.Message)
+                    FormsMessage(win2.base().Window, Tr("Can't Relink"), e.Message)
                 }
             }
             None: {}
@@ -1205,7 +1205,7 @@ fn DialogsRelink(win VectorWindow, im ImageNode) void {
 
 fn DialogsImageTrace(win VectorWindow, im ImageNode) void {
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Trace"))
+    const g = sinty.NewPreferencesGroup(Tr("Trace"))
     const mode = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
     const colors = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
     const threshold = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
@@ -1224,7 +1224,7 @@ fn DialogsImageTrace(win VectorWindow, im ImageNode) void {
     const straight2 = straight.Clone()
     const win2 = win.Clone()
     const im2 = im.Clone()
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Image Trace"), i18n.Tr("Trace"), body, NewDone(fn() void capture($mode2, $colors2, $threshold2, $noise2, $accuracy2, $corner2, $ignore2, $straight2, $win2, $im2) {
+    const dlg = FormsForm(win.base().Window, Tr("Image Trace"), Tr("Trace"), body, NewDone(fn() void capture($mode2, $colors2, $threshold2, $noise2, $accuracy2, $corner2, $ignore2, $straight2, $win2, $im2) {
         const opts = shapes.NewTraceOptions()
         opts.SetMode("bw" if values.Must(mode2.Get()).Selected() == 0 else ("gray" if values.Must(mode2.Get()).Selected() == 1 else "color"))
         opts.SetColors(values.IntOfF64(values.Must(colors2.Get()).GetValue()))
@@ -1236,14 +1236,14 @@ fn DialogsImageTrace(win VectorWindow, im ImageNode) void {
         opts.SetStraight(values.Must(straight2.Get()).GetActive())
         ImageTraceRun(win2.Canvas(), im2, opts)
     }), 440)
-    mode.Set(.Some(FormsChoice(g, i18n.Tr("Mode"), cells.TextsOf([i18n.Tr("Black and White"), i18n.Tr("Grayscale"), i18n.Tr("Color")]), 2)))
-    colors.Set(.Some(FormsSpin(g, i18n.Tr("Colors"), 2.0, 64.0, 1.0, 8.0, 0, .None)))
-    threshold.Set(.Some(FormsSpin(g, i18n.Tr("Threshold"), 1.0, 255.0, 1.0, 128.0, 0, .None)))
-    noise.Set(.Some(FormsSpin(g, i18n.Tr("Ignore Areas Smaller Than"), 0.0, 10000.0, 1.0, 6.0, 0, .Some(i18n.Tr("pixels")))))
-    accuracy.Set(.Some(FormsSpin(g, i18n.Tr("Path Fitting"), 10.0, 400.0, 10.0, 100.0, 0, .Some(i18n.Tr("percent")))))
-    corner.Set(.Some(FormsSpin(g, i18n.Tr("Corners Sharper Than"), 10.0, 170.0, 5.0, 60.0, 0, .Some(i18n.Tr("degrees")))))
-    ignore.Set(.Some(FormsToggle(g, i18n.Tr("Ignore White"), true, .None)))
-    straight.Set(.Some(FormsToggle(g, i18n.Tr("Straight Lines Only"), false, .None)))
+    mode.Set(.Some(FormsChoice(g, Tr("Mode"), cells.TextsOf([Tr("Black and White"), Tr("Grayscale"), Tr("Color")]), 2)))
+    colors.Set(.Some(FormsSpin(g, Tr("Colors"), 2.0, 64.0, 1.0, 8.0, 0, .None)))
+    threshold.Set(.Some(FormsSpin(g, Tr("Threshold"), 1.0, 255.0, 1.0, 128.0, 0, .None)))
+    noise.Set(.Some(FormsSpin(g, Tr("Ignore Areas Smaller Than"), 0.0, 10000.0, 1.0, 6.0, 0, .Some(Tr("pixels")))))
+    accuracy.Set(.Some(FormsSpin(g, Tr("Path Fitting"), 10.0, 400.0, 10.0, 100.0, 0, .Some(Tr("percent")))))
+    corner.Set(.Some(FormsSpin(g, Tr("Corners Sharper Than"), 10.0, 170.0, 5.0, 60.0, 0, .Some(Tr("degrees")))))
+    ignore.Set(.Some(FormsToggle(g, Tr("Ignore White"), true, .None)))
+    straight.Set(.Some(FormsToggle(g, Tr("Straight Lines Only"), false, .None)))
     body.Append(g.AsWidget())
     dlg.OpenDialog()
 }

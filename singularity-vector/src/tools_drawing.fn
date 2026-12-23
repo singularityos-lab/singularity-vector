@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -72,7 +71,7 @@ struct PenTool implements cells.Handle<PenTool> {
 
     fn Finish(self) void {
         if !self.Current().IsNull() && shapes.PathOpsAnchors(self.Current().Path()).Size() < 2 {
-            self.base.Doc().Begin(i18n.Tr("Remove Point"))
+            self.base.Doc().Begin(Tr("Remove Point"))
             if !self.Current().base.Parent().IsNull() {
                 self.Current().base.Parent().Remove(self.Current().base)
             }
@@ -112,7 +111,7 @@ struct PenTool implements cells.Handle<PenTool> {
                 const first = pn.Path().Segs().At(0)
                 const last = pn.Path().Segs().At(pn.Path().Segs().Size() - 1)
                 if shapes.NewPoint(last.X(), last.Y()).Distance(p) < self.base.Canvas().Px(6.0) || shapes.NewPoint(first.X(), first.Y()).Distance(p) < self.base.Canvas().Px(6.0) {
-                    self.base.Doc().Begin(i18n.Tr("Continue Path"))
+                    self.base.Doc().Begin(Tr("Continue Path"))
                     PathEditDetachLive(pn)
                     if shapes.NewPoint(first.X(), first.Y()).Distance(p) < self.base.Canvas().Px(6.0) && shapes.NewPoint(last.X(), last.Y()).Distance(p) >= self.base.Canvas().Px(6.0) {
                         pn.SetPath(shapes.PathOpsReversed(pn.Path()))
@@ -130,7 +129,7 @@ struct PenTool implements cells.Handle<PenTool> {
                 const single = cells.Handles<PathNode>()
                 single.Add(pn2.Clone())
                 if PathEditHitAnchor(self.base.Canvas(), single, p, &hitNode, &idx) {
-                    self.base.Doc().Begin(i18n.Tr("Delete Anchor Point"))
+                    self.base.Doc().Begin(Tr("Delete Anchor Point"))
                     PathEditDetachLive(pn2)
                     pn2.SetPath(shapes.PathOpsRemoveAnchor(pn2.Path(), idx))
                     self.base.Doc().Commit()
@@ -138,7 +137,7 @@ struct PenTool implements cells.Handle<PenTool> {
                 }
                 const h = shapes.PathOpsNearest(pn2.RenderPath(), p, self.base.Canvas().Px(5.0))
                 if !h.IsNull() && pn2.Path().Segs().At(h.Segment()).Kind() != shapes.SegKind.Move {
-                    self.base.Doc().Begin(i18n.Tr("Add Anchor Point"))
+                    self.base.Doc().Begin(Tr("Add Anchor Point"))
                     PathEditDetachLive(pn2)
                     pn2.SetPath(shapes.PathOpsInsertPoint(pn2.Path(), h.Segment(), h.T()))
                     pn2.Modes().Clear()
@@ -149,15 +148,15 @@ struct PenTool implements cells.Handle<PenTool> {
             const node = NewPathNode()
             node.Path().MoveTo(q.X, q.Y)
             self.base.Canvas().Style().Apply(node.base, true)
-            self.base.AddNode(node.base, i18n.Tr("Pen"), true)
+            self.base.AddNode(node.base, Tr("Pen"), true)
             self.SetCurrent(node.Clone())
             self.SetPendingOut(.None)
-            self.base.Doc().Begin(i18n.Tr("Pen"))
+            self.base.Doc().Begin(Tr("Pen"))
             return
         }
         const path = self.Current().Path()
         const first = shapes.NewPoint(path.Segs().At(0).X(), path.Segs().At(0).Y())
-        self.base.Doc().Begin(i18n.Tr("Add Point"))
+        self.base.Doc().Begin(Tr("Add Point"))
         if shapes.PathOpsAnchors(path).Size() >= 2 && first.Distance(p) < self.base.Canvas().Px(6.0) {
             q = first
             self.SetClosing(true)
@@ -289,7 +288,7 @@ fn freshPenTool() PenTool {
 fn NewPenTool() PenTool {
     const made = freshPenTool()
     const id = "pen"
-    const label = i18n.Tr("Pen")
+    const label = Tr("Pen")
     const icon = "vector-pen-symbolic"
     const shortcut = "p"
     made.base.SetIdValue(strings.Copy(id))
@@ -346,7 +345,7 @@ struct CurvatureTool implements cells.Handle<CurvatureTool> {
         while i < self.Points().Size() {
             if self.Points().At(i).Distance(p) < self.base.Canvas().Px(6.0) {
                 if i == 0 && self.Points().Size() > 2 && !self.Current().IsNull() {
-                    self.base.Doc().Begin(i18n.Tr("Close Path"))
+                    self.base.Doc().Begin(Tr("Close Path"))
                     self.Current().SetPath(CurvatureToolBuild(self.Points(), self.Corners(), true))
                     self.base.Doc().Commit()
                     self.SetCurrent(NoPathNode())
@@ -355,7 +354,7 @@ struct CurvatureTool implements cells.Handle<CurvatureTool> {
                     return
                 }
                 self.SetDragging(i)
-                self.base.Doc().Begin(i18n.Tr("Move Point"))
+                self.base.Doc().Begin(Tr("Move Point"))
                 return
             }
             i += 1
@@ -369,11 +368,11 @@ struct CurvatureTool implements cells.Handle<CurvatureTool> {
             self.Corners().Clear()
             self.Corners().Add(ToolAlt(mods))
             node.SetPath(CurvatureToolBuild(self.Points(), self.Corners(), false))
-            self.base.AddNode(node.base, i18n.Tr("Curvature"), true)
+            self.base.AddNode(node.base, Tr("Curvature"), true)
             self.SetCurrent(node.Clone())
             return
         }
-        self.base.Doc().Begin(i18n.Tr("Add Point"))
+        self.base.Doc().Begin(Tr("Add Point"))
         self.Points().Add(q)
         self.Corners().Add(ToolAlt(mods))
         self.Current().SetPath(CurvatureToolBuild(self.Points(), self.Corners(), false))
@@ -434,7 +433,7 @@ fn freshCurvatureTool() CurvatureTool {
 fn NewCurvatureTool() CurvatureTool {
     const made = freshCurvatureTool()
     const id = "curvature"
-    const label = i18n.Tr("Curvature")
+    const label = Tr("Curvature")
     const icon = "vector-curvature-symbolic"
     const shortcut = "shift+asciitilde"
     made.base.SetIdValue(strings.Copy(id))
@@ -553,7 +552,7 @@ struct PencilTool implements cells.Handle<PencilTool> {
             node.base.Appearance().Clear()
             node.base.Appearance().Add(NewPaintLayerLine(self.base.Canvas().Style().Stroke().Copy(), self.base.Canvas().Style().Width()))
         }
-        self.base.AddNode(node.base, i18n.Tr("Pencil"), true)
+        self.base.AddNode(node.base, Tr("Pencil"), true)
     }
 
     fn DrawOverlay(self, cr sit.Canvas) void {
@@ -595,7 +594,7 @@ fn freshPencilTool() PencilTool {
 fn NewPencilTool() PencilTool {
     const made = freshPencilTool()
     const id = "pencil"
-    const label = i18n.Tr("Pencil")
+    const label = Tr("Pencil")
     const icon = "vector-pencil-symbolic"
     const shortcut = "n"
     made.base.SetIdValue(strings.Copy(id))
@@ -638,7 +637,7 @@ struct PaintbrushTool implements cells.Handle<PaintbrushTool> {
         const layer = NewPaintLayerLine(self.base.base.Canvas().Style().Stroke().Copy(), numeric.Max(self.base.base.Canvas().Style().Width(), 1.0))
         layer.SetBrush(self.base.base.Canvas().Style().Brush() if self.base.base.Canvas().Style().Brush() != "" else (self.base.base.Doc().Brushes().At(0).IdValue() if self.base.base.Doc().Brushes().Size() > 0 else ""))
         node.base.Appearance().Add(layer.Clone())
-        self.base.base.AddNode(node.base, i18n.Tr("Paintbrush"), true)
+        self.base.base.AddNode(node.base, Tr("Paintbrush"), true)
     }
 }
 
@@ -660,7 +659,7 @@ fn freshPaintbrushTool() PaintbrushTool {
 fn NewPaintbrushTool() PaintbrushTool {
     const made = freshPaintbrushTool()
     const id = "paintbrush"
-    const label = i18n.Tr("Paintbrush")
+    const label = Tr("Paintbrush")
     const icon = "vector-brush-symbolic"
     const key = "b"
     const id2 = strings.Copy(id)
@@ -724,7 +723,7 @@ struct BlobBrushTool implements cells.Handle<BlobBrushTool> {
         }
         const united = shapes.CurveBooleanUniteAll(paths)
         const smooth = shapes.PathSimplifySimplify(united, 0.4, 50.0, false)
-        self.base.base.Doc().Begin(i18n.Tr("Blob Brush"))
+        self.base.base.Doc().Begin(Tr("Blob Brush"))
         var index = target.Children().Size()
         for m2 in merge.Items() {
             index = numeric.MinInt(index, target.Children().IndexOf(m2.base))
@@ -771,7 +770,7 @@ fn freshBlobBrushTool() BlobBrushTool {
 fn NewBlobBrushTool() BlobBrushTool {
     const made = freshBlobBrushTool()
     const id = "blob"
-    const label = i18n.Tr("Blob Brush")
+    const label = Tr("Blob Brush")
     const icon = "vector-blob-symbolic"
     const key = "shift+b"
     const id2 = strings.Copy(id)
@@ -1064,7 +1063,7 @@ struct TextTool implements cells.Handle<TextTool> {
             const t = self.BaseText()
             t.SetMode("area")
             t.SetArea(shapes.NewPathDataRect(r.X, r.Y, r.W, r.H))
-            self.base.AddNode(t.base, i18n.Tr("Area Type"), true)
+            self.base.AddNode(t.base, Tr("Area Type"), true)
             self.base.Canvas().EmitTextEditRequested(t, true)
             return
         }
@@ -1078,7 +1077,7 @@ struct TextTool implements cells.Handle<TextTool> {
         const pn = hit.AsPathNode()
         if !pn.IsNull() && !shapes.PathOpsNearest(pn.RenderPath(), p, self.base.Canvas().Px(6.0)).IsNull() {
             const t = self.BaseText()
-            self.base.Doc().Begin(i18n.Tr("Type on a Path"))
+            self.base.Doc().Begin(Tr("Type on a Path"))
             if shapes.PathOpsAllClosed(pn.Path()) && !ToolAlt(mods) {
                 t.SetMode("area")
                 t.SetArea(pn.RenderPath().Copy())
@@ -1098,7 +1097,7 @@ struct TextTool implements cells.Handle<TextTool> {
         }
         const t = self.BaseText()
         t.SetMatrix(TransformsTranslate(p.X, p.Y))
-        self.base.AddNode(t.base, i18n.Tr("Type"), true)
+        self.base.AddNode(t.base, Tr("Type"), true)
         self.base.Canvas().EmitTextEditRequested(t, true)
     }
 
@@ -1129,7 +1128,7 @@ fn freshTextTool() TextTool {
 fn NewTextTool() TextTool {
     const made = freshTextTool()
     const id = "text"
-    const label = i18n.Tr("Type")
+    const label = Tr("Type")
     const icon = "vector-text-symbolic"
     const shortcut = "t"
     made.base.SetIdValue(strings.Copy(id))

@@ -1,7 +1,6 @@
 package main
 
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -1242,14 +1241,14 @@ struct PathNode implements cells.Handle<PathNode> {
     fn KindLabel(self) String {
         if !self.Live().IsNull() {
             const subject = self.Live().Kind()
-            if subject == "ellipse" return i18n.Tr("Ellipse")
-            if subject == "polygon" return i18n.Tr("Polygon")
-            if subject == "star" return i18n.Tr("Star")
-            if subject == "line" return i18n.Tr("Line")
-            return i18n.Tr("Rounded Rectangle") if self.Live().Radius() > 0.0 else i18n.Tr("Rectangle")
+            if subject == "ellipse" return Tr("Ellipse")
+            if subject == "polygon" return Tr("Polygon")
+            if subject == "star" return Tr("Star")
+            if subject == "line" return Tr("Line")
+            return Tr("Rounded Rectangle") if self.Live().Radius() > 0.0 else Tr("Rectangle")
         }
-        if shapes.PathOpsContours(self.Path()).Size() > 1 return i18n.Tr("Compound Path")
-        return i18n.Tr("Path")
+        if shapes.PathOpsContours(self.Path()).Size() > 1 return Tr("Compound Path")
+        return Tr("Path")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -1436,8 +1435,8 @@ struct GroupNode implements cells.Handle<GroupNode> {
     }
 
     fn ownKindLabel(self) String {
-        if self.IsLayer() return i18n.Tr("Layer")
-        return i18n.Tr("Clip Group") if self.Clip() else i18n.Tr("Group")
+        if self.IsLayer() return Tr("Layer")
+        return Tr("Clip Group") if self.Clip() else Tr("Group")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -2022,9 +2021,9 @@ struct TextNode implements cells.Handle<TextNode> {
 
     fn KindLabel(self) String {
         const subject = self.Mode()
-        if subject == "area" return i18n.Tr("Area Text")
-        if subject == "path" return i18n.Tr("Text on Path")
-        return i18n.Tr("Text")
+        if subject == "area" return Tr("Area Text")
+        if subject == "path" return Tr("Text on Path")
+        return Tr("Text")
     }
 
     fn DisplayName(self) String {
@@ -2174,7 +2173,7 @@ struct ImageNode implements cells.Handle<ImageNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("Linked Image") if self.Link() != "" else i18n.Tr("Image")
+        return Tr("Linked Image") if self.Link() != "" else Tr("Image")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -2278,7 +2277,7 @@ struct SymbolNode implements cells.Handle<SymbolNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("Symbol Instance")
+        return Tr("Symbol Instance")
     }
 
     fn MakeEmpty(self) VectorNode {
@@ -2472,7 +2471,7 @@ struct MeshNode implements cells.Handle<MeshNode> {
     }
 
     fn KindLabel(self) String {
-        return i18n.Tr("Gradient Mesh")
+        return Tr("Gradient Mesh")
     }
 
     fn MakeEmpty(self) VectorNode {

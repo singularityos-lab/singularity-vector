@@ -209,14 +209,14 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
 
     fn BuildWelcome(self) sit.WidgetRef {
         const welcome = sinty.NewWelcomePage("dev.sinty.vector", "", "")
-        welcome.SetTitle(i18n.Tr("Vector"))
-        welcome.SetSubtitle(i18n.Tr("Illustrations, logos, icons and print graphics with precise paths"))
+        welcome.SetTitle(Tr("Vector"))
+        welcome.SetSubtitle(Tr("Illustrations, logos, icons and print graphics with precise paths"))
         const owner = self.Clone()
-        welcome.AddAction("x-office-drawing", i18n.Tr("New Illustration"), i18n.Tr("Start from an empty artboard"), fn() void capture($owner) {
+        welcome.AddAction("x-office-drawing", Tr("New Illustration"), Tr("Start from an empty artboard"), fn() void capture($owner) {
             owner.NewDocument()
         })
         const owner2 = self.Clone()
-        welcome.AddAction("folder-open", i18n.Tr("Open"), i18n.Tr("SVG, PDF, Illustrator files saved with PDF content, EPS, DXF and more"), fn() void capture($owner2) {
+        welcome.AddAction("folder-open", Tr("Open"), Tr("SVG, PDF, Illustrator files saved with PDF content, EPS, DXF and more"), fn() void capture($owner2) {
             owner2.ChooseOpen()
         })
         return welcome.Root.AsWidget()
@@ -239,7 +239,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         center.Append(self.CanvasOverlay())
         const bottom = sit.NewBox(sit.Orientation.Horizontal, 6)
         const owner = self.Clone()
-        const addBoard = FormsIconButton("list-add-symbolic", i18n.Tr("New Artboard"), NewDone(fn() void capture($owner) {
+        const addBoard = FormsIconButton("list-add-symbolic", Tr("New Artboard"), NewDone(fn() void capture($owner) {
             owner.ActivateNamed("artboard-new", appcore.NoVariant())
         }))
         addBoard.SetMarginStart(6)
@@ -247,7 +247,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         self.SetArtboardBar(sinty.NewHandledChipBar())
         self.ArtboardBar().Root.SetHexpand(true)
         self.ArtboardBar().SetReorderable(true)
-        self.ArtboardBar().SetCloseTooltip(i18n.Tr("Delete Artboard"))
+        self.ArtboardBar().SetCloseTooltip(Tr("Delete Artboard"))
         const owner2 = self.Clone()
         discard self.ArtboardBar().OnActivated(fn(id String) void capture($owner2) {
             var i = 0
@@ -266,7 +266,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
                 owner3.RebuildArtboards()
                 return
             }
-            owner3.Doc().Begin(i18n.Tr("Delete Artboard"))
+            owner3.Doc().Begin(Tr("Delete Artboard"))
             for i in range(owner3.Doc().Artboards().Size() - 1, 0 - 1, -1) {
                 if strings.Equal(owner3.Doc().Artboards().At(i).IdValue(), id) {
                     discard owner3.Doc().Artboards().RemoveAt(i)
@@ -278,7 +278,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         })
         const owner4 = self.Clone()
         discard self.ArtboardBar().OnReordered(fn(ids cells.List<String>) void capture($owner4) {
-            owner4.Doc().Begin(i18n.Tr("Reorder Artboards"))
+            owner4.Doc().Begin(Tr("Reorder Artboards"))
             const list = cells.Handles<Artboard>()
             for id in ids.Items() {
                 for a in owner4.Doc().Artboards().Items() {
@@ -295,7 +295,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         })
         const owner5 = self.Clone()
         discard self.ArtboardBar().OnRenamed(fn(id String, label String) void capture($owner5) {
-            owner5.Doc().Begin(i18n.Tr("Rename Artboard"))
+            owner5.Doc().Begin(Tr("Rename Artboard"))
             for a in owner5.Doc().Artboards().Items() {
                 if strings.Equal(a.IdValue(), id) {
                     a.SetName(strings.Copy(label))
@@ -317,9 +317,9 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         self.SetAppearance(NewAppearancePanel(self))
         self.SetLibraries(NewLibrariesPanel(self))
         self.SetInspector(NewInspectorPanel(320))
-        self.Inspector().AddPage("properties", i18n.Tr("Properties"), self.Properties().base().AsWidget())
-        self.Inspector().AddPage("appearance", i18n.Tr("Appearance"), self.Appearance().base().AsWidget())
-        self.Inspector().AddPage("libraries", i18n.Tr("Libraries"), self.Libraries().base().AsWidget())
+        self.Inspector().AddPage("properties", Tr("Properties"), self.Properties().base().AsWidget())
+        self.Inspector().AddPage("appearance", Tr("Appearance"), self.Appearance().base().AsWidget())
+        self.Inspector().AddPage("libraries", Tr("Libraries"), self.Libraries().base().AsWidget())
         const owner6 = self.Clone()
         discard self.Inspector().Stack().OnNotify("visible-child-name", fn() void capture($owner6) {
             if !owner6.Inspector().base().GetVisible() {
@@ -400,12 +400,12 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
 
     fn BuildBubbles(self) void {
         const owner = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("go-previous-symbolic", i18n.Tr("Close Illustration (Ctrl+W)"), fn() void capture($owner) {
+        discard self.Track(self.base().AddBubbleIcon("go-previous-symbolic", Tr("Close Illustration (Ctrl+W)"), fn() void capture($owner) {
             owner.CloseDocument()
         }).AsWidget())
         self.SetLayersToggle(sit.NewToggleButton())
         self.LayersToggle().SetIconName("sidebar-show-symbolic")
-        self.LayersToggle().SetTooltipText(i18n.Tr("Layers (F7)"))
+        self.LayersToggle().SetTooltipText(Tr("Layers (F7)"))
         const owner2 = self.Clone()
         discard self.LayersToggle().OnToggled(fn() void capture($owner2) {
             if owner2.LayersToggle().GetActive() != owner2.base().SidebarVisible() {
@@ -417,7 +417,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         self.Ribbon().base().Attach(self.base())
         discard self.Track(self.Ribbon().base().Tabs().Root.AsWidget())
         const owner3 = self.Clone()
-        discard self.Track(self.base().AddBubbleIcon("document-save-symbolic", i18n.Tr("Save (Ctrl+S)"), fn() void capture($owner3) {
+        discard self.Track(self.base().AddBubbleIcon("document-save-symbolic", Tr("Save (Ctrl+S)"), fn() void capture($owner3) {
             const owner3 = owner3.Clone()
             fibers.Start(fn() void capture($owner3) {
                 discard owner3.Save(false)
@@ -425,7 +425,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         }).AsWidget())
         self.SetInspectorToggle(sit.NewToggleButton())
         self.InspectorToggle().SetIconName("view-dual-symbolic")
-        self.InspectorToggle().SetTooltipText(i18n.Tr("Inspector (F4)"))
+        self.InspectorToggle().SetTooltipText(Tr("Inspector (F4)"))
         self.InspectorToggle().SetActive(true)
         const owner4 = self.Clone()
         discard self.InspectorToggle().OnToggled(fn() void capture($owner4) {
@@ -435,7 +435,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         })
         self.base().AddBubbleWidget(self.InspectorToggle())
         discard self.Track(self.InspectorToggle().AsWidget())
-        const export = self.base().AddBubbleSuggested(i18n.Tr("Export"), self.App().Host().Emitter(), 0)
+        const export = self.base().AddBubbleSuggested(Tr("Export"), self.App().Host().Emitter(), 0)
         const owner5 = self.Clone()
         discard export.OnClicked(fn() void capture($owner5) { owner5.ActivateNamed("export-screens", appcore.NoVariant()) })
         discard self.Track(export.AsWidget())
@@ -459,7 +459,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
             w.SetVisible(false)
         }
         self.SetLayersVisible(false)
-        self.base().SetTitle(i18n.Tr("Vector"))
+        self.base().SetTitle(Tr("Vector"))
     }
 
     fn NewDocument(self) void {
@@ -635,7 +635,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         RendererForgetImage("link:" + path)
         if !gone { self.RefreshLink(path) }
         if !self.Canvas().IsNull() { self.Canvas().base().QueueDraw() }
-        self.Toast(i18n.Fill1(i18n.Tr("A linked image is missing: %s") if gone else i18n.Tr("Linked image updated: %s"), values.BaseName(path)))
+        self.Toast(i18n.Fill1(Tr("A linked image is missing: %s") if gone else Tr("Linked image updated: %s"), values.BaseName(path)))
     }
 
     fn RefreshLink(self, path String) void {
@@ -676,8 +676,8 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         if self.Doc().IsNull() return
         self.Ribbon().UndoItem().Button().SetSensitive(self.Doc().CanUndo())
         self.Ribbon().RedoItem().Button().SetSensitive(self.Doc().CanRedo())
-        self.Ribbon().UndoItem().Item.SetTooltip(i18n.Fill1(i18n.Tr("Undo %s"), self.Doc().UndoLabel()) if self.Doc().CanUndo() else i18n.Tr("Undo"))
-        self.Ribbon().RedoItem().Item.SetTooltip(i18n.Fill1(i18n.Tr("Redo %s"), self.Doc().RedoLabel()) if self.Doc().CanRedo() else i18n.Tr("Redo"))
+        self.Ribbon().UndoItem().Item.SetTooltip(i18n.Fill1(Tr("Undo %s"), self.Doc().UndoLabel()) if self.Doc().CanUndo() else Tr("Undo"))
+        self.Ribbon().RedoItem().Item.SetTooltip(i18n.Fill1(Tr("Redo %s"), self.Doc().RedoLabel()) if self.Doc().CanRedo() else Tr("Redo"))
         if self.Actions().Has("undo") {
             self.Actions().At("undo").SetEnabled(self.Doc().CanUndo())
         }
@@ -708,10 +708,10 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
             sel = self.Canvas().Selection().At(0).DisplayName()
         } else {
             if self.Canvas().Selection().Size() > 1 {
-                sel = i18n.Fill1(i18n.TrN("%d object", "%d objects", self.Canvas().Selection().Size()), format.I32(self.Canvas().Selection().Size()))
+                sel = i18n.Fill1(TrN("%d object", "%d objects", self.Canvas().Selection().Size()), format.I32(self.Canvas().Selection().Size()))
             }
         }
-        self.Status().SetLabel(sel + "   " + pos + "   " + format.I32(values.IntOfF64(numeric.Round(self.Canvas().Zoom() * 100.0))) + "%   " + (i18n.Tr("CMYK") if self.Doc().ColorMode() == "cmyk" else i18n.Tr("RGB")))
+        self.Status().SetLabel(sel + "   " + pos + "   " + format.I32(values.IntOfF64(numeric.Round(self.Canvas().Zoom() * 100.0))) + "%   " + (Tr("CMYK") if self.Doc().ColorMode() == "cmyk" else Tr("RGB")))
     }
 
     fn RebuildArtboards(self) void {
@@ -748,23 +748,23 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
     fn ShowContextMenu(self, x f64, y f64) void {
         const menu = sit.NewMenu()
         const s1 = sit.NewMenu()
-        s1.Append(.Some(i18n.Tr("Cut")), .Some("win.cut"))
-        s1.Append(.Some(i18n.Tr("Copy")), .Some("win.copy"))
-        s1.Append(.Some(i18n.Tr("Paste")), .Some("win.paste"))
-        s1.Append(.Some(i18n.Tr("Duplicate")), .Some("win.duplicate"))
-        s1.Append(.Some(i18n.Tr("Delete")), .Some("win.delete"))
+        s1.Append(.Some(Tr("Cut")), .Some("win.cut"))
+        s1.Append(.Some(Tr("Copy")), .Some("win.copy"))
+        s1.Append(.Some(Tr("Paste")), .Some("win.paste"))
+        s1.Append(.Some(Tr("Duplicate")), .Some("win.duplicate"))
+        s1.Append(.Some(Tr("Delete")), .Some("win.delete"))
         menu.AppendSection(.None, s1)
         const s2 = sit.NewMenu()
-        s2.Append(.Some(i18n.Tr("Group")), .Some("win.group"))
-        s2.Append(.Some(i18n.Tr("Ungroup")), .Some("win.ungroup"))
-        s2.Append(.Some(i18n.Tr("Make Clipping Mask")), .Some("win.clip-make"))
-        s2.Append(.Some(i18n.Tr("Release Clipping Mask")), .Some("win.clip-release"))
+        s2.Append(.Some(Tr("Group")), .Some("win.group"))
+        s2.Append(.Some(Tr("Ungroup")), .Some("win.ungroup"))
+        s2.Append(.Some(Tr("Make Clipping Mask")), .Some("win.clip-make"))
+        s2.Append(.Some(Tr("Release Clipping Mask")), .Some("win.clip-release"))
         menu.AppendSection(.None, s2)
         const s3 = sit.NewMenu()
-        s3.Append(.Some(i18n.Tr("Bring to Front")), .Some("win.arrange-front"))
-        s3.Append(.Some(i18n.Tr("Send to Back")), .Some("win.arrange-back"))
-        s3.Append(.Some(i18n.Tr("Lock")), .Some("win.lock"))
-        s3.Append(.Some(i18n.Tr("Hide")), .Some("win.hide"))
+        s3.Append(.Some(Tr("Bring to Front")), .Some("win.arrange-front"))
+        s3.Append(.Some(Tr("Send to Back")), .Some("win.arrange-back"))
+        s3.Append(.Some(Tr("Lock")), .Some("win.lock"))
+        s3.Append(.Some(Tr("Hide")), .Some("win.hide"))
         menu.AppendSection(.None, s3)
         const pop = sit.NewPopoverMenuFromModel(menu)
         pop.AddCssClass("singularity-app-menu")
@@ -783,7 +783,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
 
     fn ChooseOpen(self) void {
         const dialog = sit.NewFileDialog()
-        dialog.SetTitle(i18n.Tr("Open Illustration"))
+        dialog.SetTitle(Tr("Open Illustration"))
         dialog.SetFilters([FormatsOpenFilter()])
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
@@ -791,7 +791,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
                 Ok(file): {
                     if !file.IsNull() { owner.OpenFile(file) }
                 }
-                Err(e): { FormsMessage(owner.base().Window, i18n.Tr("Can't Open Illustration"), e.Message) }
+                Err(e): { FormsMessage(owner.base().Window, Tr("Can't Open Illustration"), e.Message) }
             }
         })
     }
@@ -813,7 +813,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         while true {
             const path = file.GetPath()
             if path.IsNone() {
-                failure = .Some(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Tr("Choose a local file.")))
+                failure = .Some(values.NewFault("GLib.IOError.NOT_SUPPORTED", Tr("Choose a local file.")))
                 break
             }
             const got = FormatsOpen(cells.OrEmpty(path)) else fault {
@@ -836,7 +836,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         }
         match failure {
             Some(e): {
-                FormsMessage(self.base().Window, i18n.Tr("Can't Open Illustration"), e.Message)
+                FormsMessage(self.base().Window, Tr("Can't Open Illustration"), e.Message)
             }
             None: {}
         }
@@ -850,17 +850,17 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         var target = .None if saveAs else self.Doc().Path()
         if target.IsNone() {
             const dialog = sit.NewFileDialog()
-            dialog.SetTitle(i18n.Tr("Save Illustration"))
+            dialog.SetTitle(Tr("Save Illustration"))
             dialog.SetInitialName(self.BaseName() + ".svg")
             const f = sit.NewFileFilter()
-            f.SetName(i18n.Tr("Vector Illustration (SVG)"))
+            f.SetName(Tr("Vector Illustration (SVG)"))
             f.AddSuffix("svg")
             const z = sit.NewFileFilter()
-            z.SetName(i18n.Tr("Compressed SVG"))
+            z.SetName(Tr("Compressed SVG"))
             z.AddSuffix("svgz")
             dialog.SetFilters([f, z])
             const file = FormsSaveFile(self.base().Window, dialog) else e {
-                FormsMessage(self.base().Window, i18n.Tr("Can't Save Illustration"), e.Message)
+                FormsMessage(self.base().Window, Tr("Can't Save Illustration"), e.Message)
                 return false
             }
             if file.IsNull() return false
@@ -881,13 +881,13 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
             if sinty.FileHistoryEnabled() {
                 discard values.Must(sit.RecentManagerGetDefault()).AddItem(platform.FileForPath(cells.OrEmpty(target)).GetUri())
             }
-            self.base().AddToast(sinty.NewToast(i18n.Fill1(i18n.Tr("Saved as %s"), values.BaseName(cells.OrEmpty(target)))))
+            self.base().AddToast(sinty.NewToast(i18n.Fill1(Tr("Saved as %s"), values.BaseName(cells.OrEmpty(target)))))
             self.UpdateTitle()
             return true
         }
         match failure {
             Some(e): {
-                FormsMessage(self.base().Window, i18n.Tr("Can't Save Illustration"), e.Message)
+                FormsMessage(self.base().Window, Tr("Can't Save Illustration"), e.Message)
                 return false
             }
             None: {}
@@ -922,8 +922,8 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
     }
 
     fn ConfirmDiscard(self, then Then) void {
-        const dlg = sinty.NewConfirmDialog(self.base().Window, i18n.Tr("Save Changes?"), "", i18n.Tr("The illustration has unsaved changes."), i18n.Tr("Save"), sinty.ConfirmActionStyle.Suggested)
-        dlg.SetSecondary(i18n.Tr("Discard"), sinty.ConfirmActionStyle.Destructive)
+        const dlg = sinty.NewConfirmDialog(self.base().Window, Tr("Save Changes?"), "", Tr("The illustration has unsaved changes."), Tr("Save"), sinty.ConfirmActionStyle.Suggested)
+        dlg.SetSecondary(Tr("Discard"), sinty.ConfirmActionStyle.Destructive)
         dlg.Dialog.Window.SetTransientFor(self.base().Window)
         const then2 = then.Clone()
         const owner = self.Clone()
@@ -1028,7 +1028,7 @@ fn freshVectorWindow(base sinty.AppWindow) VectorWindow {
 }
 
 fn NewVectorWindow(app VectorApp) VectorWindow {
-    const made = freshVectorWindow(app.Host().NewWindow(i18n.Tr("Vector"), 1440, 900))
+    const made = freshVectorWindow(app.Host().NewWindow(Tr("Vector"), 1440, 900))
     made.SetApp(app.Clone())
     made.SetRecorder(NewActionRecorder(made))
     made.SetSettings(app.Settings())
@@ -1164,6 +1164,6 @@ fn NewFillStrokeWidget(win VectorWindow) FillStrokeWidget {
         win2.Properties().FocusPaint(stroke)
     })
     made.base().AddController(click)
-    made.base().SetTooltipText(i18n.Tr("Fill and Stroke. Click the arrow to swap them."))
+    made.base().SetTooltipText(Tr("Fill and Stroke. Click the arrow to swap them."))
     made
 }

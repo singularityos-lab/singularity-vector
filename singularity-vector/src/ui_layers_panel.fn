@@ -240,7 +240,7 @@ struct LayerList implements cells.Handle<LayerList> {
     fn MoveCurrent(self, dir i32) void {
         const nodes = self.Current()
         if nodes.Size() == 0 return
-        self.Doc().Begin(i18n.Tr("Move"))
+        self.Doc().Begin(Tr("Move"))
         for n in nodes.Items() {
             self.Shift(n, dir)
         }
@@ -275,10 +275,10 @@ struct LayerList implements cells.Handle<LayerList> {
         }
         const l = self.Doc().ActiveLayer()
         if l.IsNull() return
-        self.Doc().Begin(i18n.Tr("Duplicate Layer"))
+        self.Doc().Begin(Tr("Duplicate Layer"))
         const copy = l.base.Duplicate().AsGroupNode()
         CommandsClearIds(copy.base)
-        copy.base.SetName(i18n.Fill1(i18n.Tr("%s Copy"), l.base.DisplayName()))
+        copy.base.SetName(i18n.Fill1(Tr("%s Copy"), l.base.DisplayName()))
         if !l.base.Parent().IsNull() {
             l.base.Parent().Add(copy.base, l.base.Parent().Children().IndexOf(l.base) + 1)
         } else {
@@ -320,7 +320,7 @@ struct LayerList implements cells.Handle<LayerList> {
         if where2 == Drop.Into && tg.IsNull() {
             where2 = Drop.Before
         }
-        self.Doc().Begin(i18n.Tr("Reorder"))
+        self.Doc().Begin(Tr("Reorder"))
         if !n.Parent().IsNull() {
             n.Parent().Remove(n)
         } else {
@@ -400,7 +400,7 @@ struct LayerList implements cells.Handle<LayerList> {
             exp.AddCssClass("flat")
             exp.AddCssClass("sx-layer-toggle")
             exp.SetValign(sit.Align.Center)
-            exp.SetTooltipText(i18n.Tr("Hide Contents") if open else i18n.Tr("Show Contents"))
+            exp.SetTooltipText(Tr("Hide Contents") if open else Tr("Show Contents"))
             const owner = self.Clone()
             const n2 = n.Clone()
             discard exp.OnClicked(fn() void capture($owner, $n2) {
@@ -517,22 +517,22 @@ struct LayerList implements cells.Handle<LayerList> {
         })
         entry.AddController(focus)
         box.Append(nameStack)
-        const vis = self.RowToggle("view-reveal-symbolic", "view-conceal-symbolic", !n.Hidden(), false, i18n.Tr("Show") if n.Hidden() else i18n.Tr("Hide"))
+        const vis = self.RowToggle("view-reveal-symbolic", "view-conceal-symbolic", !n.Hidden(), false, Tr("Show") if n.Hidden() else Tr("Hide"))
         const n6 = n.Clone()
         const owner5 = self.Clone()
         discard vis.OnToggled(fn() void capture($n6, vis, $owner5) {
             if n6.Hidden() == !vis.GetActive() return
-            owner5.Doc().Begin(i18n.Tr("Show") if vis.GetActive() else i18n.Tr("Hide"))
+            owner5.Doc().Begin(Tr("Show") if vis.GetActive() else Tr("Hide"))
             n6.SetHidden(!vis.GetActive())
             owner5.Doc().Commit()
         })
         box.Append(vis)
-        const lock = self.RowToggle("changes-prevent-symbolic", "changes-allow-symbolic", n.Locked(), true, i18n.Tr("Unlock") if n.Locked() else i18n.Tr("Lock"))
+        const lock = self.RowToggle("changes-prevent-symbolic", "changes-allow-symbolic", n.Locked(), true, Tr("Unlock") if n.Locked() else Tr("Lock"))
         const n7 = n.Clone()
         const owner6 = self.Clone()
         discard lock.OnToggled(fn() void capture($n7, lock, $owner6) {
             if n7.Locked() == lock.GetActive() return
-            owner6.Doc().Begin(i18n.Tr("Lock") if lock.GetActive() else i18n.Tr("Unlock"))
+            owner6.Doc().Begin(Tr("Lock") if lock.GetActive() else Tr("Unlock"))
             n7.SetLocked(lock.GetActive())
             owner6.Doc().Commit()
         })
@@ -684,7 +684,7 @@ struct LayerList implements cells.Handle<LayerList> {
         self.SetEditing(.None)
         const text = cells.Strip(entry.GetText())
         if text != "" && text != n.DisplayName() {
-            self.Doc().Begin(i18n.Tr("Rename"))
+            self.Doc().Begin(Tr("Rename"))
             n.SetName(strings.Copy(text))
             self.Doc().Commit()
         }
@@ -709,25 +709,25 @@ struct LayerList implements cells.Handle<LayerList> {
         const menu = sinty.NewContextMenu(row)
         const owner = self.Clone()
         const n2 = n.Clone()
-        menu.AddItem(i18n.Tr("Rename"), "document-edit-symbolic", fn() void capture($owner, $n2, nameStack, entry) {
+        menu.AddItem(Tr("Rename"), "document-edit-symbolic", fn() void capture($owner, $n2, nameStack, entry) {
             owner.StartRename(n2, nameStack, entry)
         })
         if isLayer {
             const owner2 = self.Clone()
             const g2 = g.Clone()
-            menu.AddItem(i18n.Tr("Layer Options…"), "document-properties-symbolic", fn() void capture($owner2, $g2) {
+            menu.AddItem(Tr("Layer Options…"), "document-properties-symbolic", fn() void capture($owner2, $g2) {
                 DialogsLayerOptions(owner2.Win(), g2)
             })
             const owner3 = self.Clone()
             const g3 = g.Clone()
-            menu.AddItem(i18n.Tr("New Sublayer"), "list-add-symbolic", fn() void capture($owner3, $g3) {
+            menu.AddItem(Tr("New Sublayer"), "list-add-symbolic", fn() void capture($owner3, $g3) {
                 owner3.Doc().SetActiveLayer(g3.Clone())
                 discard owner3.Expanded().Add(g3.base.IdValue())
                 owner3.Win().ActivateNamed("layer-sublayer", appcore.NoVariant())
             })
             const g4 = g.Clone()
             const owner4 = self.Clone()
-            menu.AddItem(i18n.Tr("Select Objects"), "edit-select-all-symbolic", fn() void capture($g4, $owner4) {
+            menu.AddItem(Tr("Select Objects"), "edit-select-all-symbolic", fn() void capture($g4, $owner4) {
                 const all = cells.Handles<VectorNode>()
                 for ch in g4.Children().Items() {
                     if !ch.Locked() && !ch.Hidden() {
@@ -740,7 +740,7 @@ struct LayerList implements cells.Handle<LayerList> {
             if self.Win().Canvas().Selection().Size() > 0 {
                 const owner5 = self.Clone()
                 const g5 = g.Clone()
-                menu.AddItem(i18n.Tr("Move Selection Here"), "mail-send-symbolic", fn() void capture($owner5, $g5) {
+                menu.AddItem(Tr("Move Selection Here"), "mail-send-symbolic", fn() void capture($owner5, $g5) {
                     CommandsMoveToLayer(owner5.Win().Canvas(), g5)
                 })
             }
@@ -749,7 +749,7 @@ struct LayerList implements cells.Handle<LayerList> {
         const owner2 = self.Clone()
         const g2 = g.Clone()
         const n3 = n.Clone()
-        menu.AddStyledItem(i18n.Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture(isLayer, $owner2, $g2, $n3) {
+        menu.AddStyledItem(Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture(isLayer, $owner2, $g2, $n3) {
             if isLayer {
                 owner2.Doc().SetActiveLayer(g2.Clone())
                 owner2.Win().Canvas().ClearSelection()
@@ -861,7 +861,7 @@ fn NewLayerList(win VectorWindow) LayerList {
     made.base().AddCssClass("sx-layer-list-panel")
     made.base().SetVexpand(true)
     sinty.ApplyTitlebarInset(made.base())
-    made.base().Append(sinty.NewSidebarSectionLabel(i18n.Tr("Layers")))
+    made.base().Append(sinty.NewSidebarSectionLabel(Tr("Layers")))
     const scroll = sit.NewScrolledWindow()
     scroll.SetVexpand(true)
     const policy = scroll.GetPolicy()
@@ -898,21 +898,21 @@ fn NewLayerList(win VectorWindow) LayerList {
     const bar = sit.NewBox(sit.Orientation.Horizontal, 6)
     bar.AddCssClass("sx-layer-list-bar")
     const win2 = win.Clone()
-    bar.Append(made.BarButton("list-add-symbolic", i18n.Tr("New Layer"), NewDone(fn() void capture($win2) {
+    bar.Append(made.BarButton("list-add-symbolic", Tr("New Layer"), NewDone(fn() void capture($win2) {
         win2.ActivateNamed("layer-new", appcore.NoVariant())
     })))
     const owner4 = made.Clone()
-    made.SetDuplicateButton(made.BarButton("edit-copy-symbolic", i18n.Tr("Duplicate"), NewDone(fn() void capture($owner4) {
+    made.SetDuplicateButton(made.BarButton("edit-copy-symbolic", Tr("Duplicate"), NewDone(fn() void capture($owner4) {
         owner4.DuplicateCurrent()
     })))
     bar.Append(made.DuplicateButton())
     const owner5 = made.Clone()
-    made.SetUpButton(made.BarButton("go-up-symbolic", i18n.Tr("Move Up"), NewDone(fn() void capture($owner5) {
+    made.SetUpButton(made.BarButton("go-up-symbolic", Tr("Move Up"), NewDone(fn() void capture($owner5) {
         owner5.MoveCurrent(1)
     })))
     bar.Append(made.UpButton())
     const owner6 = made.Clone()
-    made.SetDownButton(made.BarButton("go-down-symbolic", i18n.Tr("Move Down"), NewDone(fn() void capture($owner6) {
+    made.SetDownButton(made.BarButton("go-down-symbolic", Tr("Move Down"), NewDone(fn() void capture($owner6) {
         owner6.MoveCurrent(-1)
     })))
     bar.Append(made.DownButton())
@@ -920,7 +920,7 @@ fn NewLayerList(win VectorWindow) LayerList {
     spacer.SetHexpand(true)
     bar.Append(spacer)
     const owner7 = made.Clone()
-    made.SetDeleteButton(made.BarButton("user-trash-symbolic", i18n.Tr("Delete"), NewDone(fn() void capture($owner7) {
+    made.SetDeleteButton(made.BarButton("user-trash-symbolic", Tr("Delete"), NewDone(fn() void capture($owner7) {
         owner7.DeleteCurrent()
     })))
     bar.Append(made.DeleteButton())

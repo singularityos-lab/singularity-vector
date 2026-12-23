@@ -2,7 +2,6 @@ package main
 
 import sinty.cells
 import sinty.drawing
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -1090,7 +1089,7 @@ struct Tool implements cells.Handle<Tool> {
         if !self.Canvas().Isolation().IsNull() return self.Canvas().Isolation()
         if self.Doc().ActiveLayer().IsNull() || !self.Doc().HasLayer(self.Doc().ActiveLayer()) {
             if self.Doc().Layers().Size() == 0 {
-                const l = self.Doc().NewLayer(i18n.Tr("Layer 1"))
+                const l = self.Doc().NewLayer(Tr("Layer 1"))
                 self.Doc().Layers().Add(l.Clone())
             }
             self.Doc().SetActiveLayer(self.Doc().Layers().At(self.Doc().Layers().Size() - 1))
@@ -1300,12 +1299,12 @@ fn ToolsRegisterAll(c VectorCanvas) void {
     items.Add(NewPencilTool().base.Clone())
     items.Add(NewPaintbrushTool().base.base.Clone())
     items.Add(NewBlobBrushTool().base.base.Clone())
-    items.Add(NewShapeTool("rectangle", i18n.Tr("Rectangle"), "vector-rectangle-symbolic", "m").base.Clone())
-    items.Add(NewShapeTool("rounded", i18n.Tr("Rounded Rectangle"), "vector-rounded-symbolic", "").base.Clone())
-    items.Add(NewShapeTool("ellipse", i18n.Tr("Ellipse"), "vector-ellipse-symbolic", "l").base.Clone())
-    items.Add(NewShapeTool("polygon", i18n.Tr("Polygon"), "vector-polygon-symbolic", "").base.Clone())
-    items.Add(NewShapeTool("star", i18n.Tr("Star"), "vector-star-symbolic", "").base.Clone())
-    items.Add(NewShapeTool("line", i18n.Tr("Line Segment"), "vector-line-symbolic", "backslash").base.Clone())
+    items.Add(NewShapeTool("rectangle", Tr("Rectangle"), "vector-rectangle-symbolic", "m").base.Clone())
+    items.Add(NewShapeTool("rounded", Tr("Rounded Rectangle"), "vector-rounded-symbolic", "").base.Clone())
+    items.Add(NewShapeTool("ellipse", Tr("Ellipse"), "vector-ellipse-symbolic", "l").base.Clone())
+    items.Add(NewShapeTool("polygon", Tr("Polygon"), "vector-polygon-symbolic", "").base.Clone())
+    items.Add(NewShapeTool("star", Tr("Star"), "vector-star-symbolic", "").base.Clone())
+    items.Add(NewShapeTool("line", Tr("Line Segment"), "vector-line-symbolic", "backslash").base.Clone())
     items.Add(NewTextTool().base.Clone())
     items.Add(NewScissorsTool().base.Clone())
     items.Add(NewKnifeTool().base.Clone())
@@ -1317,9 +1316,9 @@ fn ToolsRegisterAll(c VectorCanvas) void {
     items.Add(NewWidthTool().base.Clone())
     items.Add(NewEyedropperTool().base.Clone())
     items.Add(NewBlendTool().base.Clone())
-    items.Add(NewTransformTool("rotate", i18n.Tr("Rotate"), "vector-rotate-symbolic", "r").base.Clone())
-    items.Add(NewTransformTool("scale", i18n.Tr("Scale"), "vector-scale-symbolic", "s").base.Clone())
-    items.Add(NewTransformTool("reflect", i18n.Tr("Reflect"), "vector-reflect-symbolic", "o").base.Clone())
+    items.Add(NewTransformTool("rotate", Tr("Rotate"), "vector-rotate-symbolic", "r").base.Clone())
+    items.Add(NewTransformTool("scale", Tr("Scale"), "vector-scale-symbolic", "s").base.Clone())
+    items.Add(NewTransformTool("reflect", Tr("Reflect"), "vector-reflect-symbolic", "o").base.Clone())
     items.Add(NewArtboardTool().base.Clone())
     items.Add(NewPerspectiveTool().base.Clone())
     items.Add(NewSymbolSprayerTool().base.Clone())
@@ -1466,7 +1465,7 @@ struct SelectTool implements cells.Handle<SelectTool> {
                     for w in SelectToolCornerWidgets(pn).Items() {
                         if w.Distance(p) < self.base.Canvas().Px(6.0) {
                             self.SetMode(Mode.Corner)
-                            self.base.Doc().Begin(i18n.Tr("Round Corners"))
+                            self.base.Doc().Begin(Tr("Round Corners"))
                             self.Snapshot()
                             return
                         }
@@ -1478,7 +1477,7 @@ struct SelectTool implements cells.Handle<SelectTool> {
                 if hp.At(i).Distance(p) < self.base.Canvas().Px(6.0) {
                     self.SetMode(Mode.Scale)
                     self.SetHandle(i)
-                    self.base.Doc().Begin(i18n.Tr("Scale"))
+                    self.base.Doc().Begin(Tr("Scale"))
                     self.Snapshot()
                     return
                 }
@@ -1488,7 +1487,7 @@ struct SelectTool implements cells.Handle<SelectTool> {
                 if d < self.base.Canvas().Px(22.0) && !b.Contains(p.X, p.Y) {
                     self.SetMode(Mode.Rotate)
                     self.SetStartAngle(numeric.Atan2(p.Y - b.Cy(), p.X - b.Cx()))
-                    self.base.Doc().Begin(i18n.Tr("Rotate"))
+                    self.base.Doc().Begin(Tr("Rotate"))
                     self.Snapshot()
                     return
                 }
@@ -1505,7 +1504,7 @@ struct SelectTool implements cells.Handle<SelectTool> {
                 self.base.Canvas().SelectOnly(hit)
             }
             self.SetMode(Mode.Move)
-            self.base.Doc().Begin(i18n.Tr("Duplicate") if ToolAlt(mods) else i18n.Tr("Move"))
+            self.base.Doc().Begin(Tr("Duplicate") if ToolAlt(mods) else Tr("Move"))
             if ToolAlt(mods) {
                 const copies = cells.Handles<VectorNode>()
                 for n in self.base.Canvas().Selection().Items() {
@@ -1696,7 +1695,7 @@ fn freshSelectTool() SelectTool {
 fn NewSelectTool() SelectTool {
     const made = freshSelectTool()
     const id = "select"
-    const label = i18n.Tr("Selection")
+    const label = Tr("Selection")
     const icon = "vector-select-symbolic"
     const shortcut = "v"
     made.base.SetIdValue(strings.Copy(id))
@@ -1869,7 +1868,7 @@ struct DirectTool implements cells.Handle<DirectTool> {
                     self.SetEnvelopePoint(i)
                     self.SetEnvelopeQuad(ev.Mode() == "distort")
                     self.SetMode(DirectToolMode.Envelope)
-                    self.base.Doc().Begin(i18n.Tr("Edit Envelope"))
+                    self.base.Doc().Begin(Tr("Edit Envelope"))
                     return
                 }
             }
@@ -1882,7 +1881,7 @@ struct DirectTool implements cells.Handle<DirectTool> {
             self.SetHandleNode(node.Clone())
             self.SetHandleSeg(seg)
             self.SetHandleWhich(which)
-            self.base.Doc().Begin(i18n.Tr("Move Handle"))
+            self.base.Doc().Begin(Tr("Move Handle"))
             return
         }
         var index = 0
@@ -1916,7 +1915,7 @@ struct DirectTool implements cells.Handle<DirectTool> {
             }
             self.base.Canvas().EmitSelectionChanged()
             self.SetMode(DirectToolMode.Anchors)
-            self.base.Doc().Begin(i18n.Tr("Move Points"))
+            self.base.Doc().Begin(Tr("Move Points"))
             return
         }
         const hit = self.base.Canvas().HitLeaf(p, false)
@@ -1943,10 +1942,10 @@ struct DirectTool implements cells.Handle<DirectTool> {
             self.base.Canvas().EmitSelectionChanged()
             self.SetMode(DirectToolMode.Anchors if !pn.IsNull() && self.base.Canvas().Anchors().Has(pn) else DirectToolMode.None)
             if self.Mode() == DirectToolMode.Anchors {
-                self.base.Doc().Begin(i18n.Tr("Move Segment"))
+                self.base.Doc().Begin(Tr("Move Segment"))
             } else {
                 self.SetMode(DirectToolMode.Anchors)
-                self.base.Doc().Begin(i18n.Tr("Move"))
+                self.base.Doc().Begin(Tr("Move"))
             }
             return
         }
@@ -2098,7 +2097,7 @@ struct DirectTool implements cells.Handle<DirectTool> {
 
     fn Key(self, keyval u32, mods u32) bool {
         if (keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace()) && self.base.Canvas().Anchors().Size() > 0 {
-            self.base.Doc().Begin(i18n.Tr("Delete Points"))
+            self.base.Doc().Begin(Tr("Delete Points"))
             const table = self.base.Canvas().Anchors()
             for key in table.Keys().Items() {
                 const entry = table.At(key)
@@ -2149,7 +2148,7 @@ fn freshDirectTool() DirectTool {
 fn NewDirectTool() DirectTool {
     const made = freshDirectTool()
     const id = "direct"
-    const label = i18n.Tr("Direct Selection")
+    const label = Tr("Direct Selection")
     const icon = "vector-direct-symbolic"
     const shortcut = "a"
     made.base.SetIdValue(strings.Copy(id))
@@ -2238,7 +2237,7 @@ fn freshLassoTool() LassoTool {
 fn NewLassoTool() LassoTool {
     const made = freshLassoTool()
     const id = "lasso"
-    const label = i18n.Tr("Lasso")
+    const label = Tr("Lasso")
     const icon = "vector-lasso-symbolic"
     const shortcut = "q"
     made.base.SetIdValue(strings.Copy(id))
@@ -2318,7 +2317,7 @@ fn freshHandTool() HandTool {
 fn NewHandTool() HandTool {
     const made = freshHandTool()
     const id = "hand"
-    const label = i18n.Tr("Hand")
+    const label = Tr("Hand")
     const icon = "vector-hand-symbolic"
     const shortcut = "h"
     made.base.SetIdValue(strings.Copy(id))
@@ -2408,7 +2407,7 @@ fn freshZoomTool() ZoomTool {
 fn NewZoomTool() ZoomTool {
     const made = freshZoomTool()
     const id = "zoom"
-    const label = i18n.Tr("Zoom")
+    const label = Tr("Zoom")
     const icon = "vector-zoom-symbolic"
     const shortcut = "z"
     made.base.SetIdValue(strings.Copy(id))

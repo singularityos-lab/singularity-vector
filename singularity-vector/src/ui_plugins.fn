@@ -50,7 +50,7 @@ fn pluginHostSetDocument(win VectorWindow, value String) void {
         return
     }
     discard loaded
-    win.Doc().Begin(i18n.Tr("Plugin"))
+    win.Doc().Begin(Tr("Plugin"))
     const done = NativeFormatDocumentIn(win.Doc(), parser.GetRoot().GetObject(), false) else fault {
         pluginHostFailed(win, fault)
         return
@@ -192,7 +192,7 @@ fn PluginsSearchDirs() cells.List<String> {
 
 fn PluginsRunCommand(win VectorWindow, cmd Command) void {
     const done = cmd.Run(NewPluginHostImpl(win)) else fault {
-        FormsMessage(win.base().Window, i18n.Tr("Plugin Failed"), fault.Message)
+        FormsMessage(win.base().Window, Tr("Plugin Failed"), fault.Message)
         return
     }
     discard done
@@ -201,15 +201,15 @@ fn PluginsRunCommand(win VectorWindow, cmd Command) void {
 fn PluginsShow(win VectorWindow) void {
     const p = PluginsGetDefault()
     const body = sit.NewBox(sit.Orientation.Vertical, 12)
-    const dlg = FormsForm(win.base().Window, i18n.Tr("Plugins"), i18n.Tr("Close"), body, NewDone(fn() void {
+    const dlg = FormsForm(win.base().Window, Tr("Plugins"), Tr("Close"), body, NewDone(fn() void {
 
     }), 440)
-    const g = sinty.NewPreferencesGroup(i18n.Tr("Installed Plugins"))
+    const g = sinty.NewPreferencesGroup(Tr("Installed Plugins"))
     for cmd in p.Commands().Items() {
         const c = cmd
-        const row = sinty.NewActionRow(c.Title(), i18n.Tr("Command"))
+        const row = sinty.NewActionRow(c.Title(), Tr("Command"))
         const win2 = win.Clone()
-        row.AddSuffix(FormsTextButton(i18n.Tr("Run"), NewDone(fn() void capture($win2, c, dlg) {
+        row.AddSuffix(FormsTextButton(Tr("Run"), NewDone(fn() void capture($win2, c, dlg) {
             PluginsRunCommand(win2, c)
             dlg.CloseDialog()
         })))
@@ -217,9 +217,9 @@ fn PluginsShow(win VectorWindow) void {
     }
     for ex in p.Exporters().Items() {
         const e = ex
-        const row = sinty.NewActionRow(e.Title(), i18n.Fill1(i18n.Tr("Exporter, .%s"), e.Suffix()))
+        const row = sinty.NewActionRow(e.Title(), i18n.Fill1(Tr("Exporter, .%s"), e.Suffix()))
         const win2 = win.Clone()
-        row.AddSuffix(FormsTextButton(i18n.Tr("Export"), NewDone(fn() void capture($win2, e) {
+        row.AddSuffix(FormsTextButton(Tr("Export"), NewDone(fn() void capture($win2, e) {
             const dialog = sit.NewFileDialog()
             dialog.SetInitialName(win2.BaseName() + "." + e.Suffix())
             const win3 = win2.Clone()
@@ -241,13 +241,13 @@ fn PluginsShow(win VectorWindow) void {
                         break
                     }
                     discard done
-                    win3.Toast(i18n.Fill1(i18n.Tr("Exported %s"), cells.OrEmpty(file.GetBasename())))
+                    win3.Toast(i18n.Fill1(Tr("Exported %s"), cells.OrEmpty(file.GetBasename())))
                     break
                 }
                 match failure {
                     Some(err): {
                         if !err.Matches("Sit.DialogError.DISMISSED") {
-                            FormsMessage(win3.base().Window, i18n.Tr("Plugin Failed"), err.Message)
+                            FormsMessage(win3.base().Window, Tr("Plugin Failed"), err.Message)
                         }
                     }
                     None: {}
@@ -257,7 +257,7 @@ fn PluginsShow(win VectorWindow) void {
         g.AddRow(row.AsWidget())
     }
     if p.Commands().Size() == 0 && p.Exporters().Size() == 0 {
-        g.SetDescription(i18n.Tr("No plugins are installed. Plugins are loaded from the singularity-vector/plugins folder in your data directory."))
+        g.SetDescription(Tr("No plugins are installed. Plugins are loaded from the singularity-vector/plugins folder in your data directory."))
     }
     body.Append(g.AsWidget())
     dlg.OpenDialog()
@@ -271,7 +271,7 @@ fn VectorizerRun(win VectorWindow) void {
         }
     }
     if im.IsNull() {
-        win.Toast(i18n.Tr("Select an image to vectorize."))
+        win.Toast(Tr("Select an image to vectorize."))
         return
     }
     const command = win.Settings().GetString("vectorizer-command") if !win.Settings().IsNull() else ""
@@ -282,7 +282,7 @@ fn VectorizerRun(win VectorWindow) void {
         opts.SetNoise(4.0)
         opts.SetIgnoreWhite(true)
         ImageTraceRun(win.Canvas(), im, opts)
-        win.Toast(i18n.Tr("Vectorized with the built-in tracer. Set a local vectorizer command in Settings to use your own model."))
+        win.Toast(Tr("Vectorized with the built-in tracer. Set a local vectorizer command in Settings to use your own model."))
         return
     }
     var failure Option<values.Fault> = .None
@@ -292,7 +292,7 @@ fn VectorizerRun(win VectorWindow) void {
             break
         }
         const node = got.Clone()
-        win.Doc().Begin(i18n.Tr("Vectorize"))
+        win.Doc().Begin(Tr("Vectorize"))
         const parent = im.base.Parent()
         const index = parent.Children().IndexOf(im.base)
         parent.Remove(im.base)
@@ -304,7 +304,7 @@ fn VectorizerRun(win VectorWindow) void {
     }
     match failure {
         Some(e): {
-            FormsMessage(win.base().Window, i18n.Tr("Can't Vectorize"), e.Message)
+            FormsMessage(win.base().Window, Tr("Can't Vectorize"), e.Message)
         }
         None: {}
     }
@@ -316,7 +316,7 @@ fn VectorizerRunCommand(doc VectorDocument, im ImageNode, command String) Result
     while true {
         const rawSurface = RendererImageSurface(im, doc)
         if rawSurface.IsNull() {
-            left = .Some(values.NewFault("GLib.IOError.NOT_FOUND", i18n.Tr("The image data is not available.")))
+            left = .Some(values.NewFault("GLib.IOError.NOT_FOUND", Tr("The image data is not available.")))
             break
         }
         const saved = values.WriteFile(tmp, rawSurface.Png())
@@ -341,7 +341,7 @@ fn VectorizerRunCommand(doc VectorDocument, im ImageNode, command String) Result
         discard finished
         const status = 0 if started.Successful() else 1
         if status != 0 || !strings.Contains(cells.OrEmpty(stdoutText), "<svg") {
-            left = .Some(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("The vectorizer did not return SVG: %s"), cells.Strip(cells.OrEmpty(stderrText)))))
+            left = .Some(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(Tr("The vectorizer did not return SVG: %s"), cells.Strip(cells.OrEmpty(stderrText)))))
             break
         }
         const got = SvgReaderParse(cells.Substring(cells.OrEmpty(stdoutText), cells.IndexOf(cells.OrEmpty(stdoutText), "<", 0), -1), .None) else fault {
@@ -350,7 +350,7 @@ fn VectorizerRunCommand(doc VectorDocument, im ImageNode, command String) Result
         }
         const part = got.Clone()
         const g = NewGroupNode()
-        g.base.SetName(i18n.Tr("Vectorized Image"))
+        g.base.SetName(Tr("Vectorized Image"))
         const board = part.Artboards().At(0).Rect() if part.Artboards().Size() > 0 else shapes.NewRect(0.0, 0.0, f64.From(im.PixelWidth()), f64.From(im.PixelHeight()))
         var m = sit.NewMatrix(f64.From(im.PixelWidth()) / board.W, 0.0, 0.0, f64.From(im.PixelHeight()) / board.H, -board.X * f64.From(im.PixelWidth()) / board.W, -board.Y * f64.From(im.PixelHeight()) / board.H)
         m = TransformsMultiply(m, im.Matrix())

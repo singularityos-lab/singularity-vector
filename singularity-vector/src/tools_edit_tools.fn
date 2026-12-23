@@ -40,7 +40,7 @@ struct ScissorsTool implements cells.Handle<ScissorsTool> {
         const cuts = cells.Handles<shapes.PathHit>()
         cuts.Add(h.Clone())
         const pieces = shapes.PathOpsSplit(pn.Path(), cuts, false)
-        self.base.Doc().Begin(i18n.Tr("Split Path"))
+        self.base.Doc().Begin(Tr("Split Path"))
         const parent = pn.base.Parent()
         const index = parent.Children().IndexOf(pn.base)
         const made = cells.Handles<VectorNode>()
@@ -81,7 +81,7 @@ fn freshScissorsTool() ScissorsTool {
 fn NewScissorsTool() ScissorsTool {
     const made = freshScissorsTool()
     const id = "scissors"
-    const label = i18n.Tr("Scissors")
+    const label = Tr("Scissors")
     const icon = "vector-scissors-symbolic"
     const shortcut = "c"
     made.base.SetIdValue(strings.Copy(id))
@@ -135,7 +135,7 @@ struct KnifeTool implements cells.Handle<KnifeTool> {
         for n in pool.Items() {
             PathEditCollect(n, targets)
         }
-        self.base.Doc().Begin(i18n.Tr("Knife"))
+        self.base.Doc().Begin(Tr("Knife"))
         const made = cells.Handles<VectorNode>()
         for pn in targets.Items() {
             if pn.base.EffectivelyLocked() || !shapes.PathOpsAllClosed(pn.Path()) continue
@@ -204,7 +204,7 @@ fn freshKnifeTool() KnifeTool {
 fn NewKnifeTool() KnifeTool {
     const made = freshKnifeTool()
     const id = "knife"
-    const label = i18n.Tr("Knife")
+    const label = Tr("Knife")
     const icon = "vector-knife-symbolic"
     const shortcut = ""
     made.base.SetIdValue(strings.Copy(id))
@@ -261,7 +261,7 @@ struct EraserTool implements cells.Handle<EraserTool> {
         for n in pool.Items() {
             PathEditCollect(n, targets)
         }
-        self.base.Doc().Begin(i18n.Tr("Erase"))
+        self.base.Doc().Begin(Tr("Erase"))
         var any = false
         const box = eraser.Bounds()
         for pn in targets.Items() {
@@ -345,7 +345,7 @@ fn freshEraserTool() EraserTool {
 fn NewEraserTool() EraserTool {
     const made = freshEraserTool()
     const id = "eraser"
-    const label = i18n.Tr("Eraser")
+    const label = Tr("Eraser")
     const icon = "vector-eraser-symbolic"
     const shortcut = "shift+e"
     made.base.SetIdValue(strings.Copy(id))
@@ -452,7 +452,7 @@ struct ShapeBuilderTool implements cells.Handle<ShapeBuilderTool> {
         if styleSource.IsNull() && self.Sources().Size() > 0 {
             styleSource = self.Sources().At(self.Sources().Size() - 1)
         }
-        self.base.Doc().Begin(i18n.Tr("Delete Region") if removal else i18n.Tr("Shape Builder"))
+        self.base.Doc().Begin(Tr("Delete Region") if removal else Tr("Shape Builder"))
         const parent = styleSource.base.Parent() if !styleSource.IsNull() else self.base.TargetGroup()
         var index = parent.Children().IndexOf(styleSource.base) if !styleSource.IsNull() else parent.Children().Size()
         const remaining = cells.Handles<shapes.PlanarFace>()
@@ -541,7 +541,7 @@ fn freshShapeBuilderTool() ShapeBuilderTool {
 fn NewShapeBuilderTool() ShapeBuilderTool {
     const made = freshShapeBuilderTool()
     const id = "shape-builder"
-    const label = i18n.Tr("Shape Builder")
+    const label = Tr("Shape Builder")
     const icon = "vector-shape-builder-symbolic"
     const shortcut = "shift+m"
     made.base.SetIdValue(strings.Copy(id))
@@ -595,7 +595,7 @@ struct LivePaintTool implements cells.Handle<LivePaintTool> {
             g = CommandsMakeLivePaint(self.base.Canvas())
             if g.IsNull() return
         }
-        self.base.Doc().Begin(i18n.Tr("Live Paint"))
+        self.base.Doc().Begin(Tr("Live Paint"))
         g.PaintAt(p, NewPaint() if ToolAlt(mods) else self.base.Canvas().Style().Fill().Copy())
         self.base.Doc().Commit()
     }
@@ -630,7 +630,7 @@ fn freshLivePaintTool() LivePaintTool {
 fn NewLivePaintTool() LivePaintTool {
     const made = freshLivePaintTool()
     const id = "live-paint"
-    const label = i18n.Tr("Live Paint Bucket")
+    const label = Tr("Live Paint Bucket")
     const icon = "vector-live-paint-symbolic"
     const shortcut = "k"
     made.base.SetIdValue(strings.Copy(id))
@@ -682,7 +682,7 @@ struct GradientTool implements cells.Handle<GradientTool> {
         const l = self.Layer()
         if l.IsNull() return
         if l.Paint().Kind() == PaintKind.Freeform {
-            self.base.Doc().Begin(i18n.Tr("Edit Freeform Gradient"))
+            self.base.Doc().Begin(Tr("Edit Freeform Gradient"))
             var i = 0
             while i < l.Paint().Freeform().Size() {
                 const f = l.Paint().Freeform().At(i)
@@ -704,7 +704,7 @@ struct GradientTool implements cells.Handle<GradientTool> {
         }
         var g = l.Paint().Gradient()
         const isGrad = l.Paint().Kind() == PaintKind.Linear || l.Paint().Kind() == PaintKind.Radial
-        self.base.Doc().Begin(i18n.Tr("Edit Gradient"))
+        self.base.Doc().Begin(Tr("Edit Gradient"))
         if isGrad {
             if shapes.NewPoint(g.X1(), g.Y1()).Distance(p) < self.base.Canvas().Px(6.0) {
                 self.SetDragging(0)
@@ -868,7 +868,7 @@ fn freshGradientTool() GradientTool {
 fn NewGradientTool() GradientTool {
     const made = freshGradientTool()
     const id = "gradient"
-    const label = i18n.Tr("Gradient")
+    const label = Tr("Gradient")
     const icon = "vector-gradient-symbolic"
     const shortcut = "g"
     made.base.SetIdValue(strings.Copy(id))
@@ -965,7 +965,7 @@ struct MeshTool implements cells.Handle<MeshTool> {
             r += 1
         }
         if self.Vr() >= 0 {
-            self.base.Doc().Begin(i18n.Tr("Edit Mesh"))
+            self.base.Doc().Begin(Tr("Edit Mesh"))
             if !ToolAlt(mods) {
                 const ink = self.base.Canvas().Style().Fill().Representative()
                 if ToolShift(mods) {
@@ -977,7 +977,7 @@ struct MeshTool implements cells.Handle<MeshTool> {
         }
         const box = mesh.GeometricBounds()
         if !box.Contains(p.X, p.Y) return
-        self.base.Doc().Begin(i18n.Tr("Add Mesh Line"))
+        self.base.Doc().Begin(Tr("Add Mesh Line"))
         CommandsMeshAddLines(mesh, p, self.base.Canvas().Style().Fill().Representative())
         self.base.Doc().Commit()
     }
@@ -1043,7 +1043,7 @@ fn freshMeshTool() MeshTool {
 fn NewMeshTool() MeshTool {
     const made = freshMeshTool()
     const id = "mesh"
-    const label = i18n.Tr("Mesh")
+    const label = Tr("Mesh")
     const icon = "vector-mesh-symbolic"
     const shortcut = "u"
     made.base.SetIdValue(strings.Copy(id))
@@ -1118,7 +1118,7 @@ struct WidthTool implements cells.Handle<WidthTool> {
         }
         self.SetT0(numeric.Clamp(along / total, 0.0, 1.0))
         self.SetTarget(pn.Clone())
-        self.base.Doc().Begin(i18n.Tr("Width Point"))
+        self.base.Doc().Begin(Tr("Width Point"))
         if s.Profile().Size() == 0 {
             s.Profile().Add(shapes.NewWidthPoint(0.0, 1.0, 1.0))
             s.Profile().Add(shapes.NewWidthPoint(1.0, 1.0, 1.0))
@@ -1198,7 +1198,7 @@ fn freshWidthTool() WidthTool {
 fn NewWidthTool() WidthTool {
     const made = freshWidthTool()
     const id = "width"
-    const label = i18n.Tr("Width")
+    const label = Tr("Width")
     const icon = "vector-width-symbolic"
     const shortcut = "shift+w"
     made.base.SetIdValue(strings.Copy(id))
@@ -1240,7 +1240,7 @@ struct EyedropperTool implements cells.Handle<EyedropperTool> {
             self.base.Canvas().EmitSelectionChanged()
             return
         }
-        self.base.Doc().Begin(i18n.Tr("Eyedropper"))
+        self.base.Doc().Begin(Tr("Eyedropper"))
         for n in self.base.Canvas().Selection().Items() {
             if n.Same(hit) continue
             n.Appearance().Clear()
@@ -1281,7 +1281,7 @@ fn freshEyedropperTool() EyedropperTool {
 fn NewEyedropperTool() EyedropperTool {
     const made = freshEyedropperTool()
     const id = "eyedropper"
-    const label = i18n.Tr("Eyedropper")
+    const label = Tr("Eyedropper")
     const icon = "vector-eyedropper-symbolic"
     const shortcut = "i"
     made.base.SetIdValue(strings.Copy(id))
@@ -1352,7 +1352,7 @@ fn freshBlendTool() BlendTool {
 fn NewBlendTool() BlendTool {
     const made = freshBlendTool()
     const id = "blend"
-    const label = i18n.Tr("Blend")
+    const label = Tr("Blend")
     const icon = "vector-blend-symbolic"
     const shortcut = "w"
     made.base.SetIdValue(strings.Copy(id))
@@ -1605,7 +1605,7 @@ struct ArtboardTool implements cells.Handle<ArtboardTool> {
                     self.SetHandle(k)
                     self.SetStartRect(a.Rect())
                     self.base.Doc().SetActiveArtboard(i)
-                    self.base.Doc().Begin(i18n.Tr("Resize Artboard"))
+                    self.base.Doc().Begin(Tr("Resize Artboard"))
                     return
                 }
             }
@@ -1614,11 +1614,11 @@ struct ArtboardTool implements cells.Handle<ArtboardTool> {
                 self.SetHandle(-1)
                 self.SetStartRect(a.Rect())
                 self.base.Doc().SetActiveArtboard(i)
-                self.base.Doc().Begin(i18n.Tr("Duplicate Artboard") if ToolAlt(mods) else i18n.Tr("Move Artboard"))
+                self.base.Doc().Begin(Tr("Duplicate Artboard") if ToolAlt(mods) else Tr("Move Artboard"))
                 if ToolAlt(mods) {
                     const copy = a.Copy()
                     copy.SetIdValue("")
-                    copy.SetName(i18n.Fill1(i18n.Tr("%s Copy"), a.Name()))
+                    copy.SetName(i18n.Fill1(Tr("%s Copy"), a.Name()))
                     self.base.Doc().AddArtboard(copy)
                     self.SetMoving(copy.Clone())
                     self.base.Doc().SetActiveArtboard(self.base.Doc().Artboards().Size() - 1)
@@ -1676,8 +1676,8 @@ struct ArtboardTool implements cells.Handle<ArtboardTool> {
             self.SetCreating(false)
             const r = shapes.RectFromPoints(self.Start().X, self.Start().Y, self.Current().X, self.Current().Y)
             if r.W < 4.0 || r.H < 4.0 return
-            self.base.Doc().Begin(i18n.Tr("New Artboard"))
-            const a = NewArtboard(i18n.Fill1(i18n.Tr("Artboard %d"), format.I32(self.base.Doc().Artboards().Size() + 1)), r.X, r.Y, r.W, r.H)
+            self.base.Doc().Begin(Tr("New Artboard"))
+            const a = NewArtboard(i18n.Fill1(Tr("Artboard %d"), format.I32(self.base.Doc().Artboards().Size() + 1)), r.X, r.Y, r.W, r.H)
             self.base.Doc().AddArtboard(a)
             self.base.Doc().SetActiveArtboard(self.base.Doc().Artboards().Size() - 1)
             self.base.Doc().Commit()
@@ -1687,7 +1687,7 @@ struct ArtboardTool implements cells.Handle<ArtboardTool> {
 
     fn Key(self, keyval u32, mods u32) bool {
         if (keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace()) && self.base.Doc().Artboards().Size() > 1 {
-            self.base.Doc().Begin(i18n.Tr("Delete Artboard"))
+            self.base.Doc().Begin(Tr("Delete Artboard"))
             discard self.base.Doc().Artboards().RemoveAt(numeric.ClampInt(self.base.Doc().ActiveArtboard(), 0, self.base.Doc().Artboards().Size() - 1))
             self.base.Doc().SetActiveArtboard(0)
             self.base.Doc().Commit()
@@ -1735,7 +1735,7 @@ fn freshArtboardTool() ArtboardTool {
 fn NewArtboardTool() ArtboardTool {
     const made = freshArtboardTool()
     const id = "artboard"
-    const label = i18n.Tr("Artboard")
+    const label = Tr("Artboard")
     const icon = "vector-artboard-symbolic"
     const shortcut = "shift+o"
     made.base.SetIdValue(strings.Copy(id))
@@ -2001,7 +2001,7 @@ struct PerspectiveTool implements cells.Handle<PerspectiveTool> {
         for i in range(0, vps.Size(), 1) {
             if vps.At(i).Distance(p) < self.base.Canvas().Px(8.0) {
                 self.SetVpDrag(i)
-                self.base.Doc().Begin(i18n.Tr("Move Vanishing Point"))
+                self.base.Doc().Begin(Tr("Move Vanishing Point"))
                 return
             }
         }
@@ -2069,7 +2069,7 @@ struct PerspectiveTool implements cells.Handle<PerspectiveTool> {
         const node = NewPathNodeWithPath(path)
         self.base.Canvas().Style().Apply(node.base, true)
         node.base.SetNote("perspective:" + self.Plane().Name())
-        self.base.AddNode(node.base, i18n.Tr("Perspective Rectangle"), true)
+        self.base.AddNode(node.base, Tr("Perspective Rectangle"), true)
         self.SetPlane(NoPerspectivePlane())
     }
 
@@ -2118,7 +2118,7 @@ fn freshPerspectiveTool() PerspectiveTool {
 fn NewPerspectiveTool() PerspectiveTool {
     const made = freshPerspectiveTool()
     const id = "perspective"
-    const label = i18n.Tr("Perspective Grid")
+    const label = Tr("Perspective Grid")
     const icon = "vector-perspective-symbolic"
     const shortcut = "shift+p"
     made.base.SetIdValue(strings.Copy(id))
@@ -2176,7 +2176,7 @@ struct SymbolSprayerTool implements cells.Handle<SymbolSprayerTool> {
     fn Press(self, p shapes.Point, mods u32) void {
         self.Made().Clear()
         if self.CurrentSymbol() == "" return
-        self.base.Doc().Begin(i18n.Tr("Spray Symbols"))
+        self.base.Doc().Begin(Tr("Spray Symbols"))
         self.SetLast(p)
         self.Spray(p)
     }
@@ -2214,7 +2214,7 @@ struct SymbolSprayerTool implements cells.Handle<SymbolSprayerTool> {
         if self.Made().Size() == 0 return
         if true {
             const group = NewGroupNode()
-            group.base.SetName(i18n.Tr("Symbol Set"))
+            group.base.SetName(Tr("Symbol Set"))
             const parent = self.base.TargetGroup()
             const index = parent.Children().IndexOf(self.Made().At(0))
             for n in self.Made().Items() {
@@ -2253,7 +2253,7 @@ fn freshSymbolSprayerTool() SymbolSprayerTool {
 fn NewSymbolSprayerTool() SymbolSprayerTool {
     const made = freshSymbolSprayerTool()
     const id = "symbol-sprayer"
-    const label = i18n.Tr("Symbol Sprayer")
+    const label = Tr("Symbol Sprayer")
     const icon = "vector-symbol-sprayer-symbolic"
     const shortcut = "shift+s"
     made.base.SetIdValue(strings.Copy(id))

@@ -2,7 +2,6 @@ package main
 
 import sinty
 import sinty.cells
-import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -229,12 +228,12 @@ fn NewTextEditor(win VectorWindow, node TextNode, fresh bool) TextEditor {
     made.base().SetHalign(sit.Align.Start)
     made.base().SetValign(sit.Align.Start)
     const head = sit.NewBox(sit.Orientation.Horizontal, 6)
-    const title = sit.NewLabel(i18n.Tr("Edit Text"))
+    const title = sit.NewLabel(Tr("Edit Text"))
     title.AddCssClass("heading")
     title.SetHexpand(true)
     title.SetXalign(0.0)
     head.Append(title)
-    const ok = sit.NewButtonWithLabel(i18n.Tr("Done"))
+    const ok = sit.NewButtonWithLabel(Tr("Done"))
     ok.AddCssClass("suggested-action")
     const owner = made.Clone()
     discard ok.OnClicked(fn() void capture($owner) {
@@ -256,14 +255,14 @@ fn NewTextEditor(win VectorWindow, node TextNode, fresh bool) TextEditor {
     scroll.SetMaxContentHeight(260)
     scroll.SetPropagateNaturalHeight(true)
     made.base().Append(scroll)
-    made.base().Append(FormsHint(i18n.Tr("Select characters here to style them in the Character group. Escape or Done finishes.")))
-    win.Doc().Begin(i18n.Tr("Edit Text"))
+    made.base().Append(FormsHint(Tr("Select characters here to style them in the Character group. Escape or Done finishes.")))
+    win.Doc().Begin(Tr("Edit Text"))
     const node2 = node.Clone()
     const owner2 = made.Clone()
     const win2 = win.Clone()
     discard made.View().GetBuffer().OnChanged(fn() void capture($node2, $owner2, $win2) {
         const oldText = node2.Text()
-        node2.SetText(sit.TextBufferGetText(owner2.View().GetBuffer(), sit.TextBufferIterAtOffset(owner2.View().GetBuffer(), 0), sit.TextBufferIterAtOffset(owner2.View().GetBuffer(), -1), false))
+        node2.SetText(sit.TextBufferRangeText(owner2.View().GetBuffer(), sit.TextBufferIterAtOffset(owner2.View().GetBuffer(), 0), sit.TextBufferIterAtOffset(owner2.View().GetBuffer(), -1), false))
         owner2.ShiftRuns(oldText, node2.Text())
         TextLayoutInvalidate()
         win2.Doc().EmitChanged()
