@@ -351,8 +351,8 @@ struct PdfImport implements cells.Handle<PdfImport> {
         if cs.IsArray() && cs.Length() > 0 {
             const kind = self.Pdf().Resolve(cs.At(0))
             if kind.IsName(.Some("Separation")) && cs.Length() >= 4 {
-                const found = self.Pdf().Resolve(cs.At(1)).Name()
-                const spot = strings.Copy(found) if !false else "Spot"
+                const named = self.Pdf().Resolve(cs.At(1))
+                const spot = named.Name() if named.IsName(.None) else "Spot"
                 const fnValue = self.Pdf().Resolve(cs.At(3))
                 var altHex = "#000000"
                 const c1 = self.Pdf().Resolve(fnValue.Get("C1"))
@@ -609,7 +609,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
                 const states = self.Pdf().Lookup(res, "ExtGState")
                 if states.IsDict() && op.Args().Size() > 0 {
                     const found = op.Args().At(0).Name()
-                    const st = self.Pdf().Resolve(states.Get(strings.Copy(found) if !false else ""))
+                    const st = self.Pdf().Resolve(states.Get(found))
                     if st.IsDict() {
                         if !st.Get("ca").IsNull() {
                             gs.SetFillAlpha(self.Pdf().Resolve(st.Get("ca")).AsNumber(1.0))
@@ -725,8 +725,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
             if subject == "cs" {
                 var chosen String = ""
                 if op.Args().Size() > 0 {
-                    const found = op.Args().At(0).Name()
-                    chosen = self.SpaceOf(res, strings.Copy(found) if !false else "")
+                    chosen = self.SpaceOf(res, op.Args().At(0).Name())
                 } else {
                     chosen = "DeviceGray"
                 }
@@ -735,8 +734,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
             if subject == "CS" {
                 var chosen String = ""
                 if op.Args().Size() > 0 {
-                    const found = op.Args().At(0).Name()
-                    chosen = self.SpaceOf(res, strings.Copy(found) if !false else "")
+                    chosen = self.SpaceOf(res, op.Args().At(0).Name())
                 } else {
                     chosen = "DeviceGray"
                 }
@@ -768,7 +766,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
                 const shadings = self.Pdf().Lookup(res, "Shading")
                 if shadings.IsDict() && op.Args().Size() > 0 {
                     const found = op.Args().At(0).Name()
-                    const paint = self.ShadingPaint(self.Pdf().Resolve(shadings.Get(strings.Copy(found) if !false else "")), gs.Ctm())
+                    const paint = self.ShadingPaint(self.Pdf().Resolve(shadings.Get(found)), gs.Ctm())
                     if !paint.IsNull() {
                         var area = shapes.NoPathData()
                         if !gs.Clip().IsNull() {
@@ -797,7 +795,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
                     const xobjects = self.Pdf().Lookup(res, "XObject")
                     if !xobjects.IsDict() || op.Args().Size() == 0 break
                     const found = op.Args().At(0).Name()
-                    const xo = self.Pdf().Resolve(xobjects.Get(strings.Copy(found) if !false else ""))
+                    const xo = self.Pdf().Resolve(xobjects.Get(found))
                     if !xo.IsDict() break
                     const subtype = xo.Get("Subtype")
                     if !subtype.IsNull() && self.Pdf().Resolve(subtype).IsName(.Some("Form")) {
@@ -812,12 +810,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
                         const childGs = gs.Copy()
                         childGs.SetCtm(TransformsMultiply(fm, gs.Ctm()))
                         const fres = self.Pdf().Resolve(xo.Get("Resources")) if !xo.Get("Resources").IsNull() else res.Clone()
-                        var failure Option<values.Fault> = .None
-                        while true {
-                            const data = self.Pdf().StreamData(xo)
-                            self.Run(pdfengine.Parse(data), fres, childGs)
-                            break
-                        }
+                        self.Run(pdfengine.Parse(self.Pdf().StreamData(xo)), fres, childGs)
                     } else {
                         if !subtype.IsNull() && self.Pdf().Resolve(subtype).IsName(.Some("Image")) {
                             const pix = pdfengine.ImagesDecode(self.Pdf(), xo) else { break }
@@ -1022,7 +1015,8 @@ fn PdfImportEpsPreview(path String) drawing.Picture {
         if data.Size() < 30 || i32.From(data.At(0)) != 0xC5 || i32.From(data.At(1)) != 0xD0 || i32.From(data.At(2)) != 0xD3 || i32.From(data.At(3)) != 0xC6 return drawing.NoPicture()
         const tiffOff = values.UintOfI32(((i32.From(data.At(20)) | (i32.From(data.At(21)) << 8)) | (i32.From(data.At(22)) << 16)) | values.ShlI32(i32.From(data.At(23)), 24))
         const tiffLen = values.UintOfI32(((i32.From(data.At(24)) | (i32.From(data.At(25)) << 8)) | (i32.From(data.At(26)) << 16)) | values.ShlI32(i32.From(data.At(27)), 24))
-        if tiffOff == 0 || tiffLen == 0 || values.AddU32(tiffOff, tiffLen) > values.UintOfI32(data.Size()) return drawing.NoPicture()
+        const size = values.UintOfI32(data.Size())
+        if tiffOff == 0 || tiffLen == 0 || tiffOff > size || tiffLen > size - tiffOff return drawing.NoPicture()
         const loader = drawing.NewPictureLoader()
         loader.Write(data.Slice(values.IntOfU32(tiffOff), values.IntOfU32(values.AddU32(tiffOff, tiffLen))))
         const done = loader.Close() else fault {

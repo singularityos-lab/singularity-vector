@@ -376,15 +376,15 @@ fn DxfBspline(ctrl cells.List<shapes.Point>, degree i32, knotsIn cells.List<f64>
     var knots = knotsIn.Copy()
     const p = shapes.NewPathData()
     const n = ctrl.Size()
-    if n < 2 return p
+    if n < 2 || degree < 0 return p
     if knots.Size() != n + degree + 1 {
         knots = values.RealsFilled(n + degree + 1, 0.0)
         for i in range(0, knots.Size(), 1) {
             knots.Set(i, 0.0 if i <= degree else (1.0 if i >= n else f64.From(i - degree) / f64.From(n - degree)))
         }
     }
-    const t0 = knots.At(degree)
-    const t1 = knots.At(n)
+    const t0 = knotAt(knots, degree)
+    const t1 = knotAt(knots, n)
     const samplesValue = numeric.MaxInt(16, n * 12)
     for s in range(0, samplesValue + 1, 1) {
         var t = t0 + (t1 - t0) * f64.From(s) / f64.From(samplesValue)
@@ -401,9 +401,12 @@ fn DxfBspline(ctrl cells.List<shapes.Point>, degree i32, knotsIn cells.List<f64>
     return shapes.PathSimplifySimplify(p, 0.05, 30.0, false)
 }
 
+/// Reads a knot, zero when a damaged file has too few of them.
+fn knotAt(knots cells.List<f64>, index i32) f64 { knots.At(index) if index >= 0 && index < knots.Size() else 0.0 }
+
 fn DxfDeBoor(c cells.List<shapes.Point>, k i32, t cells.List<f64>, x f64) shapes.Point {
     var s = k
-    while s < c.Size() - 1 && !(x >= t.At(s) && x < t.At(s + 1)) {
+    while s < c.Size() - 1 && !(x >= knotAt(t, s) && x < knotAt(t, s + 1)) {
         s += 1
     }
     const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
@@ -415,8 +418,8 @@ fn DxfDeBoor(c cells.List<shapes.Point>, k i32, t cells.List<f64>, x f64) shapes
     for r in range(1, k + 1, 1) {
         for j in range(k, r - 1, -1) {
             const i = j + s - k
-            const den = t.At(i + k - r + 1) - t.At(i)
-            const a = 0.0 if numeric.Abs(den) < 1e-12 else (x - t.At(i)) / den
+            const den = knotAt(t, i + k - r + 1) - knotAt(t, i)
+            const a = 0.0 if numeric.Abs(den) < 1e-12 else (x - knotAt(t, i)) / den
             d.Set(j, shapes.NewPoint((1.0 - a) * d.At(j - 1).X + a * d.At(j).X, (1.0 - a) * d.At(j - 1).Y + a * d.At(j).Y))
         }
     }

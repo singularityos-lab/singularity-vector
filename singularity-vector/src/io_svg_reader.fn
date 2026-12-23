@@ -432,7 +432,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
             s.SetFillRule(cells.OrEmpty(p.Get("fill-rule")))
         }
         if p.Has("font-family") {
-            s.SetFontFamily(cells.Strip(cells.Split(values.Replaced(values.Replaced(cells.OrEmpty(p.Get("font-family")), "'", ""), "\"", ""), ",", 0).At(0)))
+            s.SetFontFamily(cells.Strip(firstPart(values.Replaced(values.Replaced(cells.OrEmpty(p.Get("font-family")), "'", ""), "\"", ""), ",")))
         }
         if p.Has("font-size") {
             s.SetFontSize(SvgReaderLength(p.Get("font-size"), s.FontSize(), 100.0))
@@ -1209,7 +1209,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
             const comma = cells.IndexOf(cells.OrEmpty(href), ",", 0)
             if comma < 0 return NoImageNode()
             const head = cells.Substring(cells.OrEmpty(href), 5, comma - 5)
-            mime = cells.Split(head, ";", 0).At(0)
+            mime = firstPart(head, ";")
             const payload = cells.Substring(cells.OrEmpty(href), comma + 1, -1)
             if strings.Contains(head, "base64") {
                 data = values.DecodeBase64(values.Replaced(values.Replaced(payload, "\n", ""), " ", ""))
@@ -1228,20 +1228,9 @@ struct SvgReader implements cells.Handle<SvgReader> {
             }
             if strings.StartsWith(cells.OrEmpty(href), "http") return NoImageNode()
             link = cells.CopyOption(path)
-            var failure Option<values.Fault> = .None
-            while true {
-                const got = values.ReadFile(cells.OrEmpty(path)) else fault {
-                    failure = .Some(fault)
-                    break
-                }
-                data = got.Clone()
-                break
-            }
-            match failure {
-                Some(e): {
-                    data = values.NoOctets()
-                }
-                None: {}
+            match values.ReadFile(cells.OrEmpty(path)) {
+                Ok(read): { data = read.Clone() }
+                Err(_): {}
             }
             const lower = values.Down(cells.OrEmpty(path))
             if strings.EndsWith(lower, ".jpg") || strings.EndsWith(lower, ".jpeg") {
@@ -1263,20 +1252,10 @@ struct SvgReader implements cells.Handle<SvgReader> {
         if data.IsNull() return NoImageNode()
         const im = NewImageNode()
         im.SetMime(strings.Copy(mime))
-        var failure Option<values.Fault> = .None
-        while true {
-            const pix = drawing.DecodePicture(data)
-            if pix.IsNull() return NoImageNode()
-            im.SetPixelWidth(pix.Width())
-            im.SetPixelHeight(pix.Height())
-            break
-        }
-        match failure {
-            Some(e): {
-                return NoImageNode()
-            }
-            None: {}
-        }
+        const pix = drawing.DecodePicture(data)
+        if pix.IsNull() return NoImageNode()
+        im.SetPixelWidth(pix.Width())
+        im.SetPixelHeight(pix.Height())
         if !cells.IsText(link, "") {
             im.SetLink(cells.OrEmpty(link))
         }
@@ -1372,7 +1351,6 @@ fn SvgReaderParse(text String, baseDir Option<String>) Result<VectorDocument, va
     if !native.IsNull() return .Ok(native)
     const reader = NewSvgReader(baseDir)
     return .Ok(reader.Import(root))
-    panic("not reached")
 }
 
 fn SvgReaderNativeDocument(root xmldoc.Node, text String) VectorDocument {
@@ -1598,6 +1576,12 @@ fn SvgReaderColor(text Option<String>) Ink {
     }
     const hex = SvgReaderNamed(t)
     return InkHex(cells.OrEmpty(hex)) if !hex.IsNone() else NoInk()
+}
+
+/// Returns the text before the first separator, nothing for the empty text.
+fn firstPart(value String, separator String) String {
+    const parts = cells.Split(value, separator, 0)
+    parts.At(0) if parts.Size() > 0 else ""
 }
 
 fn SvgReaderNamed(name String) Option<String> {

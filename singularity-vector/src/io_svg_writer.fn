@@ -791,7 +791,7 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
         var parts = cells.Texts()
         for f in cells.Split(features, ",", 0).Items() {
             const kv = cells.Split(cells.Strip(f), "=", 0)
-            if kv.At(0) == "" continue
+            if kv.Size() == 0 || kv.At(0) == "" continue
             parts.Add("\"" + kv.At(0) + "\" " + (kv.At(1) if kv.Size() > 1 else "1"))
         }
         return cells.Join(",", parts)
@@ -868,22 +868,9 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
                 href = .Some("data:" + values.ValueOr<Asset>(self.Doc().Assets().Get(im.Asset()), NoAsset()).Mime() + ";base64," + values.EncodeBase64(values.ValueOr<Asset>(self.Doc().Assets().Get(im.Asset()), NoAsset()).Data()))
             } else {
                 if im.Link() != "" {
-                    var failure Option<values.Fault> = .None
-                    while true {
-                        var data = values.NoOctets()
-                        const got = values.ReadFile(im.Link()) else fault {
-                            failure = .Some(fault)
-                            break
-                        }
-                        data = got.Clone()
-                        href = .Some("data:" + im.Mime() + ";base64," + values.EncodeBase64(data))
-                        break
-                    }
-                    match failure {
-                        Some(e): {
-                            href = .Some(platform.FileForPath(im.Link()).GetUri())
-                        }
-                        None: {}
+                    match values.ReadFile(im.Link()) {
+                        Ok(data): { href = .Some("data:" + im.Mime() + ";base64," + values.EncodeBase64(data)) }
+                        Err(_): { href = .Some(platform.FileForPath(im.Link()).GetUri()) }
                     }
                 } else {
                     return ""
