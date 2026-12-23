@@ -1,0 +1,875 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.typeset
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct textPartData {
+    path shapes.PathData
+    color Ink
+}
+
+struct TextPart implements cells.Handle<TextPart> {
+    cell cells.Cell<textPartData>
+
+    fn Clone(self) TextPart { TextPart { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextPart) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Path(self) shapes.PathData { cells.Read(self.cell, fn(data textPartData) shapes.PathData { data.path.Clone() }) }
+
+    fn SetPath(self, value shapes.PathData) void { self.cell.Edit(fn(&data textPartData) void capture(value) { data.path = value.Clone() }) }
+
+    fn Color(self) Ink { cells.Read(self.cell, fn(data textPartData) Ink { data.color.Clone() }) }
+
+    fn SetColor(self, value Ink) void { self.cell.Edit(fn(&data textPartData) void capture(value) { data.color = value.Clone() }) }
+}
+
+fn NoTextPart() TextPart { TextPart { cell = cells.NullCell<textPartData>() } }
+
+fn textPartFields() textPartData {
+
+    textPartData {
+        path = shapes.NoPathData()
+        color = NoInk()
+    }
+}
+
+fn freshTextPart() TextPart {
+
+    TextPart { cell = cells.NewCell(textPartFields()) }
+}
+
+fn NewTextPart(path shapes.PathData, color Ink) TextPart {
+    const made = freshTextPart()
+    made.SetPath(path.Clone())
+    made.SetColor(color.Clone())
+    made
+}
+
+struct textLineData {
+    start i32
+    length i32
+    x f64
+    y f64
+    width f64
+}
+
+struct TextLine implements cells.Handle<TextLine> {
+    cell cells.Cell<textLineData>
+
+    fn Clone(self) TextLine { TextLine { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextLine) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Start(self) i32 { cells.Read(self.cell, fn(data textLineData) i32 { data.start }) }
+
+    fn SetStart(self, value i32) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.start = value }) }
+
+    fn Length(self) i32 { cells.Read(self.cell, fn(data textLineData) i32 { data.length }) }
+
+    fn SetLength(self, value i32) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.length = value }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data textLineData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data textLineData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.y = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data textLineData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data textLineData) void capture(value) { data.width = value }) }
+}
+
+fn NoTextLine() TextLine { TextLine { cell = cells.NullCell<textLineData>() } }
+
+fn textLineFields() textLineData {
+
+    textLineData {
+        start = 0
+        length = 0
+        x = 0.0
+        y = 0.0
+        width = 0.0
+    }
+}
+
+fn freshTextLine() TextLine {
+
+    TextLine { cell = cells.NewCell(textLineFields()) }
+}
+
+fn NewTextLine(start i32, length i32, x f64, y f64, width f64) TextLine {
+    const made = freshTextLine()
+    made.SetStart(start)
+    made.SetLength(length)
+    made.SetX(x)
+    made.SetY(y)
+    made.SetWidth(width)
+    made
+}
+
+struct textFrameData {
+    start i32
+    end i32
+    overflow bool
+}
+
+struct TextFrame implements cells.Handle<TextFrame> {
+    cell cells.Cell<textFrameData>
+
+    fn Clone(self) TextFrame { TextFrame { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextFrame) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Start(self) i32 { cells.Read(self.cell, fn(data textFrameData) i32 { data.start }) }
+
+    fn SetStart(self, value i32) void { self.cell.Edit(fn(&data textFrameData) void capture(value) { data.start = value }) }
+
+    fn End(self) i32 { cells.Read(self.cell, fn(data textFrameData) i32 { data.end }) }
+
+    fn SetEnd(self, value i32) void { self.cell.Edit(fn(&data textFrameData) void capture(value) { data.end = value }) }
+
+    fn Overflow(self) bool { cells.Read(self.cell, fn(data textFrameData) bool { data.overflow }) }
+
+    fn SetOverflow(self, value bool) void { self.cell.Edit(fn(&data textFrameData) void capture(value) { data.overflow = value }) }
+}
+
+fn NoTextFrame() TextFrame { TextFrame { cell = cells.NullCell<textFrameData>() } }
+
+fn textFrameFields() textFrameData {
+
+    textFrameData {
+        start = 0
+        end = 0
+        overflow = false
+    }
+}
+
+fn freshTextFrame() TextFrame {
+
+    TextFrame { cell = cells.NewCell(textFrameFields()) }
+}
+
+fn NewTextFrame() TextFrame {
+    const made = freshTextFrame()
+    made
+}
+
+@threadlocal
+var textLayoutCacheKept cells.Map<String, cells.List<TextPart>> = cells.NullMap<String, cells.List<TextPart>>()
+
+fn TextLayoutCache() cells.Map<String, cells.List<TextPart>> { textLayoutCacheKept.With(fn(value cells.Map<String, cells.List<TextPart>>) cells.Map<String, cells.List<TextPart>> { value.Clone() }) }
+
+fn SetTextLayoutCache(fresh cells.Map<String, cells.List<TextPart>>) void {
+    textLayoutCacheKept.Edit(fn(&value cells.Map<String, cells.List<TextPart>>) void capture(fresh) { value = fresh.Clone() })
+}
+
+@threadlocal
+var textLayoutScratch drawing.Picture = drawing.NoPicture()
+
+fn TextLayoutContext() sit.Canvas {
+    textLayoutScratch.Edit(fn(&held drawing.Picture) sit.Canvas {
+        if held.IsNull() { held = drawing.NewPicture(4, 4) }
+        held.Canvas()
+    })
+}
+
+fn TextLayoutFont(s CharStyle) drawing.FontSpec {
+    const d = drawing.NewFontSpec()
+    d.SetFamily(s.Family())
+    d.SetAbsoluteSize(numeric.Max(s.Size(), 0.5) * f64.From(1024))
+    d.SetStyle(sit.FontStyle.Italic if s.Italic() else sit.FontStyle.Normal)
+    return d
+}
+
+fn textLayoutWeight(s CharStyle) drawing.Attribute {
+    const weight = u32.From(numeric.MinInt(numeric.MaxInt(s.Weight(), 100), 1000)) else { return drawing.WeightAttribute(.Normal) }
+    drawing.AttributeOf(.Weight(weight))
+}
+
+fn textLayoutSmallCaps(s CharStyle) drawing.Attribute {
+    var font = TextLayoutFont(s).Description()
+    font.SetSmallCaps(true)
+    drawing.AttributeOf(.FontDesc(font.ToString()))
+}
+
+fn TextLayoutPut(list drawing.TextAttributes, a drawing.Attribute, start u32, end u32) void {
+    var a2 = a.Clone()
+    a2.SetStart(start)
+    a2.SetEnd(end)
+    list.Insert(a2)
+}
+
+fn TextLayoutStyleAttrs(list drawing.TextAttributes, s CharStyle, start u32, end u32, baseStyle bool) void {
+    if !baseStyle {
+        TextLayoutPut(list, drawing.FontAttribute(TextLayoutFont(s)), start, end)
+    }
+    TextLayoutPut(list, textLayoutWeight(s), start, end)
+    if s.Tracking() != 0.0 {
+        TextLayoutPut(list, drawing.LetterSpacingAttribute(values.IntOfF64(s.Tracking() / 1000.0 * s.Size() * f64.From(1024))), start, end)
+    }
+    if s.Baseline() != 0.0 {
+        TextLayoutPut(list, drawing.RiseAttribute(values.IntOfF64(s.Baseline() * f64.From(1024))), start, end)
+    }
+    if s.Underline() {
+        TextLayoutPut(list, drawing.UnderlineAttribute("single"), start, end)
+    }
+    if s.Strike() {
+        TextLayoutPut(list, drawing.StrikeAttribute(true), start, end)
+    }
+    if s.Features() != "" {
+        TextLayoutPut(list, drawing.FeaturesAttribute(s.Features()), start, end)
+    }
+    if s.Caps() == "small" {
+        TextLayoutPut(list, textLayoutSmallCaps(s), start, end)
+        TextLayoutPut(list, textLayoutWeight(s), start, end)
+    }
+    if s.Caps() == "all" {
+        TextLayoutPut(list, typeset.TransformAttribute("uppercase"), start, end)
+    }
+    if s.Language() != "" {
+        TextLayoutPut(list, drawing.LanguageAttribute(s.Language()), start, end)
+    }
+}
+
+fn TextLayoutMakeLayout(cr sit.Canvas, node TextNode, text String, offset i32) typeset.Paragraph {
+    const layout = typeset.NewParagraph(false)
+    layout.SetFont(TextLayoutFont(node.Style()))
+    layout.SetText(text)
+    const list = drawing.NewTextAttributes()
+    TextLayoutStyleAttrs(list, node.Style(), 0, 4294967295, true)
+    if node.Para().Hyphenate() {
+        const h = drawing.HyphensAttribute(true)
+        list.Insert(h)
+    }
+    for r in node.Runs().Items() {
+        const s = r.Start() - offset
+        const e = r.End() - offset
+        if e <= 0 || s >= cells.Length(text) continue
+        TextLayoutStyleAttrs(list, r.Style(), values.UintOfI32(numeric.MaxInt(0, s)), values.UintOfI32(numeric.MinInt(e, cells.Length(text))), false)
+    }
+    layout.SetAttributes(list)
+    return layout
+}
+
+fn TextLayoutColorAt(node TextNode, index i32) Ink {
+    var c = node.Style().Color()
+    for r in node.Runs().Items() {
+        if index >= r.Start() && index < r.End() && !r.Style().Color().IsNull() {
+            c = r.Style().Color()
+        }
+    }
+    return c
+}
+
+fn TextLayoutLineHeight(node TextNode, line typeset.ParagraphLine) f64 {
+    var ink = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    const extents = line.Extents()
+    ink = extents.Ink
+    logical = extents.Logical
+    const natural = f64.From(logical.Height) / f64.From(1024)
+    if node.Style().Leading() > 0.0 return node.Style().Leading()
+    return numeric.Max(natural, node.Style().Size() * 1.2)
+}
+
+fn TextLayoutKey(node TextNode) String {
+    const b = cells.NewWriter()
+    b.Append(node.Text())
+    b.Append("|" + node.Mode() + "|" + node.Style().Family() + "|" + values.General(node.Style().Size(), 6) + "|" + format.I32(node.Style().Weight()) + "|" + format.I32(1 if node.Style().Italic() else 0) + "|" + values.General(node.Style().Tracking(), 6) + "|" + values.General(node.Style().Leading(), 6) + "|" + values.General(node.Style().Baseline(), 6) + "|" + values.General(node.Style().Hscale(), 6) + "|" + values.General(node.Style().Vscale(), 6) + "|" + format.I32(1 if node.Style().Underline() else 0) + "|" + format.I32(1 if node.Style().Strike() else 0) + "|" + node.Style().Caps() + "|" + node.Style().Features() + "|" + node.Style().Language() + "|")
+    b.Append(node.Para().Align() + "|" + values.General(node.Para().IndentFirst(), 6) + "|" + values.General(node.Para().IndentLeft(), 6) + "|" + values.General(node.Para().IndentRight(), 6) + "|" + values.General(node.Para().SpaceBefore(), 6) + "|" + values.General(node.Para().SpaceAfter(), 6) + "|" + format.I32(1 if node.Para().Hyphenate() else 0) + "|")
+    b.Append(values.General(node.Matrix().Xx, 6) + "," + values.General(node.Matrix().Yx, 6) + "," + values.General(node.Matrix().Xy, 6) + "," + values.General(node.Matrix().Yy, 6) + "," + values.General(node.Matrix().X0, 6) + "," + values.General(node.Matrix().Y0, 6) + "|")
+    for r in node.Runs().Items() {
+        b.Append(format.I32(r.Start()) + "-" + format.I32(r.End()) + ":" + r.Style().Family() + "," + values.General(r.Style().Size(), 6) + "," + format.I32(r.Style().Weight()) + "," + format.I32(1 if r.Style().Italic() else 0) + "," + values.General(r.Style().Tracking(), 6) + "," + values.General(r.Style().Baseline(), 6) + "," + (r.Style().Color().ToHex() if !r.Style().Color().IsNull() else "") + "," + r.Style().Features() + ";")
+    }
+    if !node.Area().IsNull() {
+        b.Append(node.Area().ToSvg(3))
+    }
+    if !node.OnPath().IsNull() {
+        b.Append(node.OnPath().ToSvg(3))
+    }
+    b.Append("|" + values.General(node.PathOffset(), 6) + "|" + format.I32(1 if node.PathFlip() else 0) + "|" + node.ThreadNext() + "|" + format.I32(node.Columns()) + "|" + values.General(node.Gutter(), 6) + "|" + values.General(node.Inset(), 6))
+    if !node.Style().Color().IsNull() {
+        b.Append(node.Style().Color().ToHex())
+    }
+    return b.Text()
+}
+
+fn TextLayoutInvalidate() void {
+    if !TextLayoutCache().IsNull() {
+        TextLayoutCache().Clear()
+    }
+}
+
+fn TextLayoutParts(node TextNode) cells.List<TextPart> {
+    if TextLayoutCache().IsNull() {
+        SetTextLayoutCache(cells.TextMap<cells.List<TextPart>>(fn(value cells.List<TextPart>) cells.List<TextPart> { value.Clone() }))
+    }
+    const k = TextLayoutKey(node) + "#" + TextLayoutChainKey(node)
+    if TextLayoutCache().Has(k) return values.ValueOr<cells.List<TextPart>>(TextLayoutCache().Get(k), cells.NullList<TextPart>())
+    const result = TextLayoutBuild(node)
+    if TextLayoutCache().Size() > 400 {
+        TextLayoutCache().Clear()
+    }
+    TextLayoutCache().Set(strings.Copy(k), result.Clone())
+    return result
+}
+
+fn TextLayoutChainKey(node TextNode) String {
+    const head = TextLayoutChainHead(node)
+    if head.Same(node) && node.ThreadNext() == "" return ""
+    const b = cells.NewWriter()
+    var cur = head.Clone()
+    var guard = 0
+    while true {
+        var holds = !cur.IsNull()
+        if holds {
+            const before = guard
+            guard += 1
+            holds = before < 64
+        }
+        if !holds break
+        b.Append(TextLayoutKey(cur))
+        cur = TextLayoutNextInChain(cur)
+    }
+    return platform.ComputeForText(platform.ChecksumType.Md5, b.Text())
+}
+
+fn TextLayoutNextInChain(node TextNode) TextNode {
+    const document = node.base.Document()
+    if node.ThreadNext() == "" || document.IsNull() return NoTextNode()
+    return document.Find(node.ThreadNext()).AsTextNode()
+}
+
+fn TextLayoutChainHead(node TextNode) TextNode {
+    const document = node.base.Document()
+    if document.IsNull() || !document.HasThreads() return node.Clone()
+    var cur = node.Clone()
+    var guard = 0
+    var moved = true
+    while true {
+        var holds = moved
+        if holds {
+            const before = guard
+            guard += 1
+            holds = before < 64
+        }
+        if !holds break
+        moved = false
+        for n in document.AllNodes().Items() {
+            const t = n.AsTextNode()
+            if !t.IsNull() && t.ThreadNext() == cur.base.IdValue() && !t.Same(node) {
+                cur = t.Clone()
+                moved = true
+                break
+            }
+        }
+    }
+    return cur
+}
+
+fn TextLayoutCapture(cr sit.Canvas) shapes.PathData {
+    const p = shapes.NewPathData()
+    var path = cr.CopyPath()
+    var index = 0
+    while index < path.Count() {
+        const element = path.At(index)
+        const at = element.Points
+        match element.Kind {
+            MoveTo: p.MoveTo(at[0], at[1])
+            LineTo: p.LineTo(at[0], at[1])
+            CurveTo: p.CurveTo(at[0], at[1], at[2], at[3], at[4], at[5])
+            ClosePath: p.Close()
+        }
+        index += 1
+    }
+    cr.NewPath()
+    return p
+}
+
+fn TextLayoutAddPart(parts cells.List<TextPart>, p shapes.PathData, color Ink) void {
+    if p.IsEmpty() return
+    for part in parts.Items() {
+        if part.Color().IsNull() && color.IsNull() || !part.Color().IsNull() && !color.IsNull() && part.Color().SameValue(color) {
+            part.Path().Append(p)
+            return
+        }
+    }
+    parts.Add(NewTextPart(p, color))
+}
+
+/// Position and thickness of the underline and of the strikethrough of the font of a node.
+fn textLayoutDecoration(node TextNode) [4]f64 {
+    const sample = typeset.NewParagraph(false)
+    sample.SetFont(TextLayoutFont(node.Style()))
+    sample.SetText("x")
+    const list = drawing.NewTextAttributes()
+    TextLayoutPut(list, textLayoutWeight(node.Style()), 0, 4294967295)
+    sample.SetAttributes(list)
+    const runs = sample.Line(0).Runs()
+    if runs.Size() == 0 return [0.0, 0.0, 0.0, 0.0]
+    const run = runs.At(0)
+    [run.UnderlinePosition, run.UnderlineThickness, run.StrikethroughPosition, run.StrikethroughThickness]
+}
+
+fn TextLayoutLinePaths(cr sit.Canvas, node TextNode, line typeset.ParagraphLine, x f64, y f64, offset i32, parts cells.List<TextPart>, m sit.Matrix) void {
+    var colored = node.Runs().Size() > 0
+    for r in node.Runs().Items() {
+        if !r.Style().Color().IsNull() {
+            colored = true
+        }
+    }
+    if !colored {
+        cr.Save()
+        cr.SetMatrix(m)
+        cr.MoveTo(x, y)
+        line.Path(cr)
+        cr.Restore()
+        TextLayoutAddPart(parts, TextLayoutCaptureTransformed(cr), node.Style().Color())
+        return
+    }
+    const runs = line.Runs()
+    for position in range(0, runs.Size(), 1) {
+        const c = TextLayoutColorAt(node, offset + runs.At(position).Offset)
+        cr.Save()
+        cr.SetMatrix(m)
+        cr.MoveTo(x, y)
+        line.RunPath(cr, position)
+        cr.Restore()
+        TextLayoutAddPart(parts, TextLayoutCaptureTransformed(cr), c)
+    }
+    var ink = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    const extents = line.Extents()
+    ink = extents.Ink
+    logical = extents.Logical
+    if node.Style().Underline() || node.Style().Strike() {
+        const lines = textLayoutDecoration(node)
+        const w = f64.From(logical.Width) / f64.From(1024)
+        if node.Style().Underline() {
+            const pos = lines[0]
+            const th = numeric.Max(lines[1], 0.5)
+            const p = shapes.NewPathDataRect(x, y - pos, w, th)
+            p.Transform(m)
+            TextLayoutAddPart(parts, p, node.Style().Color())
+        }
+        if node.Style().Strike() {
+            const pos = lines[2]
+            const th = numeric.Max(lines[3], 0.5)
+            const p = shapes.NewPathDataRect(x, y - pos, w, th)
+            p.Transform(m)
+            TextLayoutAddPart(parts, p, node.Style().Color())
+        }
+    }
+}
+
+fn TextLayoutCaptureTransformed(cr sit.Canvas) shapes.PathData {
+    return TextLayoutCapture(cr)
+}
+
+fn TextLayoutLocalMatrix(node TextNode) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    m.Scale(node.Style().Hscale(), node.Style().Vscale())
+    return TransformsMultiply(m, node.Matrix())
+}
+
+fn TextLayoutBuild(node TextNode) cells.List<TextPart> {
+    const cr = TextLayoutContext()
+    cr.IdentityMatrix()
+    cr.NewPath()
+    const parts = cells.Handles<TextPart>()
+    if node.Mode() == "path" && !node.OnPath().IsNull() {
+        TextLayoutBuildOnPath(cr, node, parts)
+        return parts
+    }
+    if node.Mode() == "area" && !node.Area().IsNull() {
+        const head = TextLayoutChainHead(node)
+        var start = 0
+        var cur = head.Clone()
+        var guard = 0
+        while true {
+            var holds = !cur.IsNull()
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 64
+            }
+            if !holds break
+            const frameParts = cells.Handles<TextPart>()
+            const end = TextLayoutLayoutArea(cr, cur, head, start, parts.Clone() if cur.Same(node) else frameParts.Clone(), cells.NullList<TextLine>())
+            if cur.Same(node) break
+            start = end
+            cur = TextLayoutNextInChain(cur)
+        }
+        return parts
+    }
+    const layout = TextLayoutMakeLayout(cr, node, node.Text(), 0)
+    const m = TextLayoutLocalMatrix(node)
+    var y = 0.0
+    var first = true
+    const lines = layout.LineCount()
+    var fullInk = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    var fullLogical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    const extents = layout.Extents()
+    fullInk = extents.Ink
+    fullLogical = extents.Logical
+    for i in range(0, lines, 1) {
+        const line = layout.Line(i)
+        var ink = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+        var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+        const extents2 = line.Extents()
+        ink = extents2.Ink
+        logical = extents2.Logical
+        const lw = f64.From(logical.Width) / f64.From(1024)
+        if !first {
+            y += TextLayoutLineHeight(node, line)
+        }
+        first = false
+        var x = 0.0
+        if node.Para().Align() == "center" {
+            x = -lw / 2.0
+        } else {
+            if node.Para().Align() == "right" {
+                x = -lw
+            }
+        }
+        TextLayoutLinePaths(cr, node, line, x, y, 0, parts, m)
+    }
+    return parts
+}
+
+fn TextLayoutSpans(area shapes.PathData, y0 f64, y1 f64) cells.List<f64> {
+    const result = cells.Reals()
+    const a = TextLayoutScan(area, y0 + (y1 - y0) * 0.15)
+    const b = TextLayoutScan(area, y0 + (y1 - y0) * 0.85)
+    var i = 0
+    while i + 1 < a.Size() {
+        var j = 0
+        while j + 1 < b.Size() {
+            const l = numeric.Max(a.At(i), b.At(j))
+            const r = numeric.Min(a.At(i + 1), b.At(j + 1))
+            if r - l > 1.0 {
+                result.Add(l)
+                result.Add(r)
+            }
+            j += 2
+        }
+        i += 2
+    }
+    return result
+}
+
+fn TextLayoutScan(area shapes.PathData, y f64) cells.List<f64> {
+    const hits = cells.Reals()
+    for poly in area.Flatten(0.5).Items() {
+        const pts = poly.Pts().Copy()
+        for i in range(0, pts.Size(), 1) {
+            const p = pts.At(i)
+            const q = pts.At((i + 1) % pts.Size())
+            if p.Y <= y && q.Y > y || q.Y <= y && p.Y > y {
+                hits.Add(p.X + (y - p.Y) * (q.X - p.X) / (q.Y - p.Y))
+            }
+        }
+    }
+    hits.Sort(fn(x f64, z f64) i32 {
+        -1 if x < z else (1 if x > z else 0)
+    })
+    return hits
+}
+
+fn TextLayoutLayoutArea(cr sit.Canvas, frame TextNode, head TextNode, start i32, parts cells.List<TextPart>, lines cells.List<TextLine>) i32 {
+    const text = head.Text()
+    if start >= cells.Length(text) return cells.Length(text)
+    const box = frame.Area().Bounds()
+    const cols = numeric.MaxInt(1, frame.Columns())
+    const colw = (box.W - frame.Gutter() * f64.From(cols - 1)) / f64.From(cols)
+    var pos = start
+    var paraStart = start == 0 || cells.ByteAt(text, start - 1) == 10
+    const m = sit.IdentityMatrix()
+    var c = 0
+    while c < cols && pos < cells.Length(text) {
+        const cx0 = box.X + f64.From(c) * (colw + frame.Gutter()) + frame.Inset()
+        const cx1 = cx0 + colw - frame.Inset() * 2.0
+        var y = box.Y + frame.Inset()
+        if paraStart {
+            y += head.Para().SpaceBefore()
+        }
+        var guard = 0
+        while true {
+            var holds = pos < cells.Length(text)
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 5000
+            }
+            if !holds break
+            const lh = head.Style().Leading() if head.Style().Leading() > 0.0 else head.Style().Size() * 1.2
+            if y + lh > box.Y + box.H - frame.Inset() + 0.01 break
+            const sp = TextLayoutSpans(frame.Area(), y, y + lh)
+            var l = values.Gap()
+            var r = values.Gap()
+            var i = 0
+            while i + 1 < sp.Size() {
+                const a = numeric.Max(sp.At(i), cx0)
+                const b = numeric.Min(sp.At(i + 1), cx1)
+                if b - a > head.Style().Size() {
+                    l = a
+                    r = b
+                    break
+                }
+                i += 2
+            }
+            if numeric.IsNaN(l) {
+                y += lh / 2.0
+                continue
+            }
+            const indentL = head.Para().IndentLeft() + (head.Para().IndentFirst() if paraStart else 0.0)
+            const width = r - l - indentL - head.Para().IndentRight()
+            if width < 4.0 {
+                y += lh
+                continue
+            }
+            const rest = cells.Substring(text, pos, -1)
+            const layout = TextLayoutMakeLayout(cr, head, rest, pos)
+            layout.SetWidth(values.IntOfF64(width * f64.From(1024)))
+            layout.SetWrap(sit.WrapMode.WordChar)
+            var line = layout.Line(0)
+            const consumed = line.StartIndex() + line.Length()
+            const endsPara = consumed < cells.Length(rest) && cells.ByteAt(rest, consumed) == 10
+            const lastLine = consumed >= cells.Length(rest) || endsPara
+            if head.Para().Align() == "justify" && !lastLine {
+                layout.SetJustify(true)
+                line = layout.Line(0)
+            }
+            const actual = TextLayoutLineHeight(head, line)
+            var ink = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+            var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+            const extents = line.Extents()
+            ink = extents.Ink
+            logical = extents.Logical
+            const lw = f64.From(logical.Width) / f64.From(1024)
+            var x = l + indentL
+            if head.Para().Align() == "center" {
+                x += (width - lw) / 2.0
+            } else {
+                if head.Para().Align() == "right" {
+                    x += width - lw
+                }
+            }
+            const baseline = y + f64.From(layout.Baseline(0)) / f64.From(1024)
+            if !parts.IsNull() {
+                TextLayoutLinePaths(cr, head, line, x, baseline, pos, parts, m)
+            }
+            if !lines.IsNull() {
+                lines.Add(NewTextLine(pos, consumed, x, baseline, lw))
+            }
+            y += actual
+            pos += consumed
+            paraStart = false
+            if endsPara {
+                pos += 1
+                y += head.Para().SpaceAfter() + head.Para().SpaceBefore()
+                paraStart = true
+            }
+            if consumed == 0 && !endsPara break
+        }
+        c += 1
+    }
+    return pos
+}
+
+fn TextLayoutFrameInfo(node TextNode) TextFrame {
+    const info = NewTextFrame()
+    const cr = TextLayoutContext()
+    if node.Mode() != "area" || node.Area().IsNull() {
+        info.SetStart(0)
+        info.SetEnd(cells.Length(node.Text()))
+        return info
+    }
+    const head = TextLayoutChainHead(node)
+    var start = 0
+    var cur = head.Clone()
+    var guard = 0
+    while true {
+        var holds = !cur.IsNull()
+        if holds {
+            const before = guard
+            guard += 1
+            holds = before < 64
+        }
+        if !holds break
+        const end = TextLayoutLayoutArea(cr, cur, head, start, cells.NullList<TextPart>(), cells.NullList<TextLine>())
+        if cur.Same(node) {
+            info.SetStart(start)
+            info.SetEnd(end)
+            info.SetOverflow(end < cells.Length(head.Text()) && TextLayoutNextInChain(cur).IsNull())
+            return info
+        }
+        start = end
+        cur = TextLayoutNextInChain(cur)
+    }
+    return info
+}
+
+fn TextLayoutBuildOnPath(cr sit.Canvas, node TextNode, parts cells.List<TextPart>) void {
+    const path = shapes.PathOpsReversed(node.OnPath()) if node.PathFlip() else node.OnPath()
+    const total = shapes.PathOpsLength(path)
+    const layout = TextLayoutMakeLayout(cr, node, values.Replaced(node.Text(), "\n", " "), 0)
+    var ink = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    const extents = layout.Extents()
+    ink = extents.Ink
+    logical = extents.Logical
+    const width = f64.From(logical.Width) / f64.From(1024)
+    const baseline = f64.From(layout.Baseline(0)) / f64.From(1024)
+    var start = node.PathOffset()
+    if node.Para().Align() == "center" {
+        start += (total - width) / 2.0
+    } else {
+        if node.Para().Align() == "right" {
+            start += total - width
+        }
+    }
+    const line = layout.Line(0)
+    const text = values.Replaced(node.Text(), "\n", " ")
+    var following = 0
+    while following < cells.Length(text) {
+        const idx = following
+        following = cells.CharOffset(text, cells.CharCount(cells.Substring(text, 0, idx)) + 1)
+        const near = f64.From(line.IndexToX(idx, false)) / 1024.0
+        const far = f64.From(line.IndexToX(idx, true)) / 1024.0
+        const cx = numeric.Min(near, far)
+        const cw = numeric.Abs(far - near)
+        const ch = cells.CharAt(text, idx)
+        if ch == 32 continue
+        const d = start + cx + cw / 2.0
+        if d < 0.0 || d > total continue
+        var p = shapes.ZeroPoint()
+        var angle = 0.0
+        discard shapes.PathOpsPointAt(path, d, &p, &angle)
+        const single = TextLayoutMakeLayout(cr, node, cells.Substring(text, idx, following - idx), idx)
+        var m = sit.IdentityMatrix()
+        m.Translate(p.X, p.Y)
+        m.Rotate(angle)
+        cr.Save()
+        cr.SetMatrix(m)
+        cr.MoveTo(-cw / 2.0, -baseline)
+        single.Path(cr)
+        cr.Restore()
+        TextLayoutAddPart(parts, TextLayoutCapture(cr), TextLayoutColorAt(node, idx))
+    }
+}
+
+fn TextLayoutLines(node TextNode) cells.List<TextLine> {
+    const result = cells.Handles<TextLine>()
+    const cr = TextLayoutContext()
+    if node.Mode() == "area" && !node.Area().IsNull() {
+        const head = TextLayoutChainHead(node)
+        var start = 0
+        var cur = head.Clone()
+        var guard = 0
+        while true {
+            var holds = !cur.IsNull()
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 64
+            }
+            if !holds break
+            const end = TextLayoutLayoutArea(cr, cur, head, start, cells.NullList<TextPart>(), result.Clone() if cur.Same(node) else cells.NullList<TextLine>())
+            if cur.Same(node) break
+            start = end
+            cur = TextLayoutNextInChain(cur)
+        }
+        return result
+    }
+    const layout = TextLayoutMakeLayout(cr, node, node.Text(), 0)
+    var y = 0.0
+    var i = 0
+    while i < layout.LineCount() {
+        const line = layout.Line(i)
+        var ink = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+        var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+        const extents = line.Extents()
+        ink = extents.Ink
+        logical = extents.Logical
+        const lw = f64.From(logical.Width) / f64.From(1024)
+        if i > 0 {
+            y += TextLayoutLineHeight(node, line)
+        }
+        var x = 0.0
+        if node.Para().Align() == "center" {
+            x = -lw / 2.0
+        } else {
+            if node.Para().Align() == "right" {
+                x = -lw
+            }
+        }
+        result.Add(NewTextLine(line.StartIndex(), line.Length(), x, y, lw))
+        i += 1
+    }
+    return result
+}
+
+fn TextLayoutToPath(node TextNode) shapes.PathData {
+    const all = shapes.NewPathData()
+    for p in TextLayoutParts(node).Items() {
+        all.Append(p.Path())
+    }
+    return all
+}
+
+fn TextLayoutBounds(node TextNode) shapes.Rect {
+    if node.Mode() == "area" && !node.Area().IsNull() return node.Area().Bounds()
+    const p = TextLayoutToPath(node)
+    if p.IsEmpty() {
+        const x = node.Matrix().X0
+        const y = node.Matrix().Y0
+        return shapes.NewRect(x, y - node.Style().Size(), 1.0, node.Style().Size())
+    }
+    return p.Bounds()
+}
+
+fn TextLayoutLineBox(node TextNode) shapes.Rect {
+    const cr = TextLayoutContext()
+    const layout = TextLayoutMakeLayout(cr, node, " " if node.Text() == "" else node.Text(), 0)
+    var ink = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    var logical = sit.RectangleInt { X = 0 Y = 0 Width = 0 Height = 0 }
+    const extents = layout.Extents()
+    ink = extents.Ink
+    logical = extents.Logical
+    const w = f64.From(logical.Width) / f64.From(1024)
+    const h = f64.From(logical.Height) / f64.From(1024)
+    const baseline = f64.From(layout.Baseline(0)) / f64.From(1024)
+    var x = 0.0
+    if node.Para().Align() == "center" {
+        x = -w / 2.0
+    } else {
+        if node.Para().Align() == "right" {
+            x = -w
+        }
+    }
+    return TransformsRectBounds(shapes.NewRect(x, -baseline, numeric.Max(w, 2.0), h), TextLayoutLocalMatrix(node))
+}

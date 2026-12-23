@@ -1,0 +1,309 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import std.format
+
+struct pathEditData {
+    made bool
+}
+
+struct PathEdit implements cells.Handle<PathEdit> {
+    cell cells.Cell<pathEditData>
+
+    fn Clone(self) PathEdit { PathEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other PathEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPathEdit() PathEdit { PathEdit { cell = cells.NullCell<pathEditData>() } }
+
+fn pathEditFields() pathEditData {
+
+    pathEditData {
+        made = true
+    }
+}
+
+fn freshPathEdit() PathEdit {
+
+    PathEdit { cell = cells.NewCell(pathEditFields()) }
+}
+
+fn NewPathEdit() PathEdit {
+    const made = freshPathEdit()
+    made
+}
+
+fn PathEditDetachLive(pn PathNode) void {
+    if !pn.Live().IsNull() {
+        pn.SetLive(NoLiveShape())
+    }
+    if pn.Corners().Size() > 0 {
+        pn.SetPath(pn.RenderPath())
+        pn.Corners().Clear()
+        pn.CornerKinds().Clear()
+    }
+}
+
+fn PathEditAliasOf(path shapes.PathData, anchor i32) i32 {
+    var first = anchor
+    while first > 0 && path.Segs().At(first).Kind() != shapes.SegKind.Move {
+        first -= 1
+    }
+    var end = first + 1
+    while end < path.Segs().Size() && path.Segs().At(end).Kind() != shapes.SegKind.Move && path.Segs().At(end).Kind() != shapes.SegKind.Close {
+        end += 1
+    }
+    if end >= path.Segs().Size() || path.Segs().At(end).Kind() != shapes.SegKind.Close return -1
+    const last = end - 1
+    if last == first return -1
+    if shapes.NewPoint(path.Segs().At(first).X(), path.Segs().At(first).Y()).Distance(shapes.NewPoint(path.Segs().At(last).X(), path.Segs().At(last).Y())) > 1e-6 return -1
+    if anchor == first return last
+    if anchor == last return first
+    -1
+}
+
+fn PathEditMoveAnchors(pn PathNode, set cells.List<i32>, dx f64, dy f64) void {
+    PathEditDetachLive(pn)
+    const path = pn.Path()
+    const moved = cells.IntSet()
+    for a in set.Items() {
+        discard moved.Add(a)
+        const al = PathEditAliasOf(path, a)
+        if al >= 0 {
+            discard moved.Add(al)
+        }
+    }
+    const handled = cells.TextSet()
+    for a2 in moved.Keys().Items() {
+        if a2 < 0 || a2 >= path.Segs().Size() continue
+        const s = path.Segs().At(a2)
+        if s.Kind() == shapes.SegKind.Close continue
+        s.SetX(s.X() + dx)
+        s.SetY(s.Y() + dy)
+        if s.Kind() == shapes.SegKind.Curve && handled.Add(format.I32(a2) + ".2") {
+            s.SetX2(s.X2() + dx)
+            s.SetY2(s.Y2() + dy)
+        }
+        if a2 + 1 < path.Segs().Size() && path.Segs().At(a2 + 1).Kind() == shapes.SegKind.Curve && handled.Add(format.I32(a2 + 1) + ".1") {
+            const held = path.Segs().At(a2 + 1)
+            held.SetX1(held.X1() + dx)
+            const held2 = path.Segs().At(a2 + 1)
+            held2.SetY1(held2.Y1() + dy)
+        }
+    }
+}
+
+fn PathEditHandlePoint(path shapes.PathData, seg i32, which i32, &x f64, &y f64) void {
+    const s = path.Segs().At(seg)
+    if which == 1 {
+        x = s.X1()
+        y = s.Y1()
+    } else {
+        x = s.X2()
+        y = s.Y2()
+    }
+}
+
+fn PathEditMoveHandle(pn PathNode, seg i32, which i32, to shapes.Point, independent bool) void {
+    PathEditDetachLive(pn)
+    const path = pn.Path()
+    if seg < 0 || seg >= path.Segs().Size() || path.Segs().At(seg).Kind() != shapes.SegKind.Curve return
+    const s = path.Segs().At(seg)
+    const anchor = seg - 1 if which == 1 else seg
+    if anchor < 0 return
+    const node = shapes.NewPoint(path.Segs().At(anchor).X(), path.Segs().At(anchor).Y())
+    if which == 1 {
+        s.SetX1(to.X)
+        s.SetY1(to.Y)
+    } else {
+        s.SetX2(to.X)
+        s.SetY2(to.Y)
+    }
+    const mode = pn.ModeAt(anchor)
+    if independent {
+        pn.Modes().Set(anchor, HandleMode.Corner.Value())
+        return
+    }
+    if mode == HandleMode.Corner return
+    var inc = 0
+    var outg = 0
+    shapes.PathOpsPrevNext(path, anchor, &inc, &outg)
+    const opposite = inc if which == 1 else outg
+    if opposite < 0 || opposite >= path.Segs().Size() || path.Segs().At(opposite).Kind() != shapes.SegKind.Curve return
+    const o = path.Segs().At(opposite)
+    const dx = to.X - node.X
+    const dy = to.Y - node.Y
+    const len = numeric.Hypot(dx, dy)
+    if len < 1e-9 return
+    const ox = o.X2() if which == 1 else o.X1()
+    const oy = o.Y2() if which == 1 else o.Y1()
+    const olen = numeric.Hypot(ox - node.X, oy - node.Y)
+    if mode == HandleMode.Auto {
+        const cross = (ox - node.X) * dy - (oy - node.Y) * dx
+        const dot = (ox - node.X) * dx + (oy - node.Y) * dy
+        if olen < 1e-9 || dot > 0.0 || numeric.Abs(cross) > olen * len * 0.15 return
+    }
+    const k = 1.0 if mode == HandleMode.Symmetric else olen / len
+    const nx = node.X - dx * k
+    const ny = node.Y - dy * k
+    if which == 1 {
+        o.SetX2(nx)
+        o.SetY2(ny)
+    } else {
+        o.SetX1(nx)
+        o.SetY1(ny)
+    }
+}
+
+fn PathEditConvertAnchor(pn PathNode, anchor i32) void {
+    PathEditDetachLive(pn)
+    const path = pn.Path()
+    var inc = 0
+    var outg = 0
+    shapes.PathOpsPrevNext(path, anchor, &inc, &outg)
+    const node = shapes.NewPoint(path.Segs().At(anchor).X(), path.Segs().At(anchor).Y())
+    var hasHandles = false
+    if inc >= 0 && path.Segs().At(inc).Kind() == shapes.SegKind.Curve && shapes.NewPoint(path.Segs().At(inc).X2(), path.Segs().At(inc).Y2()).Distance(node) > 0.01 {
+        hasHandles = true
+    }
+    if outg >= 0 && path.Segs().At(outg).Kind() == shapes.SegKind.Curve && shapes.NewPoint(path.Segs().At(outg).X1(), path.Segs().At(outg).Y1()).Distance(node) > 0.01 {
+        hasHandles = true
+    }
+    if hasHandles {
+        if inc >= 0 && path.Segs().At(inc).Kind() == shapes.SegKind.Curve {
+            path.Segs().At(inc).SetX2(node.X)
+            path.Segs().At(inc).SetY2(node.Y)
+        }
+        if outg >= 0 && path.Segs().At(outg).Kind() == shapes.SegKind.Curve {
+            path.Segs().At(outg).SetX1(node.X)
+            path.Segs().At(outg).SetY1(node.Y)
+        }
+        pn.Modes().Set(anchor, HandleMode.Corner.Value())
+        return
+    }
+    var prev = node
+    var next = node
+    if inc > 0 {
+        prev = shapes.NewPoint(path.Segs().At(inc - 1).X(), path.Segs().At(inc - 1).Y())
+    }
+    if outg >= 0 {
+        next = shapes.NewPoint(path.Segs().At(outg).X(), path.Segs().At(outg).Y())
+    }
+    var tx = next.X - prev.X
+    var ty = next.Y - prev.Y
+    const tl = numeric.Hypot(tx, ty)
+    if tl < 1e-9 return
+    tx /= tl
+    ty /= tl
+    if inc >= 0 && path.Segs().At(inc).Kind() != shapes.SegKind.Close {
+        PathEditToCurve(path, inc)
+        const d = node.Distance(prev) / 3.0
+        path.Segs().At(inc).SetX2(node.X - tx * d)
+        path.Segs().At(inc).SetY2(node.Y - ty * d)
+    }
+    if outg >= 0 && path.Segs().At(outg).Kind() != shapes.SegKind.Close {
+        PathEditToCurve(path, outg)
+        const d = node.Distance(next) / 3.0
+        path.Segs().At(outg).SetX1(node.X + tx * d)
+        path.Segs().At(outg).SetY1(node.Y + ty * d)
+    }
+    pn.Modes().Set(anchor, HandleMode.Smooth.Value())
+}
+
+fn PathEditToCurve(path shapes.PathData, index i32) void {
+    const s = path.Segs().At(index)
+    if s.Kind() != shapes.SegKind.Line return
+    const start = shapes.NewPoint(path.Segs().At(index - 1).X(), path.Segs().At(index - 1).Y())
+    s.SetKind(shapes.SegKind.Curve)
+    s.SetX1(start.X + (s.X() - start.X) / 3.0)
+    s.SetY1(start.Y + (s.Y() - start.Y) / 3.0)
+    s.SetX2(start.X + (s.X() - start.X) * 2.0 / 3.0)
+    s.SetY2(start.Y + (s.Y() - start.Y) * 2.0 / 3.0)
+}
+
+fn PathEditHitHandle(c VectorCanvas, p shapes.Point, &node PathNode, &seg i32, &which i32) bool {
+    node = NoPathNode()
+    seg = -1
+    which = 0
+    const tol = c.Px(5.0)
+    const table = c.Anchors()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        const path = key.Path()
+        for a in entry.Keys().Items() {
+            var inc = 0
+            var outg = 0
+            shapes.PathOpsPrevNext(path, a, &inc, &outg)
+            if inc >= 0 && inc < path.Segs().Size() && path.Segs().At(inc).Kind() == shapes.SegKind.Curve && shapes.NewPoint(path.Segs().At(inc).X2(), path.Segs().At(inc).Y2()).Distance(p) < tol {
+                node = key.Clone()
+                seg = inc
+                which = 2
+                return true
+            }
+            if outg >= 0 && outg < path.Segs().Size() && path.Segs().At(outg).Kind() == shapes.SegKind.Curve && shapes.NewPoint(path.Segs().At(outg).X1(), path.Segs().At(outg).Y1()).Distance(p) < tol {
+                node = key.Clone()
+                seg = outg
+                which = 1
+                return true
+            }
+        }
+    }
+    false
+}
+
+fn PathEditHitAnchor(c VectorCanvas, nodes cells.List<PathNode>, p shapes.Point, &node PathNode, &index i32) bool {
+    node = NoPathNode()
+    index = -1
+    const tol = c.Px(5.0)
+    var best = tol
+    for pn in nodes.Items() {
+        for a in shapes.PathOpsAnchors(pn.Path()).Items() {
+            const d = shapes.NewPoint(pn.Path().Segs().At(a).X(), pn.Path().Segs().At(a).Y()).Distance(p)
+            if d < best {
+                best = d
+                node = pn.Clone()
+                index = a
+            }
+        }
+    }
+    !node.IsNull()
+}
+
+fn PathEditEditablePaths(c VectorCanvas) cells.List<PathNode> {
+    const list = cells.Handles<PathNode>()
+    for n in c.Selection().Items() {
+        PathEditCollect(n, list)
+    }
+    for k in c.Anchors().Keys().Items() {
+        if !list.Contains(k) {
+            list.Add(k.Clone())
+        }
+    }
+    list
+}
+
+fn PathEditCollect(n VectorNode, list cells.List<PathNode>) void {
+    const pn = n.AsPathNode()
+    if !pn.IsNull() {
+        list.Add(pn.Clone())
+        return
+    }
+    const g = n.AsGroupNode()
+    if !g.IsNull() && g.Generated(NoVectorDocument()).IsNull() {
+        for c in g.Children().Items() {
+            PathEditCollect(c, list)
+        }
+    }
+    if !g.IsNull() && g.base.IsBlendNode() {
+        for c in g.Children().Items() {
+            PathEditCollect(c, list)
+        }
+    }
+}

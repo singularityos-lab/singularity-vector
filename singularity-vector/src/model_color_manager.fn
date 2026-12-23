@@ -1,0 +1,129 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.values
+import std.text as strings
+
+extern c fn cmsOpen(profile String) u64 as vector_cms_open
+extern c fn cmsClose(handle u64) void as vector_cms_close
+extern c fn cmsHasProfile(handle u64) i32 as vector_cms_has_profile
+extern c fn cmsProfileData(handle u64) *const u8 as vector_cms_profile_data
+extern c fn cmsProfileSize(handle u64) u64 as vector_cms_profile_size
+extern c fn cmsRgbToCmyk(handle u64, r f64, g f64, b f64, &c f64, &m f64, &y f64, &k f64) void as vector_cms_rgb_to_cmyk
+extern c fn cmsCmykToRgb(handle u64, c f64, m f64, y f64, k f64, &r f64, &g f64, &b f64) void as vector_cms_cmyk_to_rgb
+extern c fn cmsProof(handle u64, data *u8, width i32, height i32) void as vector_cms_proof
+
+struct cmsHandle {
+    value u64
+
+    fn drop(&self) void { cmsClose(self.value) }
+}
+
+struct colorManagerData {
+    handle own cmsHandle
+    profilePath Option<String>
+}
+
+struct ColorManager implements cells.Handle<ColorManager> {
+    cell cells.Cell<colorManagerData>
+
+    fn Clone(self) ColorManager { ColorManager { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorManager) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn handle(self) u64 { cells.Read(self.cell, fn(data colorManagerData) u64 { data.handle.value }) }
+
+    fn ProfilePath(self) Option<String> { cells.Read(self.cell, fn(data colorManagerData) Option<String> { cells.CopyOption(data.profilePath) }) }
+
+    fn HasProfile(self) bool { cmsHasProfile(self.handle()) != 0 }
+
+    fn ProfileName(self) String {
+        const path = self.ProfilePath() else { return i18n.Tr("Built-in conversion") }
+        values.BaseName(path)
+    }
+
+    fn ProfileBytes(self) values.Octets {
+        if !self.HasProfile() return values.NoOctets()
+        const handle = self.handle()
+        const size = cmsProfileSize(handle)
+        if size == 0 return values.NoOctets()
+        // SAFETY: the profile stays in memory as long as its handle, which this manager holds.
+        unsafe {
+            return values.OctetsOfRaw(cmsProfileData(handle), size)
+        }
+    }
+
+    fn RgbToCmyk(self, r f64, g f64, b f64, &c f64, &m f64, &y f64, &k f64) void { cmsRgbToCmyk(self.handle(), r, g, b, &c, &m, &y, &k) }
+
+    fn CmykToRgb(self, c f64, m f64, y f64, k f64, &r f64, &g f64, &b f64) void { cmsCmykToRgb(self.handle(), c, m, y, k, &r, &g, &b) }
+
+    fn Proof(self, surface drawing.Picture) void {
+        const handle = self.handle()
+        surface.Surface().EditMemory(fn(memory *u8, width i32, height i32) void capture(handle) {
+            // SAFETY: the surface lends its rows for the time of the call.
+            unsafe {
+                cmsProof(handle, memory, width, height)
+            }
+        })
+    }
+}
+
+fn NoColorManager() ColorManager { ColorManager { cell = cells.NullCell<colorManagerData>() } }
+
+fn NewColorManager() ColorManager {
+    const profile = ColorManagerFindProfile()
+    const handle = cmsHandle { value = cmsOpen(cells.OrEmpty(profile)) }
+    ColorManager { cell = cells.NewCell(colorManagerData { handle = $handle profilePath = profile }) }
+}
+
+@threadlocal
+var colorManagerInstance ColorManager = NoColorManager()
+
+fn ColorManagerGetDefault() ColorManager {
+    if colorManagerInstance.With(fn(value ColorManager) bool { value.IsNull() }) {
+        const made = NewColorManager()
+        colorManagerInstance.Edit(fn(&value ColorManager) void capture(made) { value = made.Clone() })
+    }
+    colorManagerInstance.With(fn(value ColorManager) ColorManager { value.Clone() })
+}
+
+fn ColorManagerFindProfile() Option<String> {
+    const env = values.EnvironmentText("SINGULARITY_VECTOR_CMYK_PROFILE")
+    if !env.IsNone() && values.FileExists(cells.OrEmpty(env)) return env
+    var dirs = cells.Texts()
+    dirs.Add(values.JoinPath([values.UserDataDirectory(), "color", "icc"]))
+    for d in values.SystemDataDirectories().Items() {
+        dirs.Add(values.JoinPath([strings.Copy(d), "color", "icc"]))
+    }
+    var fallback Option<String> = .None
+    for d in dirs.Items() {
+        const found = colorManagerSearch(d, 0, &fallback)
+        if !found.IsNone() return found
+    }
+    fallback
+}
+
+fn colorManagerSearch(dir String, depth i32, &fallback Option<String>) Option<String> {
+    if depth > 3 return .None
+    const names = values.ListDirectory(dir) else { return .None }
+    for name in names.Items() {
+        const path = values.JoinPath([strings.Copy(dir), strings.Copy(name)])
+        if values.IsDirectory(path) {
+            const found = colorManagerSearch(path, depth + 1, &fallback)
+            if !found.IsNone() return found
+            continue
+        }
+        const l = values.Down(name)
+        if !strings.EndsWith(l, ".icc") && !strings.EndsWith(l, ".icm") continue
+        if !strings.Contains(l, "cmyk") && !strings.Contains(l, "fogra") && !strings.Contains(l, "swop") && !strings.Contains(l, "coated") && !strings.Contains(l, "gracol") continue
+        if strings.Contains(l, "fogra39") || strings.Contains(l, "coated") return .Some(path)
+        if fallback.IsNone() { fallback = .Some(path) }
+    }
+    .None
+}

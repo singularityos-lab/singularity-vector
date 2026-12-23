@@ -1,0 +1,493 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct entityData {
+    typeValue String
+    codes cells.List<i32>
+    values cells.List<String>
+}
+
+struct Entity implements cells.Handle<Entity> {
+    cell cells.Cell<entityData>
+
+    fn Clone(self) Entity { Entity { cell = self.cell.Clone() } }
+
+    fn Same(self, other Entity) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Type(self) String { cells.Read(self.cell, fn(data entityData) String { strings.Copy(data.typeValue) }) }
+
+    fn SetType(self, value String) void { self.cell.Edit(fn(&data entityData) void capture(value) { data.typeValue = strings.Copy(value) }) }
+
+    fn Codes(self) cells.List<i32> { cells.Read(self.cell, fn(data entityData) cells.List<i32> { data.codes.Clone() }) }
+
+    fn SetCodes(self, value cells.List<i32>) void { self.cell.Edit(fn(&data entityData) void capture(value) { data.codes = value.Clone() }) }
+
+    fn Values(self) cells.List<String> { cells.Read(self.cell, fn(data entityData) cells.List<String> { data.values.Clone() }) }
+
+    fn SetValues(self, value cells.List<String>) void { self.cell.Edit(fn(&data entityData) void capture(value) { data.values = value.Clone() }) }
+
+    fn Num(self, code i32, fallback f64) f64 {
+        for i in range(0, self.Codes().Size(), 1) {
+            if self.Codes().At(i) == code return values.ParseReal(self.Values().At(i))
+        }
+        return fallback
+    }
+
+    fn Str(self, code i32, fallback String) String {
+        for i in range(0, self.Codes().Size(), 1) {
+            if self.Codes().At(i) == code return self.Values().At(i)
+        }
+        return strings.Copy(fallback)
+    }
+
+    fn All(self, code i32) cells.List<f64> {
+        var r = cells.Reals()
+        for i in range(0, self.Codes().Size(), 1) {
+            if self.Codes().At(i) == code {
+                r.Add(values.ParseReal(self.Values().At(i)))
+            }
+        }
+        return r.Copy()
+    }
+}
+
+fn NoEntity() Entity { Entity { cell = cells.NullCell<entityData>() } }
+
+fn entityFields() entityData {
+
+    entityData {
+        typeValue = ""
+        codes = cells.Ints()
+        values = cells.Texts()
+    }
+}
+
+fn freshEntity() Entity {
+
+    Entity { cell = cells.NewCell(entityFields()) }
+}
+
+fn NewEntity(typeValue String) Entity {
+    const made = freshEntity()
+    made.SetType(strings.Copy(typeValue))
+    made
+}
+
+struct dxfData {
+    made bool
+}
+
+struct Dxf implements cells.Handle<Dxf> {
+    cell cells.Cell<dxfData>
+
+    fn Clone(self) Dxf { Dxf { cell = self.cell.Clone() } }
+
+    fn Same(self, other Dxf) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDxf() Dxf { Dxf { cell = cells.NullCell<dxfData>() } }
+
+fn dxfFields() dxfData {
+
+    dxfData {
+        made = true
+    }
+}
+
+fn freshDxf() Dxf {
+
+    Dxf { cell = cells.NewCell(dxfFields()) }
+}
+
+fn NewDxf() Dxf {
+    const made = freshDxf()
+    made
+}
+
+fn DxfRead(path String) Result<VectorDocument, values.Fault> {
+    var text Option<String> = .None
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    text = .Some(got.Text())
+    const lines = cells.Split(values.Replaced(cells.OrEmpty(text), "\r", ""), "\n", 0)
+    const entities = cells.Handles<Entity>()
+    var inEntities = false
+    var cur = NoEntity()
+    var i = 0
+    while i + 1 < lines.Size() {
+        const code = numeric.ParseInt(cells.Strip(lines.At(i)))
+        const valueValue = cells.Strip(lines.At(i + 1))
+        if code == 2 && valueValue == "ENTITIES" {
+            inEntities = true
+        }
+        if code == 0 && valueValue == "ENDSEC" {
+            inEntities = false
+            cur = NoEntity()
+            i += 2
+            continue
+        }
+        if !inEntities {
+            i += 2
+            continue
+        }
+        if code == 0 {
+            cur = NewEntity(valueValue)
+            entities.Add(cur.Clone())
+            i += 2
+            continue
+        }
+        if !cur.IsNull() {
+            cur.Codes().Add(code)
+            cur.Values().Add(strings.Copy(valueValue))
+        }
+        i += 2
+    }
+    const doc = NewVectorDocument()
+    doc.SetTitle(values.BaseName(path))
+    const layers = cells.TextMap<GroupNode>(fn(value GroupNode) GroupNode { value.Clone() })
+    const nodes = cells.Handles<VectorNode>()
+    const layerOf = cells.NewMap<VectorNode, String>(fn(value VectorNode) VectorNode { value.Clone() }, fn(left VectorNode, right VectorNode) bool { left.Same(right) }, fn(value VectorNode) u64 { value.Id() }, fn(value String) String { strings.Copy(value) })
+    var i2 = 0
+    while i2 < entities.Size() {
+        const e = entities.At(i2)
+        var p = shapes.NoPathData()
+        const subject = e.Type()
+        if subject == "LINE" {
+            p = shapes.NewPathData()
+            p.MoveTo(e.Num(10, 0.0), e.Num(20, 0.0))
+            p.LineTo(e.Num(11, 0.0), e.Num(21, 0.0))
+        }
+        if subject == "CIRCLE" {
+            p = shapes.NewPathDataEllipse(e.Num(10, 0.0), e.Num(20, 0.0), e.Num(40, 0.0), e.Num(40, 0.0))
+        }
+        if subject == "ARC" {
+            p = DxfArcPath(e.Num(10, 0.0), e.Num(20, 0.0), e.Num(40, 0.0), e.Num(50, 0.0), e.Num(51, 0.0))
+        }
+        if subject == "ELLIPSE" {
+            const mx = e.Num(11, 0.0)
+            const my = e.Num(21, 0.0)
+            const ratio = e.Num(40, 1.0)
+            const r = numeric.Hypot(mx, my)
+            const ell = shapes.NewPathDataEllipse(0.0, 0.0, r, r * ratio)
+            var m = sit.IdentityMatrix()
+            m.Translate(e.Num(10, 0.0), e.Num(20, 0.0))
+            m.Rotate(numeric.Atan2(my, mx))
+            ell.Transform(m)
+            p = ell.Clone()
+        }
+        if subject == "LWPOLYLINE" {
+            const xs = e.All(10)
+            const ys = e.All(20)
+            const bulges = values.RealsFilled(xs.Size(), 0.0)
+            var vi = -1
+            for k in range(0, e.Codes().Size(), 1) {
+                if e.Codes().At(k) == 10 {
+                    vi += 1
+                }
+                if e.Codes().At(k) == 42 && vi >= 0 && vi < bulges.Size() {
+                    bulges.Set(vi, values.ParseReal(e.Values().At(k)))
+                }
+            }
+            const closed = values.IntOfF64(e.Num(70, 0.0)) % 2 == 1
+            p = DxfPolyWithBulges(xs, ys, bulges, closed)
+        }
+        if subject == "POLYLINE" {
+            var xs = cells.Reals()
+            var ys = cells.Reals()
+            var bs = cells.Reals()
+            const closed = values.IntOfF64(e.Num(70, 0.0)) % 2 == 1
+            var j = i2 + 1
+            while j < entities.Size() && entities.At(j).Type() == "VERTEX" {
+                xs.Add(entities.At(j).Num(10, 0.0))
+                ys.Add(entities.At(j).Num(20, 0.0))
+                bs.Add(entities.At(j).Num(42, 0.0))
+                j += 1
+            }
+            p = DxfPolyWithBulges(xs, ys, bs, closed)
+            i2 = j
+        }
+        if subject == "SPLINE" {
+            const cx = e.All(10)
+            const cy = e.All(20)
+            const fx = e.All(11)
+            const fy = e.All(21)
+            const degree = values.IntOfF64(e.Num(71, 3.0))
+            var pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            if fx.Size() >= 2 {
+                var k = 0
+                while k < fx.Size() && k < fy.Size() {
+                    pts.Add(shapes.NewPoint(fx.At(k), fy.At(k)))
+                    k += 1
+                }
+                p = shapes.PolyOpsCatmull(pts, false, 1.0)
+            } else {
+                var k = 0
+                while k < cx.Size() && k < cy.Size() {
+                    pts.Add(shapes.NewPoint(cx.At(k), cy.At(k)))
+                    k += 1
+                }
+                p = DxfBspline(pts, degree, e.All(40))
+            }
+        }
+        if subject == "TEXT" || subject == "MTEXT" {
+            const t = NewTextNode()
+            t.SetText(values.Replaced(e.Str(1, ""), "\\P", "\n"))
+            t.Style().SetSize(e.Num(40, 10.0))
+            t.SetMatrix(TransformsTranslate(e.Num(10, 0.0), e.Num(20, 0.0)))
+            t.base.Appearance().Add(NewPaintLayerFill(NewPaintSolid(DxfColorOf(e))))
+            nodes.Add(t.base.Clone())
+            layerOf.Set(t.base.Clone(), e.Str(8, "0"))
+        }
+        if p.IsNull() {
+            i2 += 1
+            continue
+        }
+        const pn = NewPathNodeWithPath(p)
+        pn.base.Appearance().Add(NewPaintLayerLine(NewPaintSolid(DxfColorOf(e)), numeric.Max(e.Num(370, 25.0) / 100.0 * 96.0 / 25.4, 0.5)))
+        nodes.Add(pn.base.Clone())
+        layerOf.Set(pn.base.Clone(), e.Str(8, "0"))
+        i2 += 1
+    }
+    var box = shapes.NewRect(0.0, 0.0, -1.0, -1.0)
+    var first = true
+    for n in nodes.Items() {
+        const b = shapes.NewRect(n.AsTextNode().Matrix().X0, n.AsTextNode().Matrix().Y0, 1.0, 1.0) if n.IsTextNode() else n.GeometricBounds()
+        box = b if first else box.Union(b)
+        first = false
+    }
+    if first {
+        box = shapes.NewRect(0.0, 0.0, 100.0, 100.0)
+    }
+    const k = 1.0 if strings.Contains(cells.OrEmpty(text), "$INSUNITS") && !strings.Contains(cells.OrEmpty(text), "$INSUNITS\n70\n4") && !strings.Contains(cells.OrEmpty(text), "$INSUNITS\r\n70\r\n4") else 96.0 / 25.4
+    const flip = sit.NewMatrix(k, 0.0, 0.0, -k, -box.X * k + 20.0, (box.Y + box.H) * k + 20.0)
+    box = shapes.NewRect(0.0, 0.0, box.W * k, box.H * k)
+    for n2 in nodes.Items() {
+        const t = n2.AsTextNode()
+        if !t.IsNull() {
+            var x = t.Matrix().X0
+            var y = t.Matrix().Y0
+            const moved = flip.TransformPoint(x, y)
+            x = moved[0]
+            y = moved[1]
+            t.SetMatrix(TransformsTranslate(x, y))
+            t.Style().SetSize(t.Style().Size() * k)
+        } else {
+            n2.AsPathNode().Path().Transform(flip)
+        }
+        const ln = layerOf.Get(n2)
+        if !layers.Has(cells.OrEmpty(ln)) {
+            const l = doc.NewLayer(cells.OrEmpty(ln))
+            layers.Set(cells.OrEmpty(ln), l.Clone())
+            doc.Layers().Add(l.Clone())
+        }
+        values.ValueOr<GroupNode>(layers.Get(cells.OrEmpty(ln)), NoGroupNode()).Add(n2, -1)
+    }
+    if doc.Layers().Size() == 0 {
+        doc.Layers().Add(doc.NewLayer(i18n.Tr("Layer 1")))
+    }
+    doc.SetActiveLayer(doc.Layers().At(0))
+    doc.AddArtboard(NewArtboard(i18n.Tr("Artboard 1"), 0.0, 0.0, box.W + 40.0, box.H + 40.0))
+    doc.DefaultSwatches()
+    doc.DefaultBrushes()
+    doc.Relink()
+    doc.EnsureIds()
+    doc.SetModified(false)
+    return .Ok(doc)
+}
+
+fn DxfColorOf(e Entity) Ink {
+    if e.Codes().Contains(420) {
+        const v = values.IntOfF64(e.Num(420, 0.0))
+        return NewInkRgb(f64.From((v >> 16) & 0xff) / 255.0, f64.From((v >> 8) & 0xff) / 255.0, f64.From(v & 0xff) / 255.0)
+    }
+    const aci = values.IntOfF64(e.Num(62, 7.0))
+    if aci == 1 return InkHex("#ff0000")
+    if aci == 2 return InkHex("#ffff00")
+    if aci == 3 return InkHex("#00ff00")
+    if aci == 4 return InkHex("#00ffff")
+    if aci == 5 return InkHex("#0000ff")
+    if aci == 6 return InkHex("#ff00ff")
+    if aci == 8 return InkHex("#808080")
+    if aci == 9 return InkHex("#c0c0c0")
+    return InkHex("#000000")
+}
+
+fn DxfArcPath(cx f64, cy f64, r f64, a1 f64, a2 f64) shapes.PathData {
+    const p = shapes.NewPathData()
+    const s = a1 * numeric.Pi() / 180.0
+    var e = a2 * numeric.Pi() / 180.0
+    while e <= s {
+        e += 2.0 * numeric.Pi()
+    }
+    const from = shapes.NewPoint(cx + r * numeric.Cos(s), cy + r * numeric.Sin(s))
+    const to = shapes.NewPoint(cx + r * numeric.Cos(e), cy + r * numeric.Sin(e))
+    p.MoveTo(from.X, from.Y)
+    shapes.PathOpsArc(p, shapes.NewPoint(cx, cy), from, to, e - s)
+    return p
+}
+
+fn DxfPolyWithBulges(xs cells.List<f64>, ys cells.List<f64>, bulges cells.List<f64>, closed bool) shapes.PathData {
+    const p = shapes.NewPathData()
+    const n = numeric.MinInt(xs.Size(), ys.Size())
+    if n == 0 return p
+    p.MoveTo(xs.At(0), ys.At(0))
+    const count = n if closed else n - 1
+    for i in range(0, count, 1) {
+        const j = (i + 1) % n
+        const b = bulges.At(i) if i < bulges.Size() else 0.0
+        if numeric.Abs(b) < 1e-9 {
+            p.LineTo(xs.At(j), ys.At(j))
+            continue
+        }
+        const a = shapes.NewPoint(xs.At(i), ys.At(i))
+        const c = shapes.NewPoint(xs.At(j), ys.At(j))
+        const theta = 4.0 * numeric.Atan(b)
+        const chord = a.Distance(c)
+        const r = chord / (2.0 * numeric.Sin(theta / 2.0))
+        const mid = shapes.PathOpsMix(a, c, 0.5)
+        const h = numeric.Sqrt(numeric.Max(r * r - chord * chord / 4.0, 0.0))
+        const nx = -(c.Y - a.Y) / chord
+        const ny = (c.X - a.X) / chord
+        const sign = 1.0 if b > 0.0 == numeric.Abs(theta) < numeric.Pi() else -1.0
+        const center = shapes.NewPoint(mid.X + nx * h * sign, mid.Y + ny * h * sign)
+        shapes.PathOpsArc(p, center, a, c, theta)
+    }
+    if closed {
+        p.Close()
+    }
+    return p
+}
+
+fn DxfBspline(ctrl cells.List<shapes.Point>, degree i32, knotsIn cells.List<f64>) shapes.PathData {
+    var knots = knotsIn.Copy()
+    const p = shapes.NewPathData()
+    const n = ctrl.Size()
+    if n < 2 return p
+    if knots.Size() != n + degree + 1 {
+        knots = values.RealsFilled(n + degree + 1, 0.0)
+        for i in range(0, knots.Size(), 1) {
+            knots.Set(i, 0.0 if i <= degree else (1.0 if i >= n else f64.From(i - degree) / f64.From(n - degree)))
+        }
+    }
+    const t0 = knots.At(degree)
+    const t1 = knots.At(n)
+    const samplesValue = numeric.MaxInt(16, n * 12)
+    for s in range(0, samplesValue + 1, 1) {
+        var t = t0 + (t1 - t0) * f64.From(s) / f64.From(samplesValue)
+        if s == samplesValue {
+            t = t1 - 1e-9
+        }
+        const pt = DxfDeBoor(ctrl, degree, knots, t)
+        if s == 0 {
+            p.MoveTo(pt.X, pt.Y)
+        } else {
+            p.LineTo(pt.X, pt.Y)
+        }
+    }
+    return shapes.PathSimplifySimplify(p, 0.05, 30.0, false)
+}
+
+fn DxfDeBoor(c cells.List<shapes.Point>, k i32, t cells.List<f64>, x f64) shapes.Point {
+    var s = k
+    while s < c.Size() - 1 && !(x >= t.At(s) && x < t.At(s + 1)) {
+        s += 1
+    }
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Resize(k + 1, shapes.ZeroPoint())
+    const d = items.Clone()
+    for j in range(0, k + 1, 1) {
+        d.Set(j, c.At(numeric.ClampInt(j + s - k, 0, c.Size() - 1)))
+    }
+    for r in range(1, k + 1, 1) {
+        for j in range(k, r - 1, -1) {
+            const i = j + s - k
+            const den = t.At(i + k - r + 1) - t.At(i)
+            const a = 0.0 if numeric.Abs(den) < 1e-12 else (x - t.At(i)) / den
+            d.Set(j, shapes.NewPoint((1.0 - a) * d.At(j - 1).X + a * d.At(j).X, (1.0 - a) * d.At(j - 1).Y + a * d.At(j).Y))
+        }
+    }
+    return d.At(k)
+}
+
+fn DxfWrite(doc VectorDocument, path String, area shapes.Rect) Result<bool, values.Fault> {
+    const b = cells.NewWriter()
+    b.Append("0\nSECTION\n2\nHEADER\n9\n$ACADVER\n1\nAC1015\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n")
+    b.Append("0\nSECTION\n2\nTABLES\n0\nTABLE\n2\nLAYER\n")
+    for l in doc.Layers().Items() {
+        b.Append("0\nLAYER\n2\n" + DxfClean(l.base.Name()) + "\n70\n0\n62\n7\n6\nCONTINUOUS\n")
+    }
+    b.Append("0\nENDTAB\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n")
+    const mm = 25.4 / 96.0
+    for l2 in doc.Layers().Items() {
+        if l2.base.Hidden() continue
+        const doc2 = doc.Clone()
+        const b2 = b.Clone()
+        const l22 = l2.Clone()
+        l2.Walk(NewWalkFunc(fn(n VectorNode) bool capture($doc2, $b2, $l22, area, mm) {
+            if n.Hidden() return false
+            const g = n.AsGroupNode()
+            if !g.IsNull() && !g.Generated(doc2).IsNull() {
+                for c in g.Generated(doc2).Children().Items() {
+                    DxfEntity(b2, c, l22.base.Name(), area, mm)
+                }
+                return false
+            }
+            if g.IsNull() {
+                DxfEntity(b2, n, l22.base.Name(), area, mm)
+            }
+            return true
+        }))
+    }
+    b.Append("0\nENDSEC\n0\nEOF\n")
+    const done = values.WriteFile(path, values.OctetsOfText(b.Text())) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn DxfClean(s String) String {
+    return values.Replaced(values.Replaced(s, "\n", " "), " ", "_")
+}
+
+fn DxfNum(v f64) String {
+    return shapes.PathDataFmt(v, 4)
+}
+
+fn DxfEntity(b cells.Writer, n VectorNode, layer String, area shapes.Rect, mm f64) void {
+    const outline = n.Outline()
+    if outline.IsNull() return
+    const s = n.FirstStroke()
+    const f = n.FirstFill()
+    const ink = s.Paint().Representative() if !s.IsNull() && s.Paint().Visible() else (f.Paint().Representative() if !f.IsNull() else NewInk())
+    const rgb = (values.ShlI32(values.IntOfF64(ink.R() * 255.0), 16) | values.ShlI32(values.IntOfF64(ink.G() * 255.0), 8)) | values.IntOfF64(ink.B() * 255.0)
+    const pn = n.AsPathNode()
+    if !pn.IsNull() && !pn.Live().IsNull() && pn.Live().Kind() == "ellipse" && numeric.Abs(pn.Live().W() - pn.Live().H()) < 1e-6 {
+        b.Append("0\nCIRCLE\n8\n" + DxfClean(layer) + "\n420\n" + format.I32(rgb) + "\n10\n" + DxfNum((pn.Live().Cx() - area.X) * mm) + "\n20\n" + DxfNum((area.Y + area.H - pn.Live().Cy()) * mm) + "\n30\n0\n40\n" + DxfNum(pn.Live().W() / 2.0 * mm) + "\n")
+        return
+    }
+    for poly in outline.Flatten(0.1).Items() {
+        if poly.Pts().Size() < 2 continue
+        if poly.Pts().Size() == 2 {
+            b.Append("0\nLINE\n8\n" + DxfClean(layer) + "\n420\n" + format.I32(rgb) + "\n10\n" + DxfNum((poly.Pts().At(0).X - area.X) * mm) + "\n20\n" + DxfNum((area.Y + area.H - poly.Pts().At(0).Y) * mm) + "\n30\n0\n11\n" + DxfNum((poly.Pts().At(1).X - area.X) * mm) + "\n21\n" + DxfNum((area.Y + area.H - poly.Pts().At(1).Y) * mm) + "\n31\n0\n")
+            continue
+        }
+        b.Append("0\nLWPOLYLINE\n8\n" + DxfClean(layer) + "\n420\n" + format.I32(rgb) + "\n90\n" + format.I32(poly.Pts().Size()) + "\n70\n" + format.I32(1 if poly.Closed() else 0) + "\n")
+        for p in poly.Pts().Items() {
+            b.Append("10\n" + DxfNum((p.X - area.X) * mm) + "\n20\n" + DxfNum((area.Y + area.H - p.Y) * mm) + "\n")
+        }
+    }
+}

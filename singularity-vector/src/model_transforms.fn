@@ -1,0 +1,185 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct transformsData {
+    made bool
+}
+
+struct Transforms implements cells.Handle<Transforms> {
+    cell cells.Cell<transformsData>
+
+    fn Clone(self) Transforms { Transforms { cell = self.cell.Clone() } }
+
+    fn Same(self, other Transforms) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTransforms() Transforms { Transforms { cell = cells.NullCell<transformsData>() } }
+
+fn transformsFields() transformsData {
+
+    transformsData {
+        made = true
+    }
+}
+
+fn freshTransforms() Transforms {
+
+    Transforms { cell = cells.NewCell(transformsFields()) }
+}
+
+fn NewTransforms() Transforms {
+    const made = freshTransforms()
+    made
+}
+
+fn TransformsMultiply(first sit.Matrix, then sit.Matrix) sit.Matrix {
+    var r = sit.IdentityMatrix()
+    r = sit.IdentityMatrix()
+    r = first.Then(then)
+    return r
+}
+
+fn TransformsTranslate(dx f64, dy f64) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    m.Translate(dx, dy)
+    return m
+}
+
+fn TransformsAbout(origin shapes.Point, inner sit.Matrix) sit.Matrix {
+    const a = TransformsTranslate(-origin.X, -origin.Y)
+    const b = TransformsTranslate(origin.X, origin.Y)
+    return TransformsMultiply(TransformsMultiply(a, inner), b)
+}
+
+fn TransformsRotate(radians f64, origin shapes.Point) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    m.Rotate(radians)
+    return TransformsAbout(origin, m)
+}
+
+fn TransformsScale(sx f64, sy f64, origin shapes.Point) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    m.Scale(sx, sy)
+    return TransformsAbout(origin, m)
+}
+
+fn TransformsShear(angleDeg f64, horizontal bool, origin shapes.Point) sit.Matrix {
+    const t = numeric.Tan(angleDeg * numeric.Pi() / 180.0)
+    const m = sit.NewMatrix(1.0, 0.0, t, 1.0, 0.0, 0.0) if horizontal else sit.NewMatrix(1.0, t, 0.0, 1.0, 0.0, 0.0)
+    return TransformsAbout(origin, m)
+}
+
+fn TransformsReflect(axisDeg f64, origin shapes.Point) sit.Matrix {
+    const a = axisDeg * numeric.Pi() / 180.0
+    const c = numeric.Cos(2.0 * a)
+    const s = numeric.Sin(2.0 * a)
+    const m = sit.NewMatrix(c, s, s, -c, 0.0, 0.0)
+    return TransformsAbout(origin, m)
+}
+
+fn TransformsRectBounds(r shapes.Rect, m sit.Matrix) shapes.Rect {
+    const xs = cells.RealsOf([r.X, r.X + r.W, r.X + r.W, r.X])
+    const ys = cells.RealsOf([r.Y, r.Y, r.Y + r.H, r.Y + r.H])
+    var box = shapes.NewRectEmpty()
+    for i in range(0, 4, 1) {
+        var x = xs.At(i)
+        var y = ys.At(i)
+        const moved = m.TransformPoint(x, y)
+        x = moved[0]
+        y = moved[1]
+        box = shapes.NewRect(x, y, 0.0, 0.0) if i == 0 else box.Include(x, y)
+    }
+    return box
+}
+
+fn TransformsScaleFactor(m sit.Matrix) f64 {
+    return numeric.Sqrt(numeric.Abs(m.Xx * m.Yy - m.Xy * m.Yx))
+}
+
+fn TransformsTransformPaint(p Paint, m sit.Matrix) void {
+    const g = p.Gradient()
+    const moved = m.TransformPoint(g.X1(), g.Y1())
+    g.SetX1(moved[0])
+    g.SetY1(moved[1])
+    const moved2 = m.TransformPoint(g.X2(), g.Y2())
+    g.SetX2(moved2[0])
+    g.SetY2(moved2[1])
+    const moved3 = m.TransformPoint(g.Fx(), g.Fy())
+    g.SetFx(moved3[0])
+    g.SetFy(moved3[1])
+    for f in p.Freeform().Items() {
+        const moved4 = m.TransformPoint(f.X(), f.Y())
+        f.SetX(moved4[0])
+        f.SetY(moved4[1])
+    }
+    p.SetPatternMatrix(TransformsMultiply(p.PatternMatrix(), m))
+}
+
+fn TransformsAfterTransform(n VectorNode, before shapes.Rect, m sit.Matrix, scaleStrokes bool, paints bool) void {
+    const s = TransformsScaleFactor(m)
+    for l in n.Appearance().Items() {
+        TransformsTransformPaint(l.Paint(), m)
+        if l.Stroke() && scaleStrokes {
+            l.SetWidth(l.Width() * s)
+        }
+    }
+    if scaleStrokes && s != 1.0 {
+        for e in n.Effects().Items() {
+            for key in cells.TextsOf(["dx", "dy", "blur", "distance", "radius", "size"]).Items() {
+                if e.Num().Has(key) {
+                    e.Num().Set(strings.Copy(key), values.ValueOr<f64>(e.Num().Get(key), values.Gap()) * s)
+                }
+            }
+        }
+    }
+    const pn = n.AsPathNode()
+    if !pn.IsNull() && scaleStrokes && s != 1.0 {
+        const keys = cells.Ints()
+        keys.AddAll(pn.Corners().Keys())
+        for k in keys.Items() {
+            pn.Corners().Set(k, values.ValueOr<f64>(pn.Corners().Get(k), values.Gap()) * s)
+        }
+    }
+}
+
+fn TransformsFitGradient(p Paint, box shapes.Rect, angleDeg f64) void {
+    const g = p.Gradient()
+    const a = angleDeg * numeric.Pi() / 180.0
+    const cx = box.Cx()
+    const cy = box.Cy()
+    if p.Kind() == PaintKind.Radial {
+        const r = numeric.Max(box.W, box.H) / 2.0
+        g.SetX1(cx)
+        g.SetY1(cy)
+        g.SetX2(cx + r * numeric.Cos(a))
+        g.SetY2(cy + r * numeric.Sin(a))
+        g.SetFx(cx)
+        g.SetFy(cy)
+        g.SetAspect(numeric.Min(box.W, box.H) / numeric.Max(box.W, box.H) if box.W > 0.0 && box.H > 0.0 else 1.0)
+        if box.W >= box.H {
+            g.SetAspect(box.H / numeric.Max(box.W, 1e-9))
+        } else {
+            g.SetX2(cx)
+            g.SetY2(cy - r)
+            g.SetAspect(box.W / numeric.Max(box.H, 1e-9))
+        }
+        return
+    }
+    const half = numeric.Abs(box.W * numeric.Cos(a)) / 2.0 + numeric.Abs(box.H * numeric.Sin(a)) / 2.0
+    g.SetX1(cx - numeric.Cos(a) * half)
+    g.SetY1(cy - numeric.Sin(a) * half)
+    g.SetX2(cx + numeric.Cos(a) * half)
+    g.SetY2(cy + numeric.Sin(a) * half)
+    g.SetFx(cx)
+    g.SetFy(cy)
+}

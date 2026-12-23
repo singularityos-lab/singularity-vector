@@ -1,0 +1,261 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.platform
+import sinty.values
+import sit
+import texts
+
+fn appId() String { "dev.sinty.vector" }
+
+@threadlocal
+var vectorWindows cells.List<VectorWindow> = cells.NewList<VectorWindow>(fn(value VectorWindow) VectorWindow { value.Clone() }, fn(left VectorWindow, right VectorWindow) bool { left.Same(right) })
+
+fn openVectorWindows() cells.List<VectorWindow> { vectorWindows.With(fn(value cells.List<VectorWindow>) cells.List<VectorWindow> { value.Clone() }) }
+
+/// The Vector window behind a window of the application, or a null one.
+fn VectorWindowOf(window Option<sit.Window>) VectorWindow {
+    const wanted = window else { return NoVectorWindow() }
+    for w in openVectorWindows().Items() {
+        if w.base().Window.Id() == wanted.Id() return w
+    }
+    NoVectorWindow()
+}
+
+/// Lets VectorWindowOf find the window until it is destroyed.
+fn RememberVectorWindow(window VectorWindow) void {
+    openVectorWindows().Add(window.Clone())
+    const gone = window.Weak()
+    discard window.base().Window.OnDestroy(fn() void capture($gone) { discard openVectorWindows().Remove(gone.Get()) })
+}
+
+struct vectorAppData {
+    host Option<sinty.AppHost>
+}
+
+/// The application as its windows see it. Copies reach the same application.
+struct VectorApp implements cells.Handle<VectorApp> {
+    cell cells.Cell<vectorAppData>
+
+    fn Clone(self) VectorApp { VectorApp { cell = self.cell.Clone() } }
+
+    fn Same(self, other VectorApp) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Host(self) sinty.AppHost { cells.Read(self.cell, fn(data vectorAppData) sinty.AppHost { values.Must(data.host) }) }
+
+    fn base(self) sinty.Application { self.Host().Application }
+
+    /// The settings of the application, or null ones when the schema is not installed.
+    fn Settings(self) appcore.Settings {
+        appcore.NewSettings(appId()) if sinty.AppSettings(appId()).IsSome() else appcore.NoSettings()
+    }
+
+    fn ActiveWindow(self) VectorWindow { VectorWindowOf(self.base().Native.GetActiveWindow()) }
+
+    fn Activate(self) VectorWindow {
+        var w = self.ActiveWindow()
+        if w.IsNull() {
+            w = NewVectorWindow(self)
+            TestScriptMaybeRun(w)
+        }
+        w.base().Present()
+        w
+    }
+
+    fn Open(self, uris texts.List) VectorWindow {
+        var shown = NoVectorWindow()
+        for i in range(0, uris.Len(), 1) {
+            var w = self.ActiveWindow()
+            if w.IsNull() || !w.Doc().IsNull() { w = NewVectorWindow(self) }
+            w.OpenFile(platform.FileForUri(uris.At(i)))
+            w.base().Present()
+            TestScriptMaybeRun(w)
+            shown = w.Clone()
+        }
+        shown
+    }
+
+    fn quit(self) void {
+        sinty.ApplicationWindows(self.base().Native).Each(fn(index i32, window sit.Window) void {
+            discard index
+            window.Close()
+        })
+    }
+
+    fn InstallAccels(self) void {
+        const accels = values.GridOf<String>(cells.TextsOf(["win.new-document", "<Control>n", "win.open", "<Control>o", "app.quit", "<Control>q", "win.save", "<Control>s", "win.save-as", "<Control><Shift>s", "win.close-document", "<Control>w", "win.export-screens", "<Control><Alt>e", "win.export-svg", "<Control><Shift>e", "win.print", "<Control>p", "win.place-image", "<Control><Shift>p", "win.undo", "<Control>z", "win.redo", "<Control><Shift>z", "win.cut", "<Control>x", "win.copy", "<Control>c", "win.paste", "<Control>v", "win.paste-front", "<Control>f", "win.paste-back", "<Control>b", "win.paste-in-place", "<Control><Shift>v", "win.duplicate", "<Control>j", "win.select-all", "<Control>a", "win.deselect", "<Control><Shift>a", "win.group", "<Control>g", "win.ungroup", "<Control><Shift>g", "win.lock", "<Control>2", "win.unlock-all", "<Control><Alt>2", "win.hide", "<Control>3", "win.show-all", "<Control><Alt>3", "win.arrange-front", "<Control><Shift>bracketright", "win.arrange-forward", "<Control>bracketright", "win.arrange-backward", "<Control>bracketleft", "win.arrange-back", "<Control><Shift>bracketleft", "win.transform-move", "<Control><Shift>m", "win.transform-each", "<Control><Alt><Shift>d", "win.transform-again", "<Control>d", "win.path-join", "<Control><Shift>j", "win.path-average", "<Control><Alt>j", "win.compound-make", "<Control>8", "win.compound-release", "<Control><Alt><Shift>8", "win.clip-make", "<Control>7", "win.clip-release", "<Control><Alt>7", "win.blend-make", "<Control><Alt>b", "win.blend-release", "<Control><Alt><Shift>b", "win.envelope-warp", "<Control><Alt><Shift>w", "win.envelope-mesh", "<Control><Alt>m", "win.envelope-top", "<Control><Alt>c", "win.live-paint-make", "<Control><Alt>x", "win.text-outlines", "<Control><Shift>o", "win.zoom-in", "<Control>plus", "win.zoom-out", "<Control>minus", "win.zoom-fit", "<Control>0", "win.zoom-all", "<Control><Alt>0", "win.zoom-actual", "<Control>1", "win.view-outline", "<Control>y", "win.view-proof", "<Control><Alt>y", "win.view-grid", "<Control>apostrophe", "win.view-snap-grid", "<Control><Shift>apostrophe", "win.view-smart-guides", "<Control>u", "win.view-rulers", "<Control>r", "win.view-edges", "<Control>h", "win.view-perspective", "<Control><Shift>i", "win.toggle-layers", "F7", "win.toggle-inspector", "F4", "win.document-setup", "<Control><Alt>p", "win.pf-unite", "<Control><Alt>u", "win.symbol-new", "F8"]), 2)
+        for i in range(0, accels.Rows(), 1) {
+            self.base().SetAccels(accels.At(i, 0), [accels.At(i, 1)])
+        }
+        self.base().SetAccels("win.toggle-layers", ["F7", "F9"])
+        self.base().SetAccels("win.fullscreen", ["F11"])
+    }
+
+    fn BuildMenu(self) void {
+        const menu = sit.NewMenu()
+        const file = sit.NewMenu()
+        file.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("New"), "win.new-document", i18n.Tr("New Window"), "app.new-window", i18n.Tr("Open…"), "win.open"]), 2)))
+        file.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Save"), "win.save", i18n.Tr("Save As…"), "win.save-as"]), 2)))
+        file.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Place Image…"), "win.place-image", i18n.Tr("Place Linked Image…"), "win.place-linked-image"]), 2)))
+        const export = sit.NewMenu()
+        export.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Export for Screens…"), "win.export-screens", i18n.Tr("Export Image…"), "win.export-image"]), 2)))
+        export.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("SVG…"), "win.export-svg", i18n.Tr("PDF…"), "win.export-pdf", i18n.Tr("EPS…"), "win.export-eps", i18n.Tr("DXF…"), "win.export-dxf", i18n.Tr("OpenDocument Drawing…"), "win.export-odg"]), 2)))
+        file.AppendSubmenu(.Some(i18n.Tr("Export")), export)
+        file.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Print…"), "win.print", i18n.Tr("Document Setup"), "win.document-setup"]), 2)))
+        file.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Close"), "win.close-document", i18n.Tr("Quit"), "app.quit"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.Tr("File")), file)
+        const editValue = sit.NewMenu()
+        editValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Undo"), "win.undo", i18n.Tr("Redo"), "win.redo"]), 2)))
+        editValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Cut"), "win.cut", i18n.Tr("Copy"), "win.copy", i18n.Tr("Paste"), "win.paste", i18n.Tr("Paste in Front"), "win.paste-front", i18n.Tr("Paste in Back"), "win.paste-back", i18n.Tr("Paste in Place"), "win.paste-in-place", i18n.Tr("Duplicate"), "win.duplicate", i18n.Tr("Delete"), "win.delete"]), 2)))
+        editValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Recolor Artwork…"), "win.recolor", i18n.Tr("Swap Fill and Stroke"), "win.swap-fill-stroke"]), 2)))
+        editValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Record Action"), "win.actions-record", i18n.Tr("Stop Recording"), "win.actions-stop", i18n.Tr("Actions…"), "win.actions-panel", i18n.Tr("Plugins…"), "win.plugins"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.Tr("Edit")), editValue)
+        const object = sit.NewMenu()
+        const transform = sit.NewMenu()
+        transform.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Transform Again"), "win.transform-again", i18n.Tr("Move…"), "win.transform-move", i18n.Tr("Rotate…"), "win.transform-rotate", i18n.Tr("Reflect…"), "win.transform-reflect", i18n.Tr("Scale…"), "win.transform-scale", i18n.Tr("Shear…"), "win.transform-shear", i18n.Tr("Transform Each…"), "win.transform-each"]), 2)))
+        transform.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Flip Horizontal"), "win.flip-horizontal", i18n.Tr("Flip Vertical"), "win.flip-vertical", i18n.Tr("Rotate 90 Degrees"), "win.rotate-90"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Transform")), transform)
+        const arrange = sit.NewMenu()
+        arrange.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Bring to Front"), "win.arrange-front", i18n.Tr("Bring Forward"), "win.arrange-forward", i18n.Tr("Send Backward"), "win.arrange-backward", i18n.Tr("Send to Back"), "win.arrange-back"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Arrange")), arrange)
+        const align = sit.NewMenu()
+        align.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Left"), "win.align-left", i18n.Tr("Horizontal Center"), "win.align-hcenter", i18n.Tr("Right"), "win.align-right", i18n.Tr("Top"), "win.align-top", i18n.Tr("Vertical Center"), "win.align-vcenter", i18n.Tr("Bottom"), "win.align-bottom"]), 2)))
+        align.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Distribute Horizontally"), "win.distribute-h", i18n.Tr("Distribute Vertically"), "win.distribute-v"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Align")), align)
+        object.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Group"), "win.group", i18n.Tr("Ungroup"), "win.ungroup", i18n.Tr("Lock Selection"), "win.lock", i18n.Tr("Unlock All"), "win.unlock-all", i18n.Tr("Hide Selection"), "win.hide", i18n.Tr("Show All"), "win.show-all"]), 2)))
+        object.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Expand"), "win.expand", i18n.Tr("Expand Appearance"), "win.expand-appearance"]), 2)))
+        const path = sit.NewMenu()
+        path.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Join"), "win.path-join", i18n.Tr("Average"), "win.path-average", i18n.Tr("Outline Stroke"), "win.path-outline-stroke", i18n.Tr("Offset Path…"), "win.path-offset", i18n.Tr("Simplify…"), "win.path-simplify", i18n.Tr("Add Anchor Points"), "win.path-add-anchors", i18n.Tr("Convert Anchor Points"), "win.path-convert-anchor", i18n.Tr("Reverse Path Direction"), "win.path-reverse"]), 2)))
+        path.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Even-Odd Fill Rule"), "win.fill-evenodd", i18n.Tr("Non-Zero Fill Rule"), "win.fill-nonzero"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Path")), path)
+        const pathfinder = sit.NewMenu()
+        pathfinder.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Unite"), "win.pf-unite", i18n.Tr("Minus Front"), "win.pf-minus-front", i18n.Tr("Intersect"), "win.pf-intersect", i18n.Tr("Exclude"), "win.pf-exclude"]), 2)))
+        pathfinder.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Divide"), "win.pf-divide", i18n.Tr("Trim"), "win.pf-trim", i18n.Tr("Merge"), "win.pf-merge", i18n.Tr("Crop"), "win.pf-crop", i18n.Tr("Outline"), "win.pf-outline", i18n.Tr("Minus Back"), "win.pf-minus-back"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Pathfinder")), pathfinder)
+        const masks = sit.NewMenu()
+        masks.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Make Clipping Mask"), "win.clip-make", i18n.Tr("Release Clipping Mask"), "win.clip-release", i18n.Tr("Make Opacity Mask"), "win.mask-make", i18n.Tr("Release Opacity Mask"), "win.mask-release"]), 2)))
+        masks.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Make Compound Path"), "win.compound-make", i18n.Tr("Release Compound Path"), "win.compound-release"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Masks and Compounds")), masks)
+        const live = sit.NewMenu()
+        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Make Blend"), "win.blend-make", i18n.Tr("Release Blend"), "win.blend-release", i18n.Tr("Replace Spine"), "win.blend-spine"]), 2)))
+        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Envelope with Warp…"), "win.envelope-warp", i18n.Tr("Envelope with Mesh…"), "win.envelope-mesh", i18n.Tr("Envelope with Top Object"), "win.envelope-top", i18n.Tr("Free Distort Envelope"), "win.envelope-distort", i18n.Tr("Release Envelope"), "win.envelope-release"]), 2)))
+        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Radial Repeat"), "win.repeat-radial", i18n.Tr("Grid Repeat"), "win.repeat-grid", i18n.Tr("Mirror Repeat"), "win.repeat-mirror"]), 2)))
+        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Make Live Paint"), "win.live-paint-make", i18n.Tr("Create Gradient Mesh…"), "win.mesh-create"]), 2)))
+        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("3D Extrude"), "win.3d-extrude", i18n.Tr("3D Revolve"), "win.3d-revolve", i18n.Tr("New Graph…"), "win.graph-create"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Live Objects")), live)
+        object.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Image Trace…"), "win.image-trace", i18n.Tr("Vectorize Image"), "win.vectorize", i18n.Tr("Embed Image"), "win.image-embed"]), 2)))
+        object.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("New Symbol"), "win.symbol-new", i18n.Tr("Break Symbol Link"), "win.symbol-break", i18n.Tr("Make Pattern"), "win.pattern-make"]), 2)))
+        const boards = sit.NewMenu()
+        boards.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("New Artboard"), "win.artboard-new", i18n.Tr("Duplicate Artboard"), "win.artboard-duplicate", i18n.Tr("Delete Artboard"), "win.artboard-delete", i18n.Tr("Fit to Artwork Bounds"), "win.artboard-fit"]), 2)))
+        object.AppendSubmenu(.Some(i18n.Tr("Artboards")), boards)
+        menu.AppendSubmenu(.Some(i18n.Tr("Object")), object)
+        const typeValue = sit.NewMenu()
+        typeValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Create Outlines"), "win.text-outlines", i18n.Tr("Thread Selected Text Areas"), "win.text-thread", i18n.Tr("Remove Threading"), "win.text-unthread"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.Tr("Type")), typeValue)
+        const selectValue = sit.NewMenu()
+        selectValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("All"), "win.select-all", i18n.Tr("Deselect"), "win.deselect", i18n.Tr("Inverse"), "win.select-inverse"]), 2)))
+        selectValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Same Fill Color"), "win.select-same-fill", i18n.Tr("Same Stroke Color"), "win.select-same-stroke", i18n.Tr("Same Stroke Weight"), "win.select-same-width", i18n.Tr("Same Opacity"), "win.select-same-opacity", i18n.Tr("Same Blending Mode"), "win.select-same-blend", i18n.Tr("Same Graphic Style"), "win.select-same-style", i18n.Tr("Same Symbol"), "win.select-same-symbol", i18n.Tr("Same Object Type"), "win.select-same-kind"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.Tr("Select")), selectValue)
+        const effect = sit.NewMenu()
+        effect.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Drop Shadow…"), "win.effect-drop-shadow", i18n.Tr("Outer Glow…"), "win.effect-outer-glow", i18n.Tr("Inner Glow…"), "win.effect-inner-glow", i18n.Tr("Gaussian Blur…"), "win.effect-blur", i18n.Tr("Feather…"), "win.effect-feather"]), 2)))
+        effect.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Round Corners…"), "win.effect-round-corners", i18n.Tr("Offset Path…"), "win.effect-offset", i18n.Tr("Roughen…"), "win.effect-roughen", i18n.Tr("Zig Zag…"), "win.effect-zigzag", i18n.Tr("Pucker and Bloat…"), "win.effect-pucker", i18n.Tr("Twist…"), "win.effect-twist", i18n.Tr("Transform…"), "win.effect-transform", i18n.Tr("Warp…"), "win.effect-warp", i18n.Tr("Free Distort…"), "win.effect-free-distort"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.Tr("Effect")), effect)
+        const viewValue = sit.NewMenu()
+        viewValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Outline"), "win.view-outline", i18n.Tr("Proof Colors"), "win.view-proof", i18n.Tr("Overprint Preview"), "win.view-overprint"]), 2)))
+        viewValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Zoom In"), "win.zoom-in", i18n.Tr("Zoom Out"), "win.zoom-out", i18n.Tr("Fit Artboard"), "win.zoom-fit", i18n.Tr("Fit All"), "win.zoom-all", i18n.Tr("Actual Size"), "win.zoom-actual", i18n.Tr("Zoom to Selection"), "win.zoom-selection"]), 2)))
+        viewValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Rulers"), "win.view-rulers", i18n.Tr("Grid"), "win.view-grid", i18n.Tr("Snap to Grid"), "win.view-snap-grid", i18n.Tr("Snap to Pixel"), "win.view-snap-pixel", i18n.Tr("Smart Guides"), "win.view-smart-guides", i18n.Tr("Snap to Points"), "win.view-snap-points", i18n.Tr("Edges"), "win.view-edges"]), 2)))
+        viewValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Make Guides from Selection"), "win.guides-make", i18n.Tr("Clear Guides"), "win.guides-clear"]), 2)))
+        viewValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Perspective Grid"), "win.view-perspective", i18n.Tr("One Point Perspective"), "win.view-perspective-1", i18n.Tr("Two Point Perspective"), "win.view-perspective-2", i18n.Tr("Three Point Perspective"), "win.view-perspective-3"]), 2)))
+        viewValue.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([i18n.Tr("Layers"), "win.toggle-layers", i18n.Tr("Inspector"), "win.toggle-inspector", i18n.Tr("Full Screen"), "win.fullscreen", i18n.Tr("History"), "win.history", i18n.Tr("Properties"), "win.panel-properties", i18n.Tr("Appearance"), "win.panel-appearance", i18n.Tr("Libraries"), "win.panel-libraries"]), 2)))
+        menu.AppendSubmenu(.Some(i18n.Tr("View")), viewValue)
+        self.base().SetMenubar(menu)
+    }
+}
+
+fn NoVectorApp() VectorApp { VectorApp { cell = cells.NullCell<vectorAppData>() } }
+
+fn NewVectorApp(host sinty.AppHost) VectorApp { VectorApp { cell = cells.NewCell<vectorAppData>(vectorAppData { host = .Some(host) }) } }
+
+/// The state that RunApp serves.
+struct vectorState implements sinty.AppState<vectorState> {
+    app VectorApp
+
+    fn Startup(&self, host sinty.AppHost) void {
+        var about = sinty.NewAboutInfo()
+        about.Version = "0.2.0"
+        about.License = i18n.Tr("GNU General Public License, version 3 only")
+        host.Application.SetAbout($about)
+        host.AddIcons("singularity-vector/icons")
+        sinty.LoadCss(VectorAppCss())
+        const app = self.app.Clone()
+        discard host.AddCommand("quit", fn() void capture($app) { app.quit() })
+        const maker = self.app.Clone()
+        discard host.AddCommand("new-window", fn() void capture($maker) { NewVectorWindow(maker).base().Present() })
+        self.app.BuildMenu()
+        self.app.InstallAccels()
+        VectorIntentsInstall(self.app)
+    }
+
+    fn BuildPlan(&self, $request sinty.StartupRequest) sinty.StartupPlan<vectorState> {
+        if sinty.IsServiceRequest(request) return sinty.ServicePlan<vectorState>("vector-1")
+        const files = request.Files()
+        const opening = sinty.IsOpenRequest(request)
+        sinty.SingleTaskPlan<vectorState>("vector-1", "window", .Shell, fn(&state vectorState, context sinty.StartupContext) Result<void, sinty.StartupError> capture($files, opening) {
+            const shown = if opening { state.app.Open(files) } else { state.app.Activate() }
+            if !shown.IsNull() { context.SetWindow(.Some(shown.base().Window)) }
+            .Ok
+        })
+    }
+
+    fn HandleRequest(&self, $request sinty.StartupRequest) void {
+        if sinty.IsOpenRequest(request) {
+            discard self.app.Open(request.Files())
+            return
+        }
+        discard self.app.Activate()
+    }
+
+    fn HasMigration(self) bool { false }
+
+    fn SaveModel(&self) sinty.Variant { sinty.NewVariantBuilder("a{sv}").End() }
+
+    fn RestoreModel(&self, model sinty.Variant) Result<void, sinty.MigrationError> {
+        discard model
+        .Ok
+    }
+
+    fn WindowKind(&self, window sit.Window) String {
+        discard window
+        ""
+    }
+
+    fn SaveWindow(&self, window sit.Window) sinty.Variant {
+        discard window
+        sinty.NewVariantBuilder("a{sv}").End()
+    }
+
+    fn RebuildWindow(&self, kind String, data sinty.Variant) Option<sit.Window> {
+        discard kind
+        discard data
+        .None
+    }
+}
+
+fn VectorAppCss() String { "\n.sx-tool-palette {\n    background-color: @surface_raised;\n    border-radius: 14px;\n    padding: 4px;\n    box-shadow: 0 2px 10px alpha(black, 0.18), 0 0 0 1px alpha(@window_fg_color, 0.08);\n}\n\n.vector-floating-panel {\n    background-color: @surface_raised;\n    border-radius: 14px;\n    padding: 10px;\n    box-shadow: 0 2px 10px alpha(black, 0.18), 0 0 0 1px alpha(@window_fg_color, 0.08);\n}\n\n.sx-tool-palette button.sx-tool {\n    min-width: 32px;\n    min-height: 32px;\n    padding: 0;\n    border-radius: 10px;\n}\n\n.sx-tool-palette button.sx-tool:checked {\n    background-color: @accent_bg_color;\n    color: @accent_fg_color;\n}\n\n.sx-tool-palette-separator {\n    margin: 2px 6px;\n    background-color: alpha(@window_fg_color, 0.12);\n    min-height: 1px;\n}\n\n.sx-inspector {\n    border-left: 1px solid alpha(@window_fg_color, 0.08);\n}\n\n.sx-inspector-header {\n    margin: 0 14px 10px 14px;\n}\n\n.sx-layer-list {\n    background: transparent;\n}\n\n.sx-layer-list row {\n    padding: 0;\n    margin: 0 0 1px 0;\n    border-radius: 8px;\n    min-height: 0;\n}\n\n.sx-layer-list row:hover {\n    background-color: alpha(@window_fg_color, 0.05);\n}\n\n.sx-layer-list row.sx-layer-active {\n    background-color: alpha(@accent_bg_color, 0.12);\n}\n\n.sx-layer-list row.sx-layer-selected {\n    background-color: alpha(@accent_bg_color, 0.22);\n}\n\n.sx-layer-list row.sx-dragging {\n    opacity: 0.5;\n}\n\n.sx-layer-list row.sx-drop-before {\n    box-shadow: inset 0 2px 0 @accent_bg_color;\n}\n\n.sx-layer-list row.sx-drop-after {\n    box-shadow: inset 0 -2px 0 @accent_bg_color;\n}\n\n.sx-layer-list row.sx-drop-into {\n    box-shadow: inset 0 0 0 2px @accent_bg_color;\n}\n\n.sx-layer-toggle {\n    min-width: 24px;\n    min-height: 24px;\n    padding: 0;\n    border-radius: 6px;\n}\n\n.sx-layer-toggle:checked,\n.sx-layer-toggle:checked:hover {\n    background: none;\n    box-shadow: none;\n}\n\n.sx-layer-toggle:hover {\n    background-color: alpha(@window_fg_color, 0.08);\n}\n\n.sx-layer-toggle.sx-off {\n    opacity: 0.45;\n}\n\n.sx-layer-thumb {\n    border-radius: 4px;\n    background-color: @view_bg_color;\n    box-shadow: 0 0 0 1px alpha(@window_fg_color, 0.12);\n}\n\n.sx-layer-name.sx-layer-is-layer {\n    font-weight: 600;\n}\n\n.sx-layer-edit {\n    min-height: 0;\n    padding: 2px 6px;\n}\n\n.sx-layer-list-bar {\n    padding-top: 8px;\n    border-top: 1px solid alpha(@window_fg_color, 0.08);\n}\n\n.vector-swatch {\n    padding: 2px;\n    min-width: 0;\n    min-height: 0;\n    border-radius: 6px;\n}\n" }
+
+fn VectorAppSection(items values.Grid<String>) sit.Menu {
+    const m = sit.NewMenu()
+    var i = 0
+    while i < items.Rows() {
+        m.Append(.Some(items.At(i, 0)), .Some(items.At(i, 1)))
+        i += 1
+    }
+    m
+}

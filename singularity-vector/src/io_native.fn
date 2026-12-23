@@ -1,0 +1,1401 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct nativeFormatData {
+    made bool
+}
+
+struct NativeFormat implements cells.Handle<NativeFormat> {
+    cell cells.Cell<nativeFormatData>
+
+    fn Clone(self) NativeFormat { NativeFormat { cell = self.cell.Clone() } }
+
+    fn Same(self, other NativeFormat) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoNativeFormat() NativeFormat { NativeFormat { cell = cells.NullCell<nativeFormatData>() } }
+
+fn nativeFormatFields() nativeFormatData {
+
+    nativeFormatData {
+        made = true
+    }
+}
+
+fn freshNativeFormat() NativeFormat {
+
+    NativeFormat { cell = cells.NewCell(nativeFormatFields()) }
+}
+
+fn NewNativeFormat() NativeFormat {
+    const made = freshNativeFormat()
+    made
+}
+
+fn NativeFormatVersion() i32 { 1 }
+
+fn NativeFormatObj() jsondoc.Object {
+    return jsondoc.NewObject()
+}
+
+fn NativeFormatNum(o jsondoc.Object, key String, fallback f64) f64 {
+    if !o.HasMember(key) return fallback
+    const n = o.GetMember(key)
+    if n.GetNodeType() != jsondoc.NodeType.Value return fallback
+    const t = n.GetValueKind()
+    if t.Same(jsondoc.ValueKind.Real) return n.GetDouble()
+    if t.Same(jsondoc.ValueKind.Int) return values.RealOfI64(n.GetInt())
+    if t.Same(jsondoc.ValueKind.Bool) {
+        return 1.0 if n.GetBoolean() else 0.0
+    }
+    return fallback
+}
+
+fn NativeFormatStr(o jsondoc.Object, key String, fallback String) String {
+    if !o.HasMember(key) return strings.Copy(fallback)
+    const n = o.GetMember(key)
+    if n.GetNodeType() != jsondoc.NodeType.Value || n.GetValueKind() != jsondoc.ValueKind.Text return strings.Copy(fallback)
+    return cells.OrEmpty(n.GetString())
+}
+
+fn NativeFormatFlag(o jsondoc.Object, key String, fallback bool) bool {
+    if !o.HasMember(key) return fallback
+    const n = o.GetMember(key)
+    if n.GetNodeType() != jsondoc.NodeType.Value return fallback
+    if n.GetValueKind() == jsondoc.ValueKind.Bool return n.GetBoolean()
+    return NativeFormatNum(o, key, 1.0 if fallback else 0.0) != 0.0
+}
+
+fn NativeFormatArr(o jsondoc.Object, key String) jsondoc.Array {
+    if o.HasMember(key) && o.GetMember(key).GetNodeType() == jsondoc.NodeType.Array return o.GetArrayMember(key)
+    return jsondoc.NewArray()
+}
+
+fn NativeFormatChild(o jsondoc.Object, key String) jsondoc.Object {
+    if o.HasMember(key) && o.GetMember(key).GetNodeType() == jsondoc.NodeType.Object return o.GetObjectMember(key)
+    return jsondoc.NoObject()
+}
+
+fn NativeFormatMatrixOut(m sit.Matrix) jsondoc.Array {
+    const a = jsondoc.NewArray()
+    for v in cells.RealsOf([m.Xx, m.Yx, m.Xy, m.Yy, m.X0, m.Y0]).Items() {
+        a.AddDoubleElement(v)
+    }
+    return a
+}
+
+fn NativeFormatMatrixIn(o jsondoc.Object, key String) sit.Matrix {
+    const a = NativeFormatArr(o, key)
+    if a.GetLength() != 6 return sit.IdentityMatrix()
+    return sit.NewMatrix(a.GetDoubleElement(0), a.GetDoubleElement(1), a.GetDoubleElement(2), a.GetDoubleElement(3), a.GetDoubleElement(4), a.GetDoubleElement(5))
+}
+
+fn NativeFormatPathOut(p shapes.PathData) String {
+    return p.ToSvg(5)
+}
+
+fn NativeFormatNumbersOut(v cells.List<f64>) jsondoc.Array {
+    const a = jsondoc.NewArray()
+    for d in v.Items() {
+        a.AddDoubleElement(d)
+    }
+    return a
+}
+
+fn NativeFormatNumbersIn(o jsondoc.Object, key String) cells.List<f64> {
+    const a = NativeFormatArr(o, key)
+    const r = values.RealsFilled(values.IntOfU32(a.GetLength()), 0.0)
+    var i u32 = 0
+    while i < a.GetLength() {
+        const n = a.GetElement(i)
+        r.Set(values.IntOfU32(i), values.RealOfI64(n.GetInt()) if n.GetValueKind() == jsondoc.ValueKind.Int else n.GetDouble())
+        i = values.AddU32(i, 1)
+    }
+    return r.Copy()
+}
+
+fn NativeFormatInkOut(i Ink) jsondoc.Object {
+    const o = NativeFormatObj()
+    o.SetStringMember("hex", i.ToHex())
+    o.SetDoubleMember("r", i.R())
+    o.SetDoubleMember("g", i.G())
+    o.SetDoubleMember("b", i.B())
+    if i.HasCmyk() {
+        o.SetArrayMember("cmyk", NativeFormatNumbersOut(cells.RealsOf([i.C(), i.M(), i.Y(), i.K()])))
+    }
+    if i.Spot() != "" {
+        o.SetStringMember("spot", i.Spot())
+    }
+    if i.Tint() != 1.0 {
+        o.SetDoubleMember("tint", i.Tint())
+    }
+    if i.Swatch() != "" {
+        o.SetStringMember("swatch", i.Swatch())
+    }
+    return o
+}
+
+fn NativeFormatInkIn(o jsondoc.Object) Ink {
+    const i = NewInk()
+    if o.IsNull() return i
+    if o.HasMember("r") {
+        i.SetR(NativeFormatNum(o, "r", 0.0))
+        i.SetG(NativeFormatNum(o, "g", 0.0))
+        i.SetB(NativeFormatNum(o, "b", 0.0))
+    } else {
+        discard i.SetHex(NativeFormatStr(o, "hex", "#000000"))
+    }
+    const c = NativeFormatNumbersIn(o, "cmyk")
+    if c.Size() == 4 {
+        i.SetHasCmyk(true)
+        i.SetC(c.At(0))
+        i.SetM(c.At(1))
+        i.SetY(c.At(2))
+        i.SetK(c.At(3))
+    }
+    i.SetSpot(NativeFormatStr(o, "spot", ""))
+    i.SetTint(NativeFormatNum(o, "tint", 1.0))
+    i.SetSwatch(NativeFormatStr(o, "swatch", ""))
+    return i
+}
+
+fn NativeFormatPaintOut(p Paint) jsondoc.Object {
+    const o = NativeFormatObj()
+    o.SetStringMember("kind", p.Kind().ToId())
+    if p.Kind() == PaintKind.Solid {
+        o.SetObjectMember("color", NativeFormatInkOut(p.Color()))
+    }
+    if p.Kind() == PaintKind.Linear || p.Kind() == PaintKind.Radial {
+        const g = NativeFormatObj()
+        const stops = jsondoc.NewArray()
+        for s in p.Gradient().Stops().Items() {
+            const so = NativeFormatObj()
+            so.SetDoubleMember("offset", s.Offset())
+            so.SetObjectMember("color", NativeFormatInkOut(s.Color()))
+            so.SetDoubleMember("opacity", s.Opacity())
+            so.SetDoubleMember("midpoint", s.Midpoint())
+            stops.AddObjectElement(so)
+        }
+        g.SetArrayMember("stops", stops)
+        g.SetArrayMember("geometry", NativeFormatNumbersOut(cells.RealsOf([p.Gradient().X1(), p.Gradient().Y1(), p.Gradient().X2(), p.Gradient().Y2(), p.Gradient().Fx(), p.Gradient().Fy(), p.Gradient().Aspect(), p.Gradient().Radius()])))
+        g.SetStringMember("spread", p.Gradient().Spread())
+        o.SetObjectMember("gradient", g)
+    }
+    if p.Kind() == PaintKind.Freeform {
+        const pts = jsondoc.NewArray()
+        for f in p.Freeform().Items() {
+            const fo = NativeFormatObj()
+            fo.SetDoubleMember("x", f.X())
+            fo.SetDoubleMember("y", f.Y())
+            fo.SetDoubleMember("spread", f.Spread())
+            fo.SetObjectMember("color", NativeFormatInkOut(f.Color()))
+            pts.AddObjectElement(fo)
+        }
+        o.SetArrayMember("points", pts)
+    }
+    if p.Kind() == PaintKind.Pattern {
+        o.SetStringMember("pattern", p.Pattern())
+        o.SetArrayMember("matrix", NativeFormatMatrixOut(p.PatternMatrix()))
+    }
+    if p.Overprint() {
+        o.SetBooleanMember("overprint", true)
+    }
+    return o
+}
+
+fn NativeFormatPaintIn(o jsondoc.Object) Paint {
+    const p = NewPaint()
+    if o.IsNull() return p
+    p.SetKind(PaintKindFromId(.Some(NativeFormatStr(o, "kind", "none"))))
+    p.SetColor(NativeFormatInkIn(NativeFormatChild(o, "color")))
+    const g = NativeFormatChild(o, "gradient")
+    if !g.IsNull() {
+        for n in NativeFormatArr(g, "stops").GetElements().Items() {
+            const so = n.GetObject()
+            const s = NewGradientStop(NativeFormatNum(so, "offset", 0.0), NativeFormatInkIn(NativeFormatChild(so, "color")), NativeFormatNum(so, "opacity", 1.0))
+            s.SetMidpoint(NativeFormatNum(so, "midpoint", 0.5))
+            p.Gradient().Stops().Add(s.Clone())
+        }
+        const geo = NativeFormatNumbersIn(g, "geometry")
+        if geo.Size() >= 8 {
+            p.Gradient().SetX1(geo.At(0))
+            p.Gradient().SetY1(geo.At(1))
+            p.Gradient().SetX2(geo.At(2))
+            p.Gradient().SetY2(geo.At(3))
+            p.Gradient().SetFx(geo.At(4))
+            p.Gradient().SetFy(geo.At(5))
+            p.Gradient().SetAspect(geo.At(6))
+            p.Gradient().SetRadius(geo.At(7))
+        }
+        p.Gradient().SetSpread(NativeFormatStr(g, "spread", "pad"))
+    }
+    for n in NativeFormatArr(o, "points").GetElements().Items() {
+        const fo = n.GetObject()
+        const f = NewFreeformPoint(NativeFormatNum(fo, "x", 0.0), NativeFormatNum(fo, "y", 0.0), NativeFormatInkIn(NativeFormatChild(fo, "color")))
+        f.SetSpread(NativeFormatNum(fo, "spread", 0.6))
+        p.Freeform().Add(f.Clone())
+    }
+    p.SetPattern(NativeFormatStr(o, "pattern", ""))
+    if o.HasMember("matrix") {
+        p.SetPatternMatrix(NativeFormatMatrixIn(o, "matrix"))
+    }
+    p.SetOverprint(NativeFormatFlag(o, "overprint", false))
+    return p
+}
+
+fn NativeFormatEffectOut(e Effect) jsondoc.Object {
+    const o = NativeFormatObj()
+    o.SetStringMember("kind", e.Kind())
+    o.SetBooleanMember("enabled", e.Enabled())
+    const nums = NativeFormatObj()
+    const table = e.Num()
+    for key in table.Keys().Items() {
+        const entry = table.At(key)
+        nums.SetDoubleMember(key, entry)
+    }
+    o.SetObjectMember("num", nums)
+    const strs = NativeFormatObj()
+    const table2 = e.Str()
+    for key2 in table2.Keys().Items() {
+        const entry2 = table2.At(key2)
+        strs.SetStringMember(key2, entry2)
+    }
+    o.SetObjectMember("str", strs)
+    return o
+}
+
+fn NativeFormatEffectIn(o jsondoc.Object) Effect {
+    const e = NewEffect(NativeFormatStr(o, "kind", ""))
+    e.SetEnabled(NativeFormatFlag(o, "enabled", true))
+    const nums = NativeFormatChild(o, "num")
+    if !nums.IsNull() {
+        for key in nums.GetMembers().Items() {
+            e.Num().Set(strings.Copy(key), NativeFormatNum(nums, key, 0.0))
+        }
+    }
+    const strs = NativeFormatChild(o, "str")
+    if !strs.IsNull() {
+        for key in strs.GetMembers().Items() {
+            e.Str().Set(strings.Copy(key), NativeFormatStr(strs, key, ""))
+        }
+    }
+    return e
+}
+
+fn NativeFormatEffectsOut(list cells.List<Effect>) jsondoc.Array {
+    const a = jsondoc.NewArray()
+    for e in list.Items() {
+        a.AddObjectElement(NativeFormatEffectOut(e))
+    }
+    return a
+}
+
+fn NativeFormatEffectsIn(o jsondoc.Object, key String, list cells.List<Effect>) void {
+    list.Clear()
+    for n in NativeFormatArr(o, key).GetElements().Items() {
+        if n.GetNodeType() == jsondoc.NodeType.Object {
+            list.Add(NativeFormatEffectIn(n.GetObject()))
+        }
+    }
+}
+
+fn NativeFormatLayerOut(l PaintLayer) jsondoc.Object {
+    const o = NativeFormatObj()
+    o.SetBooleanMember("stroke", l.Stroke())
+    o.SetObjectMember("paint", NativeFormatPaintOut(l.Paint()))
+    o.SetDoubleMember("opacity", l.Opacity())
+    o.SetStringMember("blend", l.Blend().ToId())
+    o.SetBooleanMember("visible", l.Visible())
+    if l.Stroke() {
+        o.SetDoubleMember("width", l.Width())
+        o.SetIntMember("cap", i64.From(l.Cap().Value()))
+        o.SetIntMember("join", i64.From(l.Join().Value()))
+        o.SetDoubleMember("miter", l.Miter())
+        o.SetArrayMember("dashes", NativeFormatNumbersOut(l.Dashes()))
+        o.SetDoubleMember("dash_offset", l.DashOffset())
+        o.SetIntMember("align", i64.From(l.Align().Value()))
+        const prof = jsondoc.NewArray()
+        for w in l.Profile().Items() {
+            prof.AddArrayElement(NativeFormatNumbersOut(cells.RealsOf([w.T(), w.Left(), w.Right()])))
+        }
+        o.SetArrayMember("profile", prof)
+        o.SetStringMember("brush", l.Brush())
+        o.SetDoubleMember("brush_scale", l.BrushScale())
+        o.SetStringMember("arrow_start", l.ArrowStart())
+        o.SetStringMember("arrow_end", l.ArrowEnd())
+    }
+    o.SetArrayMember("effects", NativeFormatEffectsOut(l.Effects()))
+    return o
+}
+
+fn NativeFormatLayerIn(o jsondoc.Object) PaintLayer {
+    const l = NewPaintLayer()
+    l.SetStroke(NativeFormatFlag(o, "stroke", false))
+    l.SetPaint(NativeFormatPaintIn(NativeFormatChild(o, "paint")))
+    l.SetOpacity(NativeFormatNum(o, "opacity", 1.0))
+    l.SetBlend(BlendModeFromId(.Some(NativeFormatStr(o, "blend", "normal"))))
+    l.SetVisible(NativeFormatFlag(o, "visible", true))
+    l.SetWidth(NativeFormatNum(o, "width", 1.0))
+    l.SetCap(shapes.CapKindOf(values.IntOfF64(NativeFormatNum(o, "cap", 0.0))))
+    l.SetJoin(shapes.JoinKindOf(values.IntOfF64(NativeFormatNum(o, "join", 0.0))))
+    l.SetMiter(NativeFormatNum(o, "miter", 10.0))
+    l.SetDashes(NativeFormatNumbersIn(o, "dashes"))
+    l.SetDashOffset(NativeFormatNum(o, "dash_offset", 0.0))
+    l.SetAlign(shapes.StrokeAlignOf(values.IntOfF64(NativeFormatNum(o, "align", 0.0))))
+    for n in NativeFormatArr(o, "profile").GetElements().Items() {
+        const a = n.GetArray()
+        if a.GetLength() == 3 {
+            l.Profile().Add(shapes.NewWidthPoint(a.GetDoubleElement(0), a.GetDoubleElement(1), a.GetDoubleElement(2)))
+        }
+    }
+    l.SetBrush(NativeFormatStr(o, "brush", ""))
+    l.SetBrushScale(NativeFormatNum(o, "brush_scale", 1.0))
+    l.SetArrowStart(NativeFormatStr(o, "arrow_start", ""))
+    l.SetArrowEnd(NativeFormatStr(o, "arrow_end", ""))
+    NativeFormatEffectsIn(o, "effects", l.Effects())
+    return l
+}
+
+fn NativeFormatCharOut(s CharStyle) jsondoc.Object {
+    const o = NativeFormatObj()
+    o.SetStringMember("family", s.Family())
+    o.SetDoubleMember("size", s.Size())
+    o.SetIntMember("weight", i64.From(s.Weight()))
+    o.SetBooleanMember("italic", s.Italic())
+    o.SetDoubleMember("tracking", s.Tracking())
+    o.SetDoubleMember("leading", s.Leading())
+    o.SetDoubleMember("baseline", s.Baseline())
+    o.SetDoubleMember("hscale", s.Hscale())
+    o.SetDoubleMember("vscale", s.Vscale())
+    o.SetBooleanMember("underline", s.Underline())
+    o.SetBooleanMember("strike", s.Strike())
+    o.SetStringMember("caps", s.Caps())
+    o.SetStringMember("features", s.Features())
+    o.SetStringMember("language", s.Language())
+    if !s.Color().IsNull() {
+        o.SetObjectMember("color", NativeFormatInkOut(s.Color()))
+    }
+    return o
+}
+
+fn NativeFormatCharIn(o jsondoc.Object) CharStyle {
+    const s = NewCharStyle()
+    if o.IsNull() return s
+    s.SetFamily(NativeFormatStr(o, "family", "Sans"))
+    s.SetSize(NativeFormatNum(o, "size", 24.0))
+    s.SetWeight(values.IntOfF64(NativeFormatNum(o, "weight", 400.0)))
+    s.SetItalic(NativeFormatFlag(o, "italic", false))
+    s.SetTracking(NativeFormatNum(o, "tracking", 0.0))
+    s.SetLeading(NativeFormatNum(o, "leading", 0.0))
+    s.SetBaseline(NativeFormatNum(o, "baseline", 0.0))
+    s.SetHscale(NativeFormatNum(o, "hscale", 1.0))
+    s.SetVscale(NativeFormatNum(o, "vscale", 1.0))
+    s.SetUnderline(NativeFormatFlag(o, "underline", false))
+    s.SetStrike(NativeFormatFlag(o, "strike", false))
+    s.SetCaps(NativeFormatStr(o, "caps", "none"))
+    s.SetFeatures(NativeFormatStr(o, "features", ""))
+    s.SetLanguage(NativeFormatStr(o, "language", ""))
+    const c = NativeFormatChild(o, "color")
+    if !c.IsNull() {
+        s.SetColor(NativeFormatInkIn(c))
+    }
+    return s
+}
+
+fn NativeFormatNodeOut(n VectorNode) jsondoc.Object {
+    const o = NativeFormatObj()
+    o.SetStringMember("t", n.KindName())
+    o.SetStringMember("id", n.IdValue())
+    if n.Name() != "" {
+        o.SetStringMember("name", n.Name())
+    }
+    if n.Hidden() {
+        o.SetBooleanMember("hidden", true)
+    }
+    if n.Locked() {
+        o.SetBooleanMember("locked", true)
+    }
+    if n.Opacity() != 1.0 {
+        o.SetDoubleMember("opacity", n.Opacity())
+    }
+    if n.Blend() != BlendMode.Normal {
+        o.SetStringMember("blend", n.Blend().ToId())
+    }
+    if n.Isolate() {
+        o.SetBooleanMember("isolate", true)
+    }
+    if n.Knockout() {
+        o.SetBooleanMember("knockout", true)
+    }
+    const app = jsondoc.NewArray()
+    for l in n.Appearance().Items() {
+        app.AddObjectElement(NativeFormatLayerOut(l))
+    }
+    o.SetArrayMember("appearance", app)
+    if n.Effects().Size() > 0 {
+        o.SetArrayMember("effects", NativeFormatEffectsOut(n.Effects()))
+    }
+    if !n.Mask().IsNull() {
+        o.SetObjectMember("mask", NativeFormatNodeOut(n.Mask()))
+        o.SetBooleanMember("mask_clip", n.MaskClip())
+        o.SetBooleanMember("mask_invert", n.MaskInvert())
+    }
+    if n.StyleId() != "" {
+        o.SetStringMember("style", n.StyleId())
+    }
+    if n.Note() != "" {
+        o.SetStringMember("note", n.Note())
+    }
+    const pn = n.AsPathNode()
+    if !pn.IsNull() {
+        o.SetStringMember("d", NativeFormatPathOut(pn.Path()))
+        if pn.EvenOdd() {
+            o.SetBooleanMember("evenodd", true)
+        }
+        if pn.Guide() {
+            o.SetBooleanMember("guide", true)
+        }
+        if !pn.Live().IsNull() {
+            const lv = NativeFormatObj()
+            lv.SetStringMember("kind", pn.Live().Kind())
+            lv.SetArrayMember("v", NativeFormatNumbersOut(cells.RealsOf([pn.Live().Cx(), pn.Live().Cy(), pn.Live().W(), pn.Live().H(), pn.Live().Angle(), pn.Live().Radius(), f64.From(pn.Live().Sides()), pn.Live().Inner(), pn.Live().X2(), pn.Live().Y2()])))
+            o.SetObjectMember("live", lv)
+        }
+        if pn.Modes().Size() > 0 {
+            const mo = NativeFormatObj()
+            const table = pn.Modes()
+            for key in table.Keys().Items() {
+                const entry = table.At(key)
+                mo.SetIntMember(format.I32(key), i64.From(entry))
+            }
+            o.SetObjectMember("modes", mo)
+        }
+        if pn.Corners().Size() > 0 {
+            const co = NativeFormatObj()
+            const table = pn.Corners()
+            for key in table.Keys().Items() {
+                const entry = table.At(key)
+                co.SetDoubleMember(format.I32(key), entry)
+            }
+            o.SetObjectMember("corners", co)
+            const ck = NativeFormatObj()
+            const table2 = pn.CornerKinds()
+            for key2 in table2.Keys().Items() {
+                const entry2 = table2.At(key2)
+                ck.SetIntMember(format.I32(key2), i64.From(entry2))
+            }
+            o.SetObjectMember("corner_kinds", ck)
+        }
+    }
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        const kids = jsondoc.NewArray()
+        for c in g.Children().Items() {
+            kids.AddObjectElement(NativeFormatNodeOut(c))
+        }
+        o.SetArrayMember("children", kids)
+        if g.IsLayer() {
+            o.SetBooleanMember("layer", true)
+            o.SetStringMember("color", g.Color())
+            o.SetBooleanMember("printable", g.Printable())
+            if g.Template() {
+                o.SetBooleanMember("template", true)
+            }
+        }
+        if g.Clip() {
+            o.SetBooleanMember("clip", true)
+        }
+        const bl = n.AsBlendNode()
+        if !bl.IsNull() {
+            o.SetStringMember("spacing", bl.Spacing())
+            o.SetIntMember("steps", i64.From(bl.Steps()))
+            o.SetDoubleMember("distance", bl.Distance())
+            if !bl.Spine().IsNull() {
+                o.SetStringMember("spine", NativeFormatPathOut(bl.Spine()))
+            }
+            o.SetBooleanMember("align_spine", bl.AlignSpine())
+        }
+        const rp = n.AsRepeatNode()
+        if !rp.IsNull() {
+            o.SetStringMember("mode", rp.Mode())
+            o.SetArrayMember("v", NativeFormatNumbersOut(cells.RealsOf([f64.From(rp.Count()), rp.Radius(), rp.StartAngle(), f64.From(rp.Rows()), f64.From(rp.Cols()), rp.Hspace(), rp.Vspace(), rp.AxisAngle(), rp.AxisOffset()])))
+        }
+        const ev = n.AsEnvelopeNode()
+        if !ev.IsNull() {
+            o.SetStringMember("mode", ev.Mode())
+            o.SetStringMember("style", ev.Style())
+            o.SetArrayMember("v", NativeFormatNumbersOut(cells.RealsOf([ev.Bend(), ev.Hdist(), ev.Vdist(), 1.0 if ev.Vertical() else 0.0, f64.From(ev.MeshRows()), f64.From(ev.MeshCols())])))
+            var gp = cells.Reals()
+            for p in ev.Grid().Items() {
+                gp.Add(p.X)
+                gp.Add(p.Y)
+            }
+            o.SetArrayMember("grid", NativeFormatNumbersOut(gp))
+            var qp = cells.Reals()
+            for p2 in ev.Quad().Items() {
+                qp.Add(p2.X)
+                qp.Add(p2.Y)
+            }
+            o.SetArrayMember("quad", NativeFormatNumbersOut(qp))
+        }
+        const lp = n.AsLivePaintNode()
+        if !lp.IsNull() {
+            const fills = jsondoc.NewArray()
+            for f in lp.Fills().Items() {
+                const fo = NativeFormatObj()
+                fo.SetDoubleMember("x", f.Sample().X)
+                fo.SetDoubleMember("y", f.Sample().Y)
+                fo.SetObjectMember("paint", NativeFormatPaintOut(f.Paint()))
+                fills.AddObjectElement(fo)
+            }
+            o.SetArrayMember("fills", fills)
+        }
+        const ch = n.AsChartNode()
+        if !ch.IsNull() {
+            ch.WriteJson(o)
+        }
+        const s3 = n.AsShape3DNode()
+        if !s3.IsNull() {
+            s3.WriteJson(o)
+        }
+    }
+    const tn = n.AsTextNode()
+    if !tn.IsNull() {
+        o.SetStringMember("text", tn.Text())
+        o.SetStringMember("mode", tn.Mode())
+        o.SetArrayMember("matrix", NativeFormatMatrixOut(tn.Matrix()))
+        o.SetObjectMember("char", NativeFormatCharOut(tn.Style()))
+        const po = NativeFormatObj()
+        po.SetStringMember("align", tn.Para().Align())
+        po.SetArrayMember("v", NativeFormatNumbersOut(cells.RealsOf([tn.Para().IndentFirst(), tn.Para().IndentLeft(), tn.Para().IndentRight(), tn.Para().SpaceBefore(), tn.Para().SpaceAfter(), 1.0 if tn.Para().Hyphenate() else 0.0])))
+        o.SetObjectMember("para", po)
+        const runs = jsondoc.NewArray()
+        for r in tn.Runs().Items() {
+            const ro = NativeFormatObj()
+            ro.SetIntMember("start", i64.From(r.Start()))
+            ro.SetIntMember("end", i64.From(r.End()))
+            ro.SetObjectMember("style", NativeFormatCharOut(r.Style()))
+            runs.AddObjectElement(ro)
+        }
+        o.SetArrayMember("runs", runs)
+        if !tn.Area().IsNull() {
+            o.SetStringMember("area", NativeFormatPathOut(tn.Area()))
+        }
+        if !tn.OnPath().IsNull() {
+            o.SetStringMember("on_path", NativeFormatPathOut(tn.OnPath()))
+        }
+        o.SetDoubleMember("path_offset", tn.PathOffset())
+        o.SetBooleanMember("path_flip", tn.PathFlip())
+        o.SetStringMember("thread_next", tn.ThreadNext())
+        o.SetArrayMember("cols", NativeFormatNumbersOut(cells.RealsOf([f64.From(tn.Columns()), tn.Gutter(), tn.Inset()])))
+    }
+    const im = n.AsImageNode()
+    if !im.IsNull() {
+        o.SetStringMember("asset", im.Asset())
+        o.SetStringMember("link", im.Link())
+        o.SetStringMember("mime", im.Mime())
+        o.SetIntMember("pw", i64.From(im.PixelWidth()))
+        o.SetIntMember("ph", i64.From(im.PixelHeight()))
+        o.SetArrayMember("matrix", NativeFormatMatrixOut(im.Matrix()))
+    }
+    const sy = n.AsSymbolNode()
+    if !sy.IsNull() {
+        o.SetStringMember("symbol", sy.Symbol())
+        o.SetArrayMember("matrix", NativeFormatMatrixOut(sy.Matrix()))
+        const ov = NativeFormatObj()
+        const table = sy.Overrides()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            ov.SetStringMember(key, entry)
+        }
+        o.SetObjectMember("overrides", ov)
+    }
+    const me = n.AsMeshNode()
+    if !me.IsNull() {
+        o.SetIntMember("rows", i64.From(me.Rows()))
+        o.SetIntMember("cols", i64.From(me.Cols()))
+        const vs = jsondoc.NewArray()
+        for v in me.Vertices().Items() {
+            const vo = NativeFormatObj()
+            vo.SetDoubleMember("x", v.X())
+            vo.SetDoubleMember("y", v.Y())
+            vo.SetDoubleMember("opacity", v.Opacity())
+            vo.SetObjectMember("color", NativeFormatInkOut(v.Color()))
+            vs.AddObjectElement(vo)
+        }
+        o.SetArrayMember("vertices", vs)
+        o.SetArrayMember("h", NativeFormatNumbersOut(me.Hcontrols()))
+        o.SetArrayMember("vc", NativeFormatNumbersOut(me.Vcontrols()))
+    }
+    return o
+}
+
+fn NativeFormatNodeIn(o jsondoc.Object) VectorNode {
+    const t = NativeFormatStr(o, "t", "")
+    var n = NoVectorNode()
+    if t == "path" {
+        n = NewPathNode().base.Clone()
+    }
+    if t == "group" || t == "layer" {
+        n = NewGroupNode().base.Clone()
+    }
+    if t == "blend" {
+        n = NewBlendNode().base.base.Clone()
+    }
+    if t == "repeat" {
+        n = NewRepeatNode().base.base.Clone()
+    }
+    if t == "envelope" {
+        n = NewEnvelopeNode().base.base.Clone()
+    }
+    if t == "livepaint" {
+        n = NewLivePaintNode().base.base.Clone()
+    }
+    if t == "chart" {
+        n = NewChartNode().base.base.Clone()
+    }
+    if t == "shape3d" {
+        n = NewShape3DNode().base.base.Clone()
+    }
+    if t == "text" {
+        n = NewTextNode().base.Clone()
+    }
+    if t == "image" {
+        n = NewImageNode().base.Clone()
+    }
+    if t == "symbol" {
+        n = NewSymbolNode().base.Clone()
+    }
+    if t == "mesh" {
+        n = NewMeshNode().base.Clone()
+    }
+    if t != "path" && t != "group" && t != "layer" && t != "blend" && t != "repeat" && t != "envelope" && t != "livepaint" && t != "chart" && t != "shape3d" && t != "text" && t != "image" && t != "symbol" && t != "mesh" {
+        return NoVectorNode()
+    }
+    n.SetIdValue(NativeFormatStr(o, "id", ""))
+    n.SetName(NativeFormatStr(o, "name", ""))
+    n.SetHidden(NativeFormatFlag(o, "hidden", false))
+    n.SetLocked(NativeFormatFlag(o, "locked", false))
+    n.SetOpacity(NativeFormatNum(o, "opacity", 1.0))
+    n.SetBlend(BlendModeFromId(.Some(NativeFormatStr(o, "blend", "normal"))))
+    n.SetIsolate(NativeFormatFlag(o, "isolate", false))
+    n.SetKnockout(NativeFormatFlag(o, "knockout", false))
+    for e in NativeFormatArr(o, "appearance").GetElements().Items() {
+        if e.GetNodeType() == jsondoc.NodeType.Object {
+            n.Appearance().Add(NativeFormatLayerIn(e.GetObject()))
+        }
+    }
+    NativeFormatEffectsIn(o, "effects", n.Effects())
+    const mo = NativeFormatChild(o, "mask")
+    if !mo.IsNull() {
+        n.SetMask(NativeFormatNodeIn(mo))
+        n.SetMaskClip(NativeFormatFlag(o, "mask_clip", true))
+        n.SetMaskInvert(NativeFormatFlag(o, "mask_invert", false))
+    }
+    n.SetStyleId(NativeFormatStr(o, "style", ""))
+    n.SetNote(NativeFormatStr(o, "note", ""))
+    const pn = n.AsPathNode()
+    if !pn.IsNull() {
+        pn.SetPath(shapes.PathDataParseSvg(NativeFormatStr(o, "d", "")))
+        pn.SetEvenOdd(NativeFormatFlag(o, "evenodd", false))
+        pn.SetGuide(NativeFormatFlag(o, "guide", false))
+        const lv = NativeFormatChild(o, "live")
+        if !lv.IsNull() {
+            const v = NativeFormatNumbersIn(lv, "v")
+            if v.Size() >= 10 {
+                pn.SetLive(NewLiveShape())
+                pn.Live().SetKind(NativeFormatStr(lv, "kind", "rectangle"))
+                pn.Live().SetCx(v.At(0))
+                pn.Live().SetCy(v.At(1))
+                pn.Live().SetW(v.At(2))
+                pn.Live().SetH(v.At(3))
+                pn.Live().SetAngle(v.At(4))
+                pn.Live().SetRadius(v.At(5))
+                pn.Live().SetSides(values.IntOfF64(v.At(6)))
+                pn.Live().SetInner(v.At(7))
+                pn.Live().SetX2(v.At(8))
+                pn.Live().SetY2(v.At(9))
+            }
+        }
+        const modes = NativeFormatChild(o, "modes")
+        if !modes.IsNull() {
+            for k in modes.GetMembers().Items() {
+                pn.Modes().Set(numeric.ParseInt(k), values.IntOfF64(NativeFormatNum(modes, k, 0.0)))
+            }
+        }
+        const co = NativeFormatChild(o, "corners")
+        if !co.IsNull() {
+            for k in co.GetMembers().Items() {
+                pn.Corners().Set(numeric.ParseInt(k), NativeFormatNum(co, k, 0.0))
+            }
+        }
+        const ck = NativeFormatChild(o, "corner_kinds")
+        if !ck.IsNull() {
+            for k in ck.GetMembers().Items() {
+                pn.CornerKinds().Set(numeric.ParseInt(k), values.IntOfF64(NativeFormatNum(ck, k, 0.0)))
+            }
+        }
+    }
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        for e2 in NativeFormatArr(o, "children").GetElements().Items() {
+            if e2.GetNodeType() != jsondoc.NodeType.Object continue
+            const c = NativeFormatNodeIn(e2.GetObject())
+            if !c.IsNull() {
+                g.Add(c, -1)
+            }
+        }
+        g.SetIsLayer(NativeFormatFlag(o, "layer", false))
+        g.SetColor(NativeFormatStr(o, "color", "#4a90d9"))
+        g.SetPrintable(NativeFormatFlag(o, "printable", true))
+        g.SetTemplate(NativeFormatFlag(o, "template", false))
+        g.SetClip(NativeFormatFlag(o, "clip", false))
+        const bl = n.AsBlendNode()
+        if !bl.IsNull() {
+            bl.SetSpacing(NativeFormatStr(o, "spacing", "steps"))
+            bl.SetSteps(values.IntOfF64(NativeFormatNum(o, "steps", 5.0)))
+            bl.SetDistance(NativeFormatNum(o, "distance", 20.0))
+            if o.HasMember("spine") {
+                bl.SetSpine(shapes.PathDataParseSvg(NativeFormatStr(o, "spine", "")))
+            }
+            bl.SetAlignSpine(NativeFormatFlag(o, "align_spine", false))
+        }
+        const rp = n.AsRepeatNode()
+        if !rp.IsNull() {
+            rp.SetMode(NativeFormatStr(o, "mode", "radial"))
+            const v = NativeFormatNumbersIn(o, "v")
+            if v.Size() >= 9 {
+                rp.SetCount(values.IntOfF64(v.At(0)))
+                rp.SetRadius(v.At(1))
+                rp.SetStartAngle(v.At(2))
+                rp.SetRows(values.IntOfF64(v.At(3)))
+                rp.SetCols(values.IntOfF64(v.At(4)))
+                rp.SetHspace(v.At(5))
+                rp.SetVspace(v.At(6))
+                rp.SetAxisAngle(v.At(7))
+                rp.SetAxisOffset(v.At(8))
+            }
+        }
+        const ev = n.AsEnvelopeNode()
+        if !ev.IsNull() {
+            ev.SetMode(NativeFormatStr(o, "mode", "warp"))
+            ev.SetStyle(NativeFormatStr(o, "style", "arc"))
+            const v = NativeFormatNumbersIn(o, "v")
+            if v.Size() >= 6 {
+                ev.SetBend(v.At(0))
+                ev.SetHdist(v.At(1))
+                ev.SetVdist(v.At(2))
+                ev.SetVertical(v.At(3) != 0.0)
+                ev.SetMeshRows(values.IntOfF64(v.At(4)))
+                ev.SetMeshCols(values.IntOfF64(v.At(5)))
+            }
+            const gp = NativeFormatNumbersIn(o, "grid")
+            var grid = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            var i = 0
+            while i + 1 < gp.Size() {
+                grid.Add(shapes.NewPoint(gp.At(i), gp.At(i + 1)))
+                i += 2
+            }
+            ev.SetGrid(grid.Copy())
+            const qp = NativeFormatNumbersIn(o, "quad")
+            var quad = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            var i2 = 0
+            while i2 + 1 < qp.Size() {
+                quad.Add(shapes.NewPoint(qp.At(i2), qp.At(i2 + 1)))
+                i2 += 2
+            }
+            ev.SetQuad(quad.Copy())
+        }
+        const lp = n.AsLivePaintNode()
+        if !lp.IsNull() {
+            for e3 in NativeFormatArr(o, "fills").GetElements().Items() {
+                const fo = e3.GetObject()
+                lp.Fills().Add(NewLivePaintFill(shapes.NewPoint(NativeFormatNum(fo, "x", 0.0), NativeFormatNum(fo, "y", 0.0)), NativeFormatPaintIn(NativeFormatChild(fo, "paint"))))
+            }
+        }
+        const ch = n.AsChartNode()
+        if !ch.IsNull() {
+            ch.ReadJson(o)
+        }
+        const s3 = n.AsShape3DNode()
+        if !s3.IsNull() {
+            s3.ReadJson(o)
+        }
+    }
+    const tn = n.AsTextNode()
+    if !tn.IsNull() {
+        tn.SetText(NativeFormatStr(o, "text", ""))
+        tn.SetMode(NativeFormatStr(o, "mode", "point"))
+        tn.SetMatrix(NativeFormatMatrixIn(o, "matrix"))
+        tn.SetStyle(NativeFormatCharIn(NativeFormatChild(o, "char")))
+        const po = NativeFormatChild(o, "para")
+        if !po.IsNull() {
+            tn.Para().SetAlign(NativeFormatStr(po, "align", "left"))
+            const v = NativeFormatNumbersIn(po, "v")
+            if v.Size() >= 6 {
+                tn.Para().SetIndentFirst(v.At(0))
+                tn.Para().SetIndentLeft(v.At(1))
+                tn.Para().SetIndentRight(v.At(2))
+                tn.Para().SetSpaceBefore(v.At(3))
+                tn.Para().SetSpaceAfter(v.At(4))
+                tn.Para().SetHyphenate(v.At(5) != 0.0)
+            }
+        }
+        for e2 in NativeFormatArr(o, "runs").GetElements().Items() {
+            const ro = e2.GetObject()
+            tn.Runs().Add(NewTextRun(values.IntOfF64(NativeFormatNum(ro, "start", 0.0)), values.IntOfF64(NativeFormatNum(ro, "end", 0.0)), NativeFormatCharIn(NativeFormatChild(ro, "style"))))
+        }
+        if o.HasMember("area") {
+            tn.SetArea(shapes.PathDataParseSvg(NativeFormatStr(o, "area", "")))
+        }
+        if o.HasMember("on_path") {
+            tn.SetOnPath(shapes.PathDataParseSvg(NativeFormatStr(o, "on_path", "")))
+        }
+        tn.SetPathOffset(NativeFormatNum(o, "path_offset", 0.0))
+        tn.SetPathFlip(NativeFormatFlag(o, "path_flip", false))
+        tn.SetThreadNext(NativeFormatStr(o, "thread_next", ""))
+        const cols = NativeFormatNumbersIn(o, "cols")
+        if cols.Size() >= 3 {
+            tn.SetColumns(numeric.MaxInt(1, values.IntOfF64(cols.At(0))))
+            tn.SetGutter(cols.At(1))
+            tn.SetInset(cols.At(2))
+        }
+    }
+    const im = n.AsImageNode()
+    if !im.IsNull() {
+        im.SetAsset(NativeFormatStr(o, "asset", ""))
+        im.SetLink(NativeFormatStr(o, "link", ""))
+        im.SetMime(NativeFormatStr(o, "mime", "image/png"))
+        im.SetPixelWidth(values.IntOfF64(NativeFormatNum(o, "pw", 1.0)))
+        im.SetPixelHeight(values.IntOfF64(NativeFormatNum(o, "ph", 1.0)))
+        im.SetMatrix(NativeFormatMatrixIn(o, "matrix"))
+    }
+    const sy = n.AsSymbolNode()
+    if !sy.IsNull() {
+        sy.SetSymbol(NativeFormatStr(o, "symbol", ""))
+        sy.SetMatrix(NativeFormatMatrixIn(o, "matrix"))
+        const ov = NativeFormatChild(o, "overrides")
+        if !ov.IsNull() {
+            for k in ov.GetMembers().Items() {
+                sy.Overrides().Set(strings.Copy(k), NativeFormatStr(ov, k, ""))
+            }
+        }
+    }
+    const me = n.AsMeshNode()
+    if !me.IsNull() {
+        me.SetRows(values.IntOfF64(NativeFormatNum(o, "rows", 1.0)))
+        me.SetCols(values.IntOfF64(NativeFormatNum(o, "cols", 1.0)))
+        for e2 in NativeFormatArr(o, "vertices").GetElements().Items() {
+            const vo = e2.GetObject()
+            const v = NewMeshVertex(NativeFormatNum(vo, "x", 0.0), NativeFormatNum(vo, "y", 0.0), NativeFormatInkIn(NativeFormatChild(vo, "color")))
+            v.SetOpacity(NativeFormatNum(vo, "opacity", 1.0))
+            me.Vertices().Add(v.Clone())
+        }
+        me.SetHcontrols(NativeFormatNumbersIn(o, "h"))
+        me.SetVcontrols(NativeFormatNumbersIn(o, "vc"))
+        if me.Vertices().Size() != (me.Rows() + 1) * (me.Cols() + 1) return NoVectorNode()
+        if me.Hcontrols().Size() != (me.Rows() + 1) * me.Cols() * 4 || me.Vcontrols().Size() != (me.Cols() + 1) * me.Rows() * 4 {
+            me.ResetControls()
+        }
+    }
+    return n
+}
+
+fn NativeFormatDocumentOut(d VectorDocument, withAssets bool) jsondoc.Object {
+    const o = NativeFormatObj()
+    o.SetStringMember("format", "singularity-vector")
+    o.SetIntMember("version", i64.From(NativeFormatVersion()))
+    o.SetStringMember("title", d.Title())
+    o.SetStringMember("units", d.Units())
+    o.SetStringMember("color_mode", d.ColorMode())
+    o.SetBooleanMember("proof", d.Proof())
+    o.SetBooleanMember("overprint_preview", d.OverprintPreview())
+    o.SetDoubleMember("grid_size", d.GridSize())
+    o.SetIntMember("grid_sub", i64.From(d.GridSub()))
+    o.SetBooleanMember("pixel_grid", d.PixelGrid())
+    o.SetIntMember("active_artboard", i64.From(d.ActiveArtboard()))
+    o.SetIntMember("next_id", i64.From(d.NextId()))
+    if !d.ActiveLayer().IsNull() {
+        o.SetStringMember("active_layer", d.ActiveLayer().base.IdValue())
+    }
+    const abs = jsondoc.NewArray()
+    for a in d.Artboards().Items() {
+        const ao = NativeFormatObj()
+        ao.SetStringMember("id", a.IdValue())
+        ao.SetStringMember("name", a.Name())
+        ao.SetArrayMember("rect", NativeFormatNumbersOut(cells.RealsOf([a.X(), a.Y(), a.W(), a.H(), a.Bleed()])))
+        ao.SetStringMember("background", a.Background())
+        abs.AddObjectElement(ao)
+    }
+    o.SetArrayMember("artboards", abs)
+    const ls = jsondoc.NewArray()
+    for l in d.Layers().Items() {
+        ls.AddObjectElement(NativeFormatNodeOut(l.base))
+    }
+    o.SetArrayMember("layers", ls)
+    const sws = jsondoc.NewArray()
+    for s in d.Swatches().Items() {
+        const so = NativeFormatObj()
+        so.SetStringMember("id", s.IdValue())
+        so.SetStringMember("name", s.Name())
+        so.SetBooleanMember("global", s.IsGlobal())
+        so.SetStringMember("group", s.Group())
+        so.SetObjectMember("paint", NativeFormatPaintOut(s.Paint()))
+        sws.AddObjectElement(so)
+    }
+    o.SetArrayMember("swatches", sws)
+    const sts = jsondoc.NewArray()
+    for s2 in d.Styles().Items() {
+        const so = NativeFormatObj()
+        so.SetStringMember("id", s2.IdValue())
+        so.SetStringMember("name", s2.Name())
+        const app = jsondoc.NewArray()
+        for l2 in s2.Appearance().Items() {
+            app.AddObjectElement(NativeFormatLayerOut(l2))
+        }
+        so.SetArrayMember("appearance", app)
+        so.SetArrayMember("effects", NativeFormatEffectsOut(s2.Effects()))
+        so.SetDoubleMember("opacity", s2.Opacity())
+        so.SetStringMember("blend", s2.Blend().ToId())
+        sts.AddObjectElement(so)
+    }
+    o.SetArrayMember("styles", sts)
+    const sys = jsondoc.NewArray()
+    for s3 in d.Symbols().Items() {
+        const so = NativeFormatObj()
+        so.SetStringMember("id", s3.IdValue())
+        so.SetStringMember("name", s3.Name())
+        so.SetBooleanMember("is_dynamic", s3.IsDynamic())
+        so.SetObjectMember("art", NativeFormatNodeOut(s3.Art().base))
+        sys.AddObjectElement(so)
+    }
+    o.SetArrayMember("symbols", sys)
+    const brs = jsondoc.NewArray()
+    for b in d.Brushes().Items() {
+        const bo = NativeFormatObj()
+        bo.SetStringMember("id", b.IdValue())
+        bo.SetStringMember("name", b.Name())
+        bo.SetStringMember("kind", b.Kind())
+        bo.SetArrayMember("v", NativeFormatNumbersOut(cells.RealsOf([b.Angle(), b.Roundness(), b.Size(), b.Spacing(), b.Scatter(), b.SizeJitter(), b.RotationJitter(), 1.0 if b.RotateWithPath() else 0.0, 1.0 if b.Stretch() else 0.0])))
+        bo.SetStringMember("colorize", b.Colorize())
+        if !b.Art().IsNull() {
+            bo.SetObjectMember("art", NativeFormatNodeOut(b.Art().base))
+        }
+        brs.AddObjectElement(bo)
+    }
+    o.SetArrayMember("brushes", brs)
+    const pts = jsondoc.NewArray()
+    for p in d.Patterns().Items() {
+        const po = NativeFormatObj()
+        po.SetStringMember("id", p.IdValue())
+        po.SetStringMember("name", p.Name())
+        po.SetStringMember("tiling", p.Tiling())
+        po.SetArrayMember("v", NativeFormatNumbersOut(cells.RealsOf([p.W(), p.H(), p.Hspace(), p.Vspace(), p.Offset()])))
+        po.SetObjectMember("tile", NativeFormatNodeOut(p.Tile().base))
+        pts.AddObjectElement(po)
+    }
+    o.SetArrayMember("patterns", pts)
+    const gds = jsondoc.NewArray()
+    for g in d.Guides().Items() {
+        gds.AddArrayElement(NativeFormatNumbersOut(cells.RealsOf([1.0 if g.Vertical() else 0.0, g.Pos()])))
+    }
+    o.SetArrayMember("guides", gds)
+    const pg = d.Perspective()
+    o.SetArrayMember("perspective", NativeFormatNumbersOut(cells.RealsOf([1.0 if pg.Visible() else 0.0, f64.From(pg.Points()), pg.Horizon(), pg.Vp1x(), pg.Vp2x(), pg.Vp3y(), pg.CenterX(), pg.Ground(), pg.Cell()])))
+    const acts = jsondoc.NewArray()
+    for a2 in d.Actions().Items() {
+        const ao = NativeFormatObj()
+        ao.SetStringMember("name", a2.Name())
+        const steps = jsondoc.NewArray()
+        for s4 in a2.Steps().Items() {
+            steps.AddStringElement(s4)
+        }
+        ao.SetArrayMember("steps", steps)
+        acts.AddObjectElement(ao)
+    }
+    o.SetArrayMember("actions", acts)
+    if withAssets {
+        const assets = jsondoc.NewArray()
+        for a3 in d.Assets().Values().Items() {
+            if !NativeFormatAssetUsed(d, a3.IdValue()) continue
+            const ao = NativeFormatObj()
+            ao.SetStringMember("id", a3.IdValue())
+            ao.SetStringMember("mime", a3.Mime())
+            ao.SetStringMember("data", values.EncodeBase64(a3.Data()))
+            assets.AddObjectElement(ao)
+        }
+        o.SetArrayMember("assets", assets)
+    }
+    return o
+}
+
+fn NativeFormatAssetUsed(d VectorDocument, id String) bool {
+    const used = values.NewFlagVar(false)
+    for l in d.Layers().Items() {
+        const id2 = strings.Copy(id)
+        const used2 = used.Clone()
+        l.Walk(NewWalkFunc(fn(n VectorNode) bool capture($id2, $used2) {
+            const im = n.AsImageNode()
+            if !im.IsNull() && strings.Equal(im.Asset(), id2) {
+                used2.Set(true)
+            }
+            return !used2.Get()
+        }))
+    }
+    for s in d.Symbols().Items() {
+        const id2 = strings.Copy(id)
+        const used2 = used.Clone()
+        s.Art().Walk(NewWalkFunc(fn(n VectorNode) bool capture($id2, $used2) {
+            const im = n.AsImageNode()
+            if !im.IsNull() && strings.Equal(im.Asset(), id2) {
+                used2.Set(true)
+            }
+            return !used2.Get()
+        }))
+    }
+    for p in d.Patterns().Items() {
+        const id2 = strings.Copy(id)
+        const used2 = used.Clone()
+        p.Tile().Walk(NewWalkFunc(fn(n VectorNode) bool capture($id2, $used2) {
+            const im = n.AsImageNode()
+            if !im.IsNull() && strings.Equal(im.Asset(), id2) {
+                used2.Set(true)
+            }
+            return !used2.Get()
+        }))
+    }
+    return used.Get()
+}
+
+fn NativeFormatDocumentIn(d VectorDocument, o jsondoc.Object, withAssets bool) Result<bool, values.Fault> {
+    if NativeFormatStr(o, "format", "") != "singularity-vector" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("This is not a Vector document.")))
+    }
+    if NativeFormatNum(o, "version", 0.0) > f64.From(NativeFormatVersion()) {
+        return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Tr("This Vector document was made by a newer version.")))
+    }
+    d.SetTitle(NativeFormatStr(o, "title", d.Title()))
+    d.SetUnits(NativeFormatStr(o, "units", "px"))
+    d.SetColorMode(NativeFormatStr(o, "color_mode", "rgb"))
+    d.SetProof(NativeFormatFlag(o, "proof", false))
+    d.SetOverprintPreview(NativeFormatFlag(o, "overprint_preview", false))
+    d.SetGridSize(NativeFormatNum(o, "grid_size", 20.0))
+    d.SetGridSub(values.IntOfF64(NativeFormatNum(o, "grid_sub", 4.0)))
+    d.SetPixelGrid(NativeFormatFlag(o, "pixel_grid", false))
+    d.SetActiveArtboard(values.IntOfF64(NativeFormatNum(o, "active_artboard", 0.0)))
+    d.SetNextId(numeric.MaxInt(d.NextId(), values.IntOfF64(NativeFormatNum(o, "next_id", 1.0))))
+    d.Artboards().Clear()
+    for e in NativeFormatArr(o, "artboards").GetElements().Items() {
+        const ao = e.GetObject()
+        const r = NativeFormatNumbersIn(ao, "rect")
+        if r.Size() < 4 || !(r.At(2) > 0.0) || !(r.At(3) > 0.0) || !numeric.IsFinite(r.At(0)) || !numeric.IsFinite(r.At(1)) {
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("An artboard has invalid dimensions.")))
+        }
+        const a = NewArtboard(NativeFormatStr(ao, "name", ""), r.At(0), r.At(1), r.At(2), r.At(3))
+        a.SetIdValue(NativeFormatStr(ao, "id", ""))
+        if r.Size() > 4 {
+            a.SetBleed(r.At(4))
+        }
+        a.SetBackground(NativeFormatStr(ao, "background", ""))
+        d.Artboards().Add(a.Clone())
+    }
+    if d.Artboards().Size() == 0 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The document has no artboards.")))
+    }
+    d.Layers().Clear()
+    for e2 in NativeFormatArr(o, "layers").GetElements().Items() {
+        const n = NativeFormatNodeIn(e2.GetObject()).AsGroupNode()
+        if n.IsNull() continue
+        n.SetIsLayer(true)
+        d.Layers().Add(n.Clone())
+    }
+    d.Swatches().Clear()
+    for e3 in NativeFormatArr(o, "swatches").GetElements().Items() {
+        const so = e3.GetObject()
+        const s = NewSwatch(NativeFormatStr(so, "name", ""), NativeFormatPaintIn(NativeFormatChild(so, "paint")))
+        s.SetIdValue(NativeFormatStr(so, "id", ""))
+        s.SetIsGlobal(NativeFormatFlag(so, "global", false))
+        s.SetGroup(NativeFormatStr(so, "group", ""))
+        d.Swatches().Add(s.Clone())
+    }
+    d.Styles().Clear()
+    for e4 in NativeFormatArr(o, "styles").GetElements().Items() {
+        const so = e4.GetObject()
+        const s = NewGraphicStyle()
+        s.SetIdValue(NativeFormatStr(so, "id", ""))
+        s.SetName(NativeFormatStr(so, "name", ""))
+        for l in NativeFormatArr(so, "appearance").GetElements().Items() {
+            s.Appearance().Add(NativeFormatLayerIn(l.GetObject()))
+        }
+        NativeFormatEffectsIn(so, "effects", s.Effects())
+        s.SetOpacity(NativeFormatNum(so, "opacity", 1.0))
+        s.SetBlend(BlendModeFromId(.Some(NativeFormatStr(so, "blend", "normal"))))
+        d.Styles().Add(s.Clone())
+    }
+    d.Symbols().Clear()
+    for e5 in NativeFormatArr(o, "symbols").GetElements().Items() {
+        const so = e5.GetObject()
+        const s = NewSymbolDef()
+        s.SetIdValue(NativeFormatStr(so, "id", ""))
+        s.SetName(NativeFormatStr(so, "name", ""))
+        s.SetIsDynamic(NativeFormatFlag(so, "is_dynamic", false))
+        const art = NativeFormatChild(so, "art")
+        const node = NativeFormatNodeIn(art).AsGroupNode() if !art.IsNull() else NoGroupNode()
+        if !node.IsNull() {
+            s.SetArt(node.Clone())
+        }
+        d.Symbols().Add(s.Clone())
+    }
+    d.Brushes().Clear()
+    for e6 in NativeFormatArr(o, "brushes").GetElements().Items() {
+        const bo = e6.GetObject()
+        const b = NewBrushDef()
+        b.SetIdValue(NativeFormatStr(bo, "id", ""))
+        b.SetName(NativeFormatStr(bo, "name", ""))
+        b.SetKind(NativeFormatStr(bo, "kind", "calligraphic"))
+        const v = NativeFormatNumbersIn(bo, "v")
+        if v.Size() >= 9 {
+            b.SetAngle(v.At(0))
+            b.SetRoundness(v.At(1))
+            b.SetSize(v.At(2))
+            b.SetSpacing(v.At(3))
+            b.SetScatter(v.At(4))
+            b.SetSizeJitter(v.At(5))
+            b.SetRotationJitter(v.At(6))
+            b.SetRotateWithPath(v.At(7) != 0.0)
+            b.SetStretch(v.At(8) != 0.0)
+        }
+        b.SetColorize(NativeFormatStr(bo, "colorize", "none"))
+        const art = NativeFormatChild(bo, "art")
+        if !art.IsNull() {
+            b.SetArt(NativeFormatNodeIn(art).AsGroupNode())
+        }
+        d.Brushes().Add(b.Clone())
+    }
+    d.Patterns().Clear()
+    for e7 in NativeFormatArr(o, "patterns").GetElements().Items() {
+        const po = e7.GetObject()
+        const p = NewPatternDef()
+        p.SetIdValue(NativeFormatStr(po, "id", ""))
+        p.SetName(NativeFormatStr(po, "name", ""))
+        p.SetTiling(NativeFormatStr(po, "tiling", "grid"))
+        const v = NativeFormatNumbersIn(po, "v")
+        if v.Size() >= 5 {
+            p.SetW(v.At(0))
+            p.SetH(v.At(1))
+            p.SetHspace(v.At(2))
+            p.SetVspace(v.At(3))
+            p.SetOffset(v.At(4))
+        }
+        const tile = NativeFormatChild(po, "tile")
+        if !tile.IsNull() {
+            const t = NativeFormatNodeIn(tile).AsGroupNode()
+            if !t.IsNull() {
+                p.SetTile(t.Clone())
+            }
+        }
+        d.Patterns().Add(p.Clone())
+    }
+    d.Guides().Clear()
+    for e8 in NativeFormatArr(o, "guides").GetElements().Items() {
+        const a = e8.GetArray()
+        if a.GetLength() == 2 {
+            d.Guides().Add(NewGuide(a.GetDoubleElement(0) != 0.0, a.GetDoubleElement(1)))
+        }
+    }
+    const pg = NativeFormatNumbersIn(o, "perspective")
+    if pg.Size() >= 9 {
+        d.Perspective().SetVisible(pg.At(0) != 0.0)
+        d.Perspective().SetPoints(values.IntOfF64(pg.At(1)))
+        d.Perspective().SetHorizon(pg.At(2))
+        d.Perspective().SetVp1x(pg.At(3))
+        d.Perspective().SetVp2x(pg.At(4))
+        d.Perspective().SetVp3y(pg.At(5))
+        d.Perspective().SetCenterX(pg.At(6))
+        d.Perspective().SetGround(pg.At(7))
+        d.Perspective().SetCell(pg.At(8))
+    }
+    d.Actions().Clear()
+    for e9 in NativeFormatArr(o, "actions").GetElements().Items() {
+        const ao = e9.GetObject()
+        const a = NewRecordedAction()
+        a.SetName(NativeFormatStr(ao, "name", ""))
+        for s in NativeFormatArr(ao, "steps").GetElements().Items() {
+            a.Steps().Add(cells.OrEmpty(s.GetString()))
+        }
+        d.Actions().Add(a.Clone())
+    }
+    if withAssets {
+        for e10 in NativeFormatArr(o, "assets").GetElements().Items() {
+            const ao = e10.GetObject()
+            const id = NativeFormatStr(ao, "id", "")
+            if id == "" continue
+            d.Assets().Set(strings.Copy(id), NewAsset(id, NativeFormatStr(ao, "mime", "image/png"), values.DecodeBase64(NativeFormatStr(ao, "data", ""))))
+        }
+    }
+    d.Relink()
+    const layerId = NativeFormatStr(o, "active_layer", "")
+    for l in d.Layers().Items() {
+        if l.base.IdValue() == layerId {
+            d.SetActiveLayer(l.Clone())
+        }
+    }
+    d.EnsureIds()
+    .Ok(true)
+}
+
+fn NativeFormatToString(d VectorDocument, withAssets bool, pretty bool) String {
+    const root = jsondoc.NewNode(jsondoc.NodeType.Object)
+    root.SetObject(NativeFormatDocumentOut(d, withAssets))
+    const gen = jsondoc.NewGenerator()
+    gen.SetPretty(pretty)
+    gen.SetRoot(root)
+    return gen.ToData()
+}
+
+fn NativeFormatParse(text String) Result<VectorDocument, values.Fault> {
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(text) else fault { return .Err(fault) }
+    const root = parser.GetRoot()
+    if root.IsNull() || root.GetNodeType() != jsondoc.NodeType.Object {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The document root is invalid.")))
+    }
+    const d = NewVectorDocument()
+    const done = NativeFormatDocumentIn(d, root.GetObject(), true) else fault { return .Err(fault) }
+    discard done
+    return .Ok(d)
+}
+
+fn NativeFormatSnapshot(d VectorDocument) String {
+    return NativeFormatToString(d, false, false)
+}
+
+fn NativeFormatRestore(d VectorDocument, stateValue String) Result<bool, values.Fault> {
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(stateValue) else fault { return .Err(fault) }
+    const done = NativeFormatDocumentIn(d, parser.GetRoot().GetObject(), false) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn NativeFormatNodesToString(nodes cells.List<VectorNode>, d VectorDocument) String {
+    const o = NativeFormatObj()
+    o.SetStringMember("format", "singularity-vector-clip")
+    const list = jsondoc.NewArray()
+    for n in nodes.Items() {
+        list.AddObjectElement(NativeFormatNodeOut(n))
+    }
+    o.SetArrayMember("nodes", list)
+    const assets = jsondoc.NewArray()
+    const used = cells.TextSet()
+    for n2 in nodes.Items() {
+        NativeFormatCollectAssets(n2, used)
+    }
+    for id in used.Keys().Items() {
+        if !d.Assets().Has(id) continue
+        const a = values.ValueOr<Asset>(d.Assets().Get(id), NoAsset())
+        const ao = NativeFormatObj()
+        ao.SetStringMember("id", a.IdValue())
+        ao.SetStringMember("mime", a.Mime())
+        ao.SetStringMember("data", values.EncodeBase64(a.Data()))
+        assets.AddObjectElement(ao)
+    }
+    o.SetArrayMember("assets", assets)
+    const syms = jsondoc.NewArray()
+    const symIds = cells.TextSet()
+    for n3 in nodes.Items() {
+        NativeFormatCollectSymbols(n3, symIds)
+    }
+    for sid in symIds.Keys().Items() {
+        const s = d.FindSymbol(sid)
+        if s.IsNull() continue
+        const so = NativeFormatObj()
+        so.SetStringMember("id", s.IdValue())
+        so.SetStringMember("name", s.Name())
+        so.SetObjectMember("art", NativeFormatNodeOut(s.Art().base))
+        syms.AddObjectElement(so)
+    }
+    o.SetArrayMember("symbols", syms)
+    const root = jsondoc.NewNode(jsondoc.NodeType.Object)
+    root.SetObject(o)
+    const gen = jsondoc.NewGenerator()
+    gen.SetRoot(root)
+    return gen.ToData()
+}
+
+fn NativeFormatCollectAssets(n VectorNode, used cells.Set<String>) void {
+    const im = n.AsImageNode()
+    if !im.IsNull() && im.Asset() != "" {
+        discard used.Add(im.Asset())
+    }
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            NativeFormatCollectAssets(c, used)
+        }
+    }
+}
+
+fn NativeFormatCollectSymbols(n VectorNode, used cells.Set<String>) void {
+    const s = n.AsSymbolNode()
+    if !s.IsNull() {
+        discard used.Add(s.Symbol())
+    }
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            NativeFormatCollectSymbols(c, used)
+        }
+    }
+}
+
+fn NativeFormatNodesFromString(text String, d VectorDocument) Result<cells.List<VectorNode>, values.Fault> {
+    const parser = jsondoc.NewParser()
+    const got = parser.LoadFromData(text) else fault { return .Err(fault) }
+    const root = parser.GetRoot().GetObject()
+    if NativeFormatStr(root, "format", "") != "singularity-vector-clip" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The clipboard does not contain Vector artwork.")))
+    }
+    for e in NativeFormatArr(root, "assets").GetElements().Items() {
+        const ao = e.GetObject()
+        const id = NativeFormatStr(ao, "id", "")
+        if id != "" && !d.Assets().Has(id) {
+            d.Assets().Set(strings.Copy(id), NewAsset(id, NativeFormatStr(ao, "mime", "image/png"), values.DecodeBase64(NativeFormatStr(ao, "data", ""))))
+        }
+    }
+    for e2 in NativeFormatArr(root, "symbols").GetElements().Items() {
+        const so = e2.GetObject()
+        const id = NativeFormatStr(so, "id", "")
+        if !d.FindSymbol(id).IsNull() continue
+        const s = NewSymbolDef()
+        s.SetIdValue(strings.Copy(id))
+        s.SetName(NativeFormatStr(so, "name", ""))
+        const art = NativeFormatChild(so, "art")
+        const node = NativeFormatNodeIn(art).AsGroupNode() if !art.IsNull() else NoGroupNode()
+        if !node.IsNull() {
+            s.SetArt(node.Clone())
+        }
+        d.Symbols().Add(s.Clone())
+    }
+    const list = cells.Handles<VectorNode>()
+    for e3 in NativeFormatArr(root, "nodes").GetElements().Items() {
+        const n = NativeFormatNodeIn(e3.GetObject())
+        if !n.IsNull() {
+            list.Add(n.Clone())
+        }
+    }
+    return .Ok(list)
+}

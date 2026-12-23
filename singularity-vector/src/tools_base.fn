@@ -1,0 +1,2419 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct drawStyleData {
+    fill Paint
+    stroke Paint
+    width f64
+    brush String
+    text CharStyle
+}
+
+struct DrawStyle implements cells.Handle<DrawStyle> {
+    cell cells.Cell<drawStyleData>
+
+    fn Clone(self) DrawStyle { DrawStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Fill(self) Paint { cells.Read(self.cell, fn(data drawStyleData) Paint { data.fill.Clone() }) }
+
+    fn SetFill(self, value Paint) void { self.cell.Edit(fn(&data drawStyleData) void capture(value) { data.fill = value.Clone() }) }
+
+    fn Stroke(self) Paint { cells.Read(self.cell, fn(data drawStyleData) Paint { data.stroke.Clone() }) }
+
+    fn SetStroke(self, value Paint) void { self.cell.Edit(fn(&data drawStyleData) void capture(value) { data.stroke = value.Clone() }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data drawStyleData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data drawStyleData) void capture(value) { data.width = value }) }
+
+    fn Brush(self) String { cells.Read(self.cell, fn(data drawStyleData) String { strings.Copy(data.brush) }) }
+
+    fn SetBrush(self, value String) void { self.cell.Edit(fn(&data drawStyleData) void capture(value) { data.brush = strings.Copy(value) }) }
+
+    fn Text(self) CharStyle { cells.Read(self.cell, fn(data drawStyleData) CharStyle { data.text.Clone() }) }
+
+    fn SetText(self, value CharStyle) void { self.cell.Edit(fn(&data drawStyleData) void capture(value) { data.text = value.Clone() }) }
+
+    fn Apply(self, n VectorNode, withFill bool) void {
+        n.Appearance().Clear()
+        if withFill {
+            n.Appearance().Add(NewPaintLayerFill(self.Fill().Copy()))
+        }
+        const s = NewPaintLayerLine(self.Stroke().Copy(), self.Width())
+        s.SetBrush(self.Brush())
+        n.Appearance().Add(s.Clone())
+    }
+}
+
+fn NoDrawStyle() DrawStyle { DrawStyle { cell = cells.NullCell<drawStyleData>() } }
+
+fn drawStyleFields() drawStyleData {
+
+    drawStyleData {
+        fill = NewPaintHex("#ffffff")
+        stroke = NewPaintHex("#000000")
+        width = 1.0
+        brush = ""
+        text = NewCharStyle()
+    }
+}
+
+fn freshDrawStyle() DrawStyle {
+
+    DrawStyle { cell = cells.NewCell(drawStyleFields()) }
+}
+
+fn NewDrawStyle() DrawStyle {
+    const made = freshDrawStyle()
+    made
+}
+
+struct toolData {
+    canvas weakVectorCanvas
+    id String
+    label String
+    icon String
+    shortcut String
+}
+
+enum toolSort {
+    Plain
+    SelectTool(cells.Cell<selectToolData>)
+    DirectTool(cells.Cell<directToolData>)
+    LassoTool(cells.Cell<lassoToolData>)
+    HandTool(cells.Cell<handToolData>)
+    ZoomTool(cells.Cell<zoomToolData>)
+    PenTool(cells.Cell<penToolData>)
+    CurvatureTool(cells.Cell<curvatureToolData>)
+    PencilTool(cells.Cell<pencilToolData>)
+    PaintbrushTool(paintbrushToolCells)
+    BlobBrushTool(blobBrushToolCells)
+    ShapeTool(cells.Cell<shapeToolData>)
+    TextTool(cells.Cell<textToolData>)
+    ScissorsTool(cells.Cell<scissorsToolData>)
+    KnifeTool(cells.Cell<knifeToolData>)
+    EraserTool(cells.Cell<eraserToolData>)
+    ShapeBuilderTool(cells.Cell<shapeBuilderToolData>)
+    LivePaintTool(cells.Cell<livePaintToolData>)
+    GradientTool(cells.Cell<gradientToolData>)
+    MeshTool(cells.Cell<meshToolData>)
+    WidthTool(cells.Cell<widthToolData>)
+    EyedropperTool(cells.Cell<eyedropperToolData>)
+    BlendTool(cells.Cell<blendToolData>)
+    TransformTool(cells.Cell<transformToolData>)
+    ArtboardTool(cells.Cell<artboardToolData>)
+    PerspectiveTool(cells.Cell<perspectiveToolData>)
+    SymbolSprayerTool(cells.Cell<symbolSprayerToolData>)
+}
+
+struct paintbrushToolCells {
+    cell0 cells.Cell<pencilToolData>
+    cell1 cells.Cell<paintbrushToolData>
+
+    fn Clone(self) paintbrushToolCells { paintbrushToolCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+struct blobBrushToolCells {
+    cell0 cells.Cell<pencilToolData>
+    cell1 cells.Cell<blobBrushToolData>
+
+    fn Clone(self) blobBrushToolCells { blobBrushToolCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+methods toolSort {
+    fn Clone(self) toolSort {
+        match self {
+            Plain: .Plain
+            SelectTool(held): .SelectTool(held.Clone())
+            DirectTool(held): .DirectTool(held.Clone())
+            LassoTool(held): .LassoTool(held.Clone())
+            HandTool(held): .HandTool(held.Clone())
+            ZoomTool(held): .ZoomTool(held.Clone())
+            PenTool(held): .PenTool(held.Clone())
+            CurvatureTool(held): .CurvatureTool(held.Clone())
+            PencilTool(held): .PencilTool(held.Clone())
+            PaintbrushTool(held): .PaintbrushTool(held.Clone())
+            BlobBrushTool(held): .BlobBrushTool(held.Clone())
+            ShapeTool(held): .ShapeTool(held.Clone())
+            TextTool(held): .TextTool(held.Clone())
+            ScissorsTool(held): .ScissorsTool(held.Clone())
+            KnifeTool(held): .KnifeTool(held.Clone())
+            EraserTool(held): .EraserTool(held.Clone())
+            ShapeBuilderTool(held): .ShapeBuilderTool(held.Clone())
+            LivePaintTool(held): .LivePaintTool(held.Clone())
+            GradientTool(held): .GradientTool(held.Clone())
+            MeshTool(held): .MeshTool(held.Clone())
+            WidthTool(held): .WidthTool(held.Clone())
+            EyedropperTool(held): .EyedropperTool(held.Clone())
+            BlendTool(held): .BlendTool(held.Clone())
+            TransformTool(held): .TransformTool(held.Clone())
+            ArtboardTool(held): .ArtboardTool(held.Clone())
+            PerspectiveTool(held): .PerspectiveTool(held.Clone())
+            SymbolSprayerTool(held): .SymbolSprayerTool(held.Clone())
+        }
+    }
+
+    fn asSelectTool(self, node Tool) SelectTool {
+        match self {
+            SelectTool(held): SelectTool { base = node.Clone() cell = held.Clone() }
+            _: NoSelectTool()
+        }
+    }
+
+    fn isSelectTool(self) bool {
+        match self {
+            SelectTool(_held): true
+            _: false
+        }
+    }
+
+    fn asDirectTool(self, node Tool) DirectTool {
+        match self {
+            DirectTool(held): DirectTool { base = node.Clone() cell = held.Clone() }
+            _: NoDirectTool()
+        }
+    }
+
+    fn isDirectTool(self) bool {
+        match self {
+            DirectTool(_held): true
+            _: false
+        }
+    }
+
+    fn asLassoTool(self, node Tool) LassoTool {
+        match self {
+            LassoTool(held): LassoTool { base = node.Clone() cell = held.Clone() }
+            _: NoLassoTool()
+        }
+    }
+
+    fn isLassoTool(self) bool {
+        match self {
+            LassoTool(_held): true
+            _: false
+        }
+    }
+
+    fn asHandTool(self, node Tool) HandTool {
+        match self {
+            HandTool(held): HandTool { base = node.Clone() cell = held.Clone() }
+            _: NoHandTool()
+        }
+    }
+
+    fn isHandTool(self) bool {
+        match self {
+            HandTool(_held): true
+            _: false
+        }
+    }
+
+    fn asZoomTool(self, node Tool) ZoomTool {
+        match self {
+            ZoomTool(held): ZoomTool { base = node.Clone() cell = held.Clone() }
+            _: NoZoomTool()
+        }
+    }
+
+    fn isZoomTool(self) bool {
+        match self {
+            ZoomTool(_held): true
+            _: false
+        }
+    }
+
+    fn asPenTool(self, node Tool) PenTool {
+        match self {
+            PenTool(held): PenTool { base = node.Clone() cell = held.Clone() }
+            _: NoPenTool()
+        }
+    }
+
+    fn isPenTool(self) bool {
+        match self {
+            PenTool(_held): true
+            _: false
+        }
+    }
+
+    fn asCurvatureTool(self, node Tool) CurvatureTool {
+        match self {
+            CurvatureTool(held): CurvatureTool { base = node.Clone() cell = held.Clone() }
+            _: NoCurvatureTool()
+        }
+    }
+
+    fn isCurvatureTool(self) bool {
+        match self {
+            CurvatureTool(_held): true
+            _: false
+        }
+    }
+
+    fn asPencilTool(self, node Tool) PencilTool {
+        match self {
+            PencilTool(held): PencilTool { base = node.Clone() cell = held.Clone() }
+            PaintbrushTool(held): PencilTool { base = node.Clone() cell = held.cell0.Clone() }
+            BlobBrushTool(held): PencilTool { base = node.Clone() cell = held.cell0.Clone() }
+            _: NoPencilTool()
+        }
+    }
+
+    fn isPencilTool(self) bool {
+        match self {
+            PencilTool(_held): true
+            PaintbrushTool(_held): true
+            BlobBrushTool(_held): true
+            _: false
+        }
+    }
+
+    fn asPaintbrushTool(self, node Tool) PaintbrushTool {
+        match self {
+            PaintbrushTool(held): PaintbrushTool { base = PencilTool { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoPaintbrushTool()
+        }
+    }
+
+    fn isPaintbrushTool(self) bool {
+        match self {
+            PaintbrushTool(_held): true
+            _: false
+        }
+    }
+
+    fn asBlobBrushTool(self, node Tool) BlobBrushTool {
+        match self {
+            BlobBrushTool(held): BlobBrushTool { base = PencilTool { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoBlobBrushTool()
+        }
+    }
+
+    fn isBlobBrushTool(self) bool {
+        match self {
+            BlobBrushTool(_held): true
+            _: false
+        }
+    }
+
+    fn asShapeTool(self, node Tool) ShapeTool {
+        match self {
+            ShapeTool(held): ShapeTool { base = node.Clone() cell = held.Clone() }
+            _: NoShapeTool()
+        }
+    }
+
+    fn isShapeTool(self) bool {
+        match self {
+            ShapeTool(_held): true
+            _: false
+        }
+    }
+
+    fn asTextTool(self, node Tool) TextTool {
+        match self {
+            TextTool(held): TextTool { base = node.Clone() cell = held.Clone() }
+            _: NoTextTool()
+        }
+    }
+
+    fn isTextTool(self) bool {
+        match self {
+            TextTool(_held): true
+            _: false
+        }
+    }
+
+    fn asScissorsTool(self, node Tool) ScissorsTool {
+        match self {
+            ScissorsTool(held): ScissorsTool { base = node.Clone() cell = held.Clone() }
+            _: NoScissorsTool()
+        }
+    }
+
+    fn isScissorsTool(self) bool {
+        match self {
+            ScissorsTool(_held): true
+            _: false
+        }
+    }
+
+    fn asKnifeTool(self, node Tool) KnifeTool {
+        match self {
+            KnifeTool(held): KnifeTool { base = node.Clone() cell = held.Clone() }
+            _: NoKnifeTool()
+        }
+    }
+
+    fn isKnifeTool(self) bool {
+        match self {
+            KnifeTool(_held): true
+            _: false
+        }
+    }
+
+    fn asEraserTool(self, node Tool) EraserTool {
+        match self {
+            EraserTool(held): EraserTool { base = node.Clone() cell = held.Clone() }
+            _: NoEraserTool()
+        }
+    }
+
+    fn isEraserTool(self) bool {
+        match self {
+            EraserTool(_held): true
+            _: false
+        }
+    }
+
+    fn asShapeBuilderTool(self, node Tool) ShapeBuilderTool {
+        match self {
+            ShapeBuilderTool(held): ShapeBuilderTool { base = node.Clone() cell = held.Clone() }
+            _: NoShapeBuilderTool()
+        }
+    }
+
+    fn isShapeBuilderTool(self) bool {
+        match self {
+            ShapeBuilderTool(_held): true
+            _: false
+        }
+    }
+
+    fn asLivePaintTool(self, node Tool) LivePaintTool {
+        match self {
+            LivePaintTool(held): LivePaintTool { base = node.Clone() cell = held.Clone() }
+            _: NoLivePaintTool()
+        }
+    }
+
+    fn isLivePaintTool(self) bool {
+        match self {
+            LivePaintTool(_held): true
+            _: false
+        }
+    }
+
+    fn asGradientTool(self, node Tool) GradientTool {
+        match self {
+            GradientTool(held): GradientTool { base = node.Clone() cell = held.Clone() }
+            _: NoGradientTool()
+        }
+    }
+
+    fn isGradientTool(self) bool {
+        match self {
+            GradientTool(_held): true
+            _: false
+        }
+    }
+
+    fn asMeshTool(self, node Tool) MeshTool {
+        match self {
+            MeshTool(held): MeshTool { base = node.Clone() cell = held.Clone() }
+            _: NoMeshTool()
+        }
+    }
+
+    fn isMeshTool(self) bool {
+        match self {
+            MeshTool(_held): true
+            _: false
+        }
+    }
+
+    fn asWidthTool(self, node Tool) WidthTool {
+        match self {
+            WidthTool(held): WidthTool { base = node.Clone() cell = held.Clone() }
+            _: NoWidthTool()
+        }
+    }
+
+    fn isWidthTool(self) bool {
+        match self {
+            WidthTool(_held): true
+            _: false
+        }
+    }
+
+    fn asEyedropperTool(self, node Tool) EyedropperTool {
+        match self {
+            EyedropperTool(held): EyedropperTool { base = node.Clone() cell = held.Clone() }
+            _: NoEyedropperTool()
+        }
+    }
+
+    fn isEyedropperTool(self) bool {
+        match self {
+            EyedropperTool(_held): true
+            _: false
+        }
+    }
+
+    fn asBlendTool(self, node Tool) BlendTool {
+        match self {
+            BlendTool(held): BlendTool { base = node.Clone() cell = held.Clone() }
+            _: NoBlendTool()
+        }
+    }
+
+    fn isBlendTool(self) bool {
+        match self {
+            BlendTool(_held): true
+            _: false
+        }
+    }
+
+    fn asTransformTool(self, node Tool) TransformTool {
+        match self {
+            TransformTool(held): TransformTool { base = node.Clone() cell = held.Clone() }
+            _: NoTransformTool()
+        }
+    }
+
+    fn isTransformTool(self) bool {
+        match self {
+            TransformTool(_held): true
+            _: false
+        }
+    }
+
+    fn asArtboardTool(self, node Tool) ArtboardTool {
+        match self {
+            ArtboardTool(held): ArtboardTool { base = node.Clone() cell = held.Clone() }
+            _: NoArtboardTool()
+        }
+    }
+
+    fn isArtboardTool(self) bool {
+        match self {
+            ArtboardTool(_held): true
+            _: false
+        }
+    }
+
+    fn asPerspectiveTool(self, node Tool) PerspectiveTool {
+        match self {
+            PerspectiveTool(held): PerspectiveTool { base = node.Clone() cell = held.Clone() }
+            _: NoPerspectiveTool()
+        }
+    }
+
+    fn isPerspectiveTool(self) bool {
+        match self {
+            PerspectiveTool(_held): true
+            _: false
+        }
+    }
+
+    fn asSymbolSprayerTool(self, node Tool) SymbolSprayerTool {
+        match self {
+            SymbolSprayerTool(held): SymbolSprayerTool { base = node.Clone() cell = held.Clone() }
+            _: NoSymbolSprayerTool()
+        }
+    }
+
+    fn isSymbolSprayerTool(self) bool {
+        match self {
+            SymbolSprayerTool(_held): true
+            _: false
+        }
+    }
+}
+
+struct Tool implements cells.Handle<Tool> {
+    cell cells.Cell<toolData>
+    sort toolSort
+
+    fn Clone(self) Tool { Tool { cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other Tool) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Canvas(self) VectorCanvas { cells.Read(self.cell, fn(data toolData) VectorCanvas { data.canvas.Get() }) }
+
+    fn SetCanvas(self, value VectorCanvas) void { self.cell.Edit(fn(&data toolData) void capture(value) { data.canvas = value.Weak() }) }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data toolData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data toolData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Label(self) String { cells.Read(self.cell, fn(data toolData) String { strings.Copy(data.label) }) }
+
+    fn SetLabel(self, value String) void { self.cell.Edit(fn(&data toolData) void capture(value) { data.label = strings.Copy(value) }) }
+
+    fn Icon(self) String { cells.Read(self.cell, fn(data toolData) String { strings.Copy(data.icon) }) }
+
+    fn SetIcon(self, value String) void { self.cell.Edit(fn(&data toolData) void capture(value) { data.icon = strings.Copy(value) }) }
+
+    fn Shortcut(self) String { cells.Read(self.cell, fn(data toolData) String { strings.Copy(data.shortcut) }) }
+
+    fn SetShortcut(self, value String) void { self.cell.Edit(fn(&data toolData) void capture(value) { data.shortcut = strings.Copy(value) }) }
+
+    fn Doc(self) VectorDocument {
+        return self.Canvas().Doc()
+    }
+
+    fn Activate(self) void {
+        if self.IsPerspectiveTool() {
+            self.AsPerspectiveTool().Activate()
+            return
+        }
+        if self.IsTransformTool() {
+            self.AsTransformTool().Activate()
+            return
+        }
+        if self.IsBlendTool() {
+            self.AsBlendTool().Activate()
+            return
+        }
+        if self.IsShapeBuilderTool() {
+            self.AsShapeBuilderTool().Activate()
+            return
+        }
+        self.ownActivate()
+    }
+
+    fn ownActivate(self) void {
+
+    }
+
+    fn Deactivate(self) void {
+        if self.IsCurvatureTool() {
+            self.AsCurvatureTool().Deactivate()
+            return
+        }
+        if self.IsPenTool() {
+            self.AsPenTool().Deactivate()
+            return
+        }
+        self.ownDeactivate()
+    }
+
+    fn ownDeactivate(self) void {
+
+    }
+
+    fn Press(self, p shapes.Point, mods u32) void {
+        if self.IsSymbolSprayerTool() {
+            self.AsSymbolSprayerTool().Press(p, mods)
+            return
+        }
+        if self.IsPerspectiveTool() {
+            self.AsPerspectiveTool().Press(p, mods)
+            return
+        }
+        if self.IsArtboardTool() {
+            self.AsArtboardTool().Press(p, mods)
+            return
+        }
+        if self.IsTransformTool() {
+            self.AsTransformTool().Press(p, mods)
+            return
+        }
+        if self.IsBlendTool() {
+            self.AsBlendTool().Press(p, mods)
+            return
+        }
+        if self.IsEyedropperTool() {
+            self.AsEyedropperTool().Press(p, mods)
+            return
+        }
+        if self.IsWidthTool() {
+            self.AsWidthTool().Press(p, mods)
+            return
+        }
+        if self.IsMeshTool() {
+            self.AsMeshTool().Press(p, mods)
+            return
+        }
+        if self.IsGradientTool() {
+            self.AsGradientTool().Press(p, mods)
+            return
+        }
+        if self.IsLivePaintTool() {
+            self.AsLivePaintTool().Press(p, mods)
+            return
+        }
+        if self.IsShapeBuilderTool() {
+            self.AsShapeBuilderTool().Press(p, mods)
+            return
+        }
+        if self.IsEraserTool() {
+            self.AsEraserTool().Press(p, mods)
+            return
+        }
+        if self.IsKnifeTool() {
+            self.AsKnifeTool().Press(p, mods)
+            return
+        }
+        if self.IsScissorsTool() {
+            self.AsScissorsTool().Press(p, mods)
+            return
+        }
+        if self.IsTextTool() {
+            self.AsTextTool().Press(p, mods)
+            return
+        }
+        if self.IsShapeTool() {
+            self.AsShapeTool().Press(p, mods)
+            return
+        }
+        if self.IsBlobBrushTool() {
+            self.AsPencilTool().Press(p, mods)
+            return
+        }
+        if self.IsPaintbrushTool() {
+            self.AsPencilTool().Press(p, mods)
+            return
+        }
+        if self.IsPencilTool() {
+            self.AsPencilTool().Press(p, mods)
+            return
+        }
+        if self.IsCurvatureTool() {
+            self.AsCurvatureTool().Press(p, mods)
+            return
+        }
+        if self.IsPenTool() {
+            self.AsPenTool().Press(p, mods)
+            return
+        }
+        if self.IsZoomTool() {
+            self.AsZoomTool().Press(p, mods)
+            return
+        }
+        if self.IsHandTool() {
+            self.AsHandTool().Press(p, mods)
+            return
+        }
+        if self.IsLassoTool() {
+            self.AsLassoTool().Press(p, mods)
+            return
+        }
+        if self.IsDirectTool() {
+            self.AsDirectTool().Press(p, mods)
+            return
+        }
+        if self.IsSelectTool() {
+            self.AsSelectTool().Press(p, mods)
+            return
+        }
+        self.ownPress(p, mods)
+    }
+
+    fn ownPress(self, p shapes.Point, mods u32) void {
+
+    }
+
+    fn Drag(self, p shapes.Point, mods u32) void {
+        if self.IsSymbolSprayerTool() {
+            self.AsSymbolSprayerTool().Drag(p, mods)
+            return
+        }
+        if self.IsPerspectiveTool() {
+            self.AsPerspectiveTool().Drag(p, mods)
+            return
+        }
+        if self.IsArtboardTool() {
+            self.AsArtboardTool().Drag(p, mods)
+            return
+        }
+        if self.IsTransformTool() {
+            self.AsTransformTool().Drag(p, mods)
+            return
+        }
+        if self.IsWidthTool() {
+            self.AsWidthTool().Drag(p, mods)
+            return
+        }
+        if self.IsMeshTool() {
+            self.AsMeshTool().Drag(p, mods)
+            return
+        }
+        if self.IsGradientTool() {
+            self.AsGradientTool().Drag(p, mods)
+            return
+        }
+        if self.IsShapeBuilderTool() {
+            self.AsShapeBuilderTool().Drag(p, mods)
+            return
+        }
+        if self.IsEraserTool() {
+            self.AsEraserTool().Drag(p, mods)
+            return
+        }
+        if self.IsKnifeTool() {
+            self.AsKnifeTool().Drag(p, mods)
+            return
+        }
+        if self.IsTextTool() {
+            self.AsTextTool().Drag(p, mods)
+            return
+        }
+        if self.IsShapeTool() {
+            self.AsShapeTool().Drag(p, mods)
+            return
+        }
+        if self.IsBlobBrushTool() {
+            self.AsPencilTool().Drag(p, mods)
+            return
+        }
+        if self.IsPaintbrushTool() {
+            self.AsPencilTool().Drag(p, mods)
+            return
+        }
+        if self.IsPencilTool() {
+            self.AsPencilTool().Drag(p, mods)
+            return
+        }
+        if self.IsCurvatureTool() {
+            self.AsCurvatureTool().Drag(p, mods)
+            return
+        }
+        if self.IsPenTool() {
+            self.AsPenTool().Drag(p, mods)
+            return
+        }
+        if self.IsZoomTool() {
+            self.AsZoomTool().Drag(p, mods)
+            return
+        }
+        if self.IsHandTool() {
+            self.AsHandTool().Drag(p, mods)
+            return
+        }
+        if self.IsLassoTool() {
+            self.AsLassoTool().Drag(p, mods)
+            return
+        }
+        if self.IsDirectTool() {
+            self.AsDirectTool().Drag(p, mods)
+            return
+        }
+        if self.IsSelectTool() {
+            self.AsSelectTool().Drag(p, mods)
+            return
+        }
+        self.ownDrag(p, mods)
+    }
+
+    fn ownDrag(self, p shapes.Point, mods u32) void {
+
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        if self.IsSymbolSprayerTool() {
+            self.AsSymbolSprayerTool().Release(p, mods)
+            return
+        }
+        if self.IsPerspectiveTool() {
+            self.AsPerspectiveTool().Release(p, mods)
+            return
+        }
+        if self.IsArtboardTool() {
+            self.AsArtboardTool().Release(p, mods)
+            return
+        }
+        if self.IsTransformTool() {
+            self.AsTransformTool().Release(p, mods)
+            return
+        }
+        if self.IsWidthTool() {
+            self.AsWidthTool().Release(p, mods)
+            return
+        }
+        if self.IsMeshTool() {
+            self.AsMeshTool().Release(p, mods)
+            return
+        }
+        if self.IsGradientTool() {
+            self.AsGradientTool().Release(p, mods)
+            return
+        }
+        if self.IsShapeBuilderTool() {
+            self.AsShapeBuilderTool().Release(p, mods)
+            return
+        }
+        if self.IsEraserTool() {
+            self.AsEraserTool().Release(p, mods)
+            return
+        }
+        if self.IsKnifeTool() {
+            self.AsKnifeTool().Release(p, mods)
+            return
+        }
+        if self.IsTextTool() {
+            self.AsTextTool().Release(p, mods)
+            return
+        }
+        if self.IsShapeTool() {
+            self.AsShapeTool().Release(p, mods)
+            return
+        }
+        if self.IsBlobBrushTool() {
+            self.AsPencilTool().Release(p, mods)
+            return
+        }
+        if self.IsPaintbrushTool() {
+            self.AsPencilTool().Release(p, mods)
+            return
+        }
+        if self.IsPencilTool() {
+            self.AsPencilTool().Release(p, mods)
+            return
+        }
+        if self.IsCurvatureTool() {
+            self.AsCurvatureTool().Release(p, mods)
+            return
+        }
+        if self.IsPenTool() {
+            self.AsPenTool().Release(p, mods)
+            return
+        }
+        if self.IsZoomTool() {
+            self.AsZoomTool().Release(p, mods)
+            return
+        }
+        if self.IsLassoTool() {
+            self.AsLassoTool().Release(p, mods)
+            return
+        }
+        if self.IsDirectTool() {
+            self.AsDirectTool().Release(p, mods)
+            return
+        }
+        if self.IsSelectTool() {
+            self.AsSelectTool().Release(p, mods)
+            return
+        }
+        self.ownRelease(p, mods)
+    }
+
+    fn ownRelease(self, p shapes.Point, mods u32) void {
+
+    }
+
+    fn Motion(self, p shapes.Point, mods u32) void {
+        if self.IsLivePaintTool() {
+            self.AsLivePaintTool().Motion(p, mods)
+            return
+        }
+        if self.IsShapeBuilderTool() {
+            self.AsShapeBuilderTool().Motion(p, mods)
+            return
+        }
+        if self.IsPenTool() {
+            self.AsPenTool().Motion(p, mods)
+            return
+        }
+        self.ownMotion(p, mods)
+    }
+
+    fn ownMotion(self, p shapes.Point, mods u32) void {
+
+    }
+
+    fn DoubleClick(self, p shapes.Point, mods u32) void {
+        if self.IsTransformTool() {
+            self.AsTransformTool().DoubleClick(p, mods)
+            return
+        }
+        if self.IsSelectTool() {
+            self.AsSelectTool().DoubleClick(p, mods)
+            return
+        }
+        self.ownDoubleClick(p, mods)
+    }
+
+    fn ownDoubleClick(self, p shapes.Point, mods u32) void {
+
+    }
+
+    fn Key(self, keyval u32, mods u32) bool {
+        if self.IsArtboardTool() return self.AsArtboardTool().Key(keyval, mods)
+        if self.IsWidthTool() return self.AsWidthTool().Key(keyval, mods)
+        if self.IsCurvatureTool() return self.AsCurvatureTool().Key(keyval, mods)
+        if self.IsPenTool() return self.AsPenTool().Key(keyval, mods)
+        if self.IsDirectTool() return self.AsDirectTool().Key(keyval, mods)
+        if self.IsSelectTool() return self.AsSelectTool().Key(keyval, mods)
+        self.ownKey(keyval, mods)
+    }
+
+    fn ownKey(self, keyval u32, mods u32) bool {
+        return false
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas) void {
+        if self.IsPerspectiveTool() {
+            self.AsPerspectiveTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsArtboardTool() {
+            self.AsArtboardTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsTransformTool() {
+            self.AsTransformTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsMeshTool() {
+            self.AsMeshTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsGradientTool() {
+            self.AsGradientTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsLivePaintTool() {
+            self.AsLivePaintTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsShapeBuilderTool() {
+            self.AsShapeBuilderTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsEraserTool() {
+            self.AsEraserTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsKnifeTool() {
+            self.AsKnifeTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsTextTool() {
+            self.AsTextTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsBlobBrushTool() {
+            self.AsBlobBrushTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsPaintbrushTool() {
+            self.AsPencilTool().ownDrawOverlay(cr)
+            return
+        }
+        if self.IsPencilTool() {
+            self.AsPencilTool().ownDrawOverlay(cr)
+            return
+        }
+        if self.IsCurvatureTool() {
+            self.AsCurvatureTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsPenTool() {
+            self.AsPenTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsZoomTool() {
+            self.AsZoomTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsLassoTool() {
+            self.AsLassoTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsDirectTool() {
+            self.AsDirectTool().DrawOverlay(cr)
+            return
+        }
+        if self.IsSelectTool() {
+            self.AsSelectTool().DrawOverlay(cr)
+            return
+        }
+        self.ownDrawOverlay(cr)
+    }
+
+    fn ownDrawOverlay(self, cr sit.Canvas) void {
+
+    }
+
+    fn CursorName(self) Option<String> {
+        if self.IsTextTool() return self.AsTextTool().CursorName()
+        if self.IsZoomTool() return self.AsZoomTool().CursorName()
+        if self.IsHandTool() return self.AsHandTool().CursorName()
+        if self.IsDirectTool() return self.AsDirectTool().CursorName()
+        if self.IsSelectTool() return self.AsSelectTool().CursorName()
+        self.ownCursorName()
+    }
+
+    fn ownCursorName(self) Option<String> {
+        return .Some("crosshair")
+    }
+
+    fn ShowsAnchors(self) bool {
+        if self.IsScissorsTool() return self.AsScissorsTool().ShowsAnchors()
+        if self.IsPenTool() return self.AsPenTool().ShowsAnchors()
+        if self.IsLassoTool() return self.AsLassoTool().ShowsAnchors()
+        if self.IsDirectTool() return self.AsDirectTool().ShowsAnchors()
+        self.ownShowsAnchors()
+    }
+
+    fn ownShowsAnchors(self) bool {
+        return false
+    }
+
+    fn WantsHover(self) bool {
+        if self.IsLivePaintTool() return self.AsLivePaintTool().WantsHover()
+        if self.IsShapeBuilderTool() return self.AsShapeBuilderTool().WantsHover()
+        if self.IsPenTool() return self.AsPenTool().WantsHover()
+        self.ownWantsHover()
+    }
+
+    fn ownWantsHover(self) bool {
+        return false
+    }
+
+    fn Options(self) Option<sit.WidgetRef> {
+        return .None
+    }
+
+    fn TargetGroup(self) GroupNode {
+        if !self.Canvas().Isolation().IsNull() return self.Canvas().Isolation()
+        if self.Doc().ActiveLayer().IsNull() || !self.Doc().HasLayer(self.Doc().ActiveLayer()) {
+            if self.Doc().Layers().Size() == 0 {
+                const l = self.Doc().NewLayer(i18n.Tr("Layer 1"))
+                self.Doc().Layers().Add(l.Clone())
+            }
+            self.Doc().SetActiveLayer(self.Doc().Layers().At(self.Doc().Layers().Size() - 1))
+        }
+        return self.Doc().ActiveLayer()
+    }
+
+    fn AddNode(self, n VectorNode, label String, selectValue bool) void {
+        self.Doc().Begin(label)
+        self.TargetGroup().Add(n, -1)
+        self.Doc().EnsureIds()
+        self.Doc().Commit()
+        if selectValue {
+            self.Canvas().SelectOnly(n)
+        }
+    }
+
+    fn DrawRubber(self, cr sit.Canvas, r shapes.Rect) void {
+        cr.Rectangle(r.X, r.Y, r.W, r.H)
+        cr.SetSourceRgba(0.2, 0.5, 0.95, 0.12)
+        cr.FillPreserve()
+        cr.SetSourceRgba(0.2, 0.5, 0.95, 0.9)
+        cr.SetLineWidth(self.Canvas().Px(1.0))
+        cr.Stroke()
+    }
+
+    fn AsSelectTool(self) SelectTool { self.sort.asSelectTool(self) }
+
+    fn IsSelectTool(self) bool { self.sort.isSelectTool() }
+
+    fn AsDirectTool(self) DirectTool { self.sort.asDirectTool(self) }
+
+    fn IsDirectTool(self) bool { self.sort.isDirectTool() }
+
+    fn AsLassoTool(self) LassoTool { self.sort.asLassoTool(self) }
+
+    fn IsLassoTool(self) bool { self.sort.isLassoTool() }
+
+    fn AsHandTool(self) HandTool { self.sort.asHandTool(self) }
+
+    fn IsHandTool(self) bool { self.sort.isHandTool() }
+
+    fn AsZoomTool(self) ZoomTool { self.sort.asZoomTool(self) }
+
+    fn IsZoomTool(self) bool { self.sort.isZoomTool() }
+
+    fn AsPenTool(self) PenTool { self.sort.asPenTool(self) }
+
+    fn IsPenTool(self) bool { self.sort.isPenTool() }
+
+    fn AsCurvatureTool(self) CurvatureTool { self.sort.asCurvatureTool(self) }
+
+    fn IsCurvatureTool(self) bool { self.sort.isCurvatureTool() }
+
+    fn AsPencilTool(self) PencilTool { self.sort.asPencilTool(self) }
+
+    fn IsPencilTool(self) bool { self.sort.isPencilTool() }
+
+    fn AsPaintbrushTool(self) PaintbrushTool { self.sort.asPaintbrushTool(self) }
+
+    fn IsPaintbrushTool(self) bool { self.sort.isPaintbrushTool() }
+
+    fn AsBlobBrushTool(self) BlobBrushTool { self.sort.asBlobBrushTool(self) }
+
+    fn IsBlobBrushTool(self) bool { self.sort.isBlobBrushTool() }
+
+    fn AsShapeTool(self) ShapeTool { self.sort.asShapeTool(self) }
+
+    fn IsShapeTool(self) bool { self.sort.isShapeTool() }
+
+    fn AsTextTool(self) TextTool { self.sort.asTextTool(self) }
+
+    fn IsTextTool(self) bool { self.sort.isTextTool() }
+
+    fn AsScissorsTool(self) ScissorsTool { self.sort.asScissorsTool(self) }
+
+    fn IsScissorsTool(self) bool { self.sort.isScissorsTool() }
+
+    fn AsKnifeTool(self) KnifeTool { self.sort.asKnifeTool(self) }
+
+    fn IsKnifeTool(self) bool { self.sort.isKnifeTool() }
+
+    fn AsEraserTool(self) EraserTool { self.sort.asEraserTool(self) }
+
+    fn IsEraserTool(self) bool { self.sort.isEraserTool() }
+
+    fn AsShapeBuilderTool(self) ShapeBuilderTool { self.sort.asShapeBuilderTool(self) }
+
+    fn IsShapeBuilderTool(self) bool { self.sort.isShapeBuilderTool() }
+
+    fn AsLivePaintTool(self) LivePaintTool { self.sort.asLivePaintTool(self) }
+
+    fn IsLivePaintTool(self) bool { self.sort.isLivePaintTool() }
+
+    fn AsGradientTool(self) GradientTool { self.sort.asGradientTool(self) }
+
+    fn IsGradientTool(self) bool { self.sort.isGradientTool() }
+
+    fn AsMeshTool(self) MeshTool { self.sort.asMeshTool(self) }
+
+    fn IsMeshTool(self) bool { self.sort.isMeshTool() }
+
+    fn AsWidthTool(self) WidthTool { self.sort.asWidthTool(self) }
+
+    fn IsWidthTool(self) bool { self.sort.isWidthTool() }
+
+    fn AsEyedropperTool(self) EyedropperTool { self.sort.asEyedropperTool(self) }
+
+    fn IsEyedropperTool(self) bool { self.sort.isEyedropperTool() }
+
+    fn AsBlendTool(self) BlendTool { self.sort.asBlendTool(self) }
+
+    fn IsBlendTool(self) bool { self.sort.isBlendTool() }
+
+    fn AsTransformTool(self) TransformTool { self.sort.asTransformTool(self) }
+
+    fn IsTransformTool(self) bool { self.sort.isTransformTool() }
+
+    fn AsArtboardTool(self) ArtboardTool { self.sort.asArtboardTool(self) }
+
+    fn IsArtboardTool(self) bool { self.sort.isArtboardTool() }
+
+    fn AsPerspectiveTool(self) PerspectiveTool { self.sort.asPerspectiveTool(self) }
+
+    fn IsPerspectiveTool(self) bool { self.sort.isPerspectiveTool() }
+
+    fn AsSymbolSprayerTool(self) SymbolSprayerTool { self.sort.asSymbolSprayerTool(self) }
+
+    fn IsSymbolSprayerTool(self) bool { self.sort.isSymbolSprayerTool() }
+}
+
+fn NoTool() Tool { Tool { cell = cells.NullCell<toolData>() sort = .Plain } }
+
+fn toolFields() toolData {
+
+    toolData {
+        canvas = NoVectorCanvas().Weak()
+        id = ""
+        label = ""
+        icon = ""
+        shortcut = ""
+    }
+}
+
+fn ToolShift(m u32) bool {
+    (m & sit.ModifierTypeShiftMask()) != 0
+}
+
+fn ToolAlt(m u32) bool {
+    (m & sit.ModifierTypeAltMask()) != 0
+}
+
+fn ToolCtrl(m u32) bool {
+    (m & sit.ModifierTypeControlMask()) != 0
+}
+
+fn ToolConstrain(origin shapes.Point, p shapes.Point) shapes.Point {
+    const dx = p.X - origin.X
+    const dy = p.Y - origin.Y
+    const a = numeric.Round(numeric.Atan2(dy, dx) / (numeric.Pi() / 4.0)) * (numeric.Pi() / 4.0)
+    const len = numeric.Hypot(dx, dy) * numeric.Cos(numeric.Atan2(dy, dx) - a)
+    shapes.NewPoint(origin.X + numeric.Cos(a) * len, origin.Y + numeric.Sin(a) * len)
+}
+
+struct toolsData {
+    made bool
+}
+
+struct Tools implements cells.Handle<Tools> {
+    cell cells.Cell<toolsData>
+
+    fn Clone(self) Tools { Tools { cell = self.cell.Clone() } }
+
+    fn Same(self, other Tools) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoTools() Tools { Tools { cell = cells.NullCell<toolsData>() } }
+
+fn toolsFields() toolsData {
+
+    toolsData {
+        made = true
+    }
+}
+
+fn freshTools() Tools {
+
+    Tools { cell = cells.NewCell(toolsFields()) }
+}
+
+fn NewTools() Tools {
+    const made = freshTools()
+    made
+}
+
+fn ToolsRegisterAll(c VectorCanvas) void {
+    const items = cells.Handles<Tool>()
+    items.Add(NewSelectTool().base.Clone())
+    items.Add(NewDirectTool().base.Clone())
+    items.Add(NewLassoTool().base.Clone())
+    items.Add(NewPenTool().base.Clone())
+    items.Add(NewCurvatureTool().base.Clone())
+    items.Add(NewPencilTool().base.Clone())
+    items.Add(NewPaintbrushTool().base.base.Clone())
+    items.Add(NewBlobBrushTool().base.base.Clone())
+    items.Add(NewShapeTool("rectangle", i18n.Tr("Rectangle"), "vector-rectangle-symbolic", "m").base.Clone())
+    items.Add(NewShapeTool("rounded", i18n.Tr("Rounded Rectangle"), "vector-rounded-symbolic", "").base.Clone())
+    items.Add(NewShapeTool("ellipse", i18n.Tr("Ellipse"), "vector-ellipse-symbolic", "l").base.Clone())
+    items.Add(NewShapeTool("polygon", i18n.Tr("Polygon"), "vector-polygon-symbolic", "").base.Clone())
+    items.Add(NewShapeTool("star", i18n.Tr("Star"), "vector-star-symbolic", "").base.Clone())
+    items.Add(NewShapeTool("line", i18n.Tr("Line Segment"), "vector-line-symbolic", "backslash").base.Clone())
+    items.Add(NewTextTool().base.Clone())
+    items.Add(NewScissorsTool().base.Clone())
+    items.Add(NewKnifeTool().base.Clone())
+    items.Add(NewEraserTool().base.Clone())
+    items.Add(NewShapeBuilderTool().base.Clone())
+    items.Add(NewLivePaintTool().base.Clone())
+    items.Add(NewGradientTool().base.Clone())
+    items.Add(NewMeshTool().base.Clone())
+    items.Add(NewWidthTool().base.Clone())
+    items.Add(NewEyedropperTool().base.Clone())
+    items.Add(NewBlendTool().base.Clone())
+    items.Add(NewTransformTool("rotate", i18n.Tr("Rotate"), "vector-rotate-symbolic", "r").base.Clone())
+    items.Add(NewTransformTool("scale", i18n.Tr("Scale"), "vector-scale-symbolic", "s").base.Clone())
+    items.Add(NewTransformTool("reflect", i18n.Tr("Reflect"), "vector-reflect-symbolic", "o").base.Clone())
+    items.Add(NewArtboardTool().base.Clone())
+    items.Add(NewPerspectiveTool().base.Clone())
+    items.Add(NewSymbolSprayerTool().base.Clone())
+    items.Add(NewHandTool().base.Clone())
+    items.Add(NewZoomTool().base.Clone())
+    const list = items.Clone()
+    for t in list.Items() {
+        t.SetCanvas(c.Clone())
+        c.Tools().Set(t.IdValue(), t.Clone())
+    }
+}
+
+fn ToolsOrder() cells.List<String> {
+    cells.TextsOf(["select", "direct", "lasso", "pen", "curvature", "pencil", "paintbrush", "blob", "rectangle", "rounded", "ellipse", "polygon", "star", "line", "text", "scissors", "knife", "eraser", "shape-builder", "live-paint", "gradient", "mesh", "width", "eyedropper", "blend", "rotate", "scale", "reflect", "artboard", "perspective", "symbol-sprayer", "hand", "zoom"])
+}
+
+enum Mode {
+    None
+    Move
+    Scale
+    Rotate
+    Marquee
+    Corner
+}
+
+methods Mode {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Move: 1
+            Scale: 2
+            Rotate: 3
+            Marquee: 4
+            Corner: 5
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn ModeOf(value i32) Mode {
+    if value == 1 return Mode.Move
+    if value == 2 return Mode.Scale
+    if value == 3 return Mode.Rotate
+    if value == 4 return Mode.Marquee
+    if value == 5 return Mode.Corner
+    Mode.None
+}
+
+struct selectToolData {
+    mode Mode
+    start shapes.Point
+    current shapes.Point
+    handle i32
+    startBox shapes.Rect
+    originals cells.List<VectorNode>
+    startAngle f64
+}
+
+struct SelectTool implements cells.Handle<SelectTool> {
+    base Tool
+    cell cells.Cell<selectToolData>
+
+    fn Clone(self) SelectTool { SelectTool { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other SelectTool) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Mode(self) Mode { cells.Read(self.cell, fn(data selectToolData) Mode { data.mode }) }
+
+    fn SetMode(self, value Mode) void { self.cell.Edit(fn(&data selectToolData) void capture(value) { data.mode = value }) }
+
+    fn Start(self) shapes.Point { cells.Read(self.cell, fn(data selectToolData) shapes.Point { data.start }) }
+
+    fn SetStart(self, value shapes.Point) void { self.cell.Edit(fn(&data selectToolData) void capture(value) { data.start = value }) }
+
+    fn Current(self) shapes.Point { cells.Read(self.cell, fn(data selectToolData) shapes.Point { data.current }) }
+
+    fn SetCurrent(self, value shapes.Point) void { self.cell.Edit(fn(&data selectToolData) void capture(value) { data.current = value }) }
+
+    fn Handle(self) i32 { cells.Read(self.cell, fn(data selectToolData) i32 { data.handle }) }
+
+    fn SetHandle(self, value i32) void { self.cell.Edit(fn(&data selectToolData) void capture(value) { data.handle = value }) }
+
+    fn StartBox(self) shapes.Rect { cells.Read(self.cell, fn(data selectToolData) shapes.Rect { data.startBox }) }
+
+    fn SetStartBox(self, value shapes.Rect) void { self.cell.Edit(fn(&data selectToolData) void capture(value) { data.startBox = value }) }
+
+    fn Originals(self) cells.List<VectorNode> { cells.Read(self.cell, fn(data selectToolData) cells.List<VectorNode> { data.originals.Clone() }) }
+
+    fn SetOriginals(self, value cells.List<VectorNode>) void { self.cell.Edit(fn(&data selectToolData) void capture(value) { data.originals = value.Clone() }) }
+
+    fn StartAngle(self) f64 { cells.Read(self.cell, fn(data selectToolData) f64 { data.startAngle }) }
+
+    fn SetStartAngle(self, value f64) void { self.cell.Edit(fn(&data selectToolData) void capture(value) { data.startAngle = value }) }
+
+    fn CursorName(self) Option<String> {
+        return .Some("default")
+    }
+
+    fn Snapshot(self) void {
+        self.Originals().Clear()
+        for n in self.base.Canvas().Selection().Items() {
+            self.Originals().Add(n.Duplicate())
+        }
+    }
+
+    fn Restore(self) void {
+        var i = 0
+        while i < self.base.Canvas().Selection().Size() && i < self.Originals().Size() {
+            self.Originals().At(i).Duplicate().CopyInto(self.base.Canvas().Selection().At(i))
+            i += 1
+        }
+        for n in self.base.Canvas().Selection().Items() {
+            const g = n.AsGroupNode()
+            if !g.IsNull() {
+                for c in g.Children().Items() {
+                    c.SetParent(g.Clone())
+                }
+            }
+        }
+        self.base.Doc().Relink()
+    }
+
+    fn ApplyAll(self, m sit.Matrix) void {
+        self.Restore()
+        for n in self.base.Canvas().Selection().Items() {
+            n.ApplyTransform(m, self.base.Canvas().ScaleStrokes())
+        }
+        self.base.Doc().EmitChanged()
+    }
+
+    fn Press(self, p shapes.Point, mods u32) void {
+        self.SetStart(p)
+        self.SetCurrent(p)
+        const b = self.base.Canvas().SelectionBounds(false)
+        self.SetStartBox(b)
+        if self.base.Canvas().Selection().Size() > 0 && b.W >= 0.0 {
+            if self.base.Canvas().Selection().Size() == 1 {
+                const pn = self.base.Canvas().Selection().At(0).AsPathNode()
+                if !pn.IsNull() && !pn.Live().IsNull() && pn.Live().Kind() != "line" && pn.Live().Kind() != "ellipse" {
+                    for w in SelectToolCornerWidgets(pn).Items() {
+                        if w.Distance(p) < self.base.Canvas().Px(6.0) {
+                            self.SetMode(Mode.Corner)
+                            self.base.Doc().Begin(i18n.Tr("Round Corners"))
+                            self.Snapshot()
+                            return
+                        }
+                    }
+                }
+            }
+            const hp = SelectToolHandlePoints(b)
+            for i in range(0, hp.Size(), 1) {
+                if hp.At(i).Distance(p) < self.base.Canvas().Px(6.0) {
+                    self.SetMode(Mode.Scale)
+                    self.SetHandle(i)
+                    self.base.Doc().Begin(i18n.Tr("Scale"))
+                    self.Snapshot()
+                    return
+                }
+            }
+            for i in range(0, hp.Size(), 2) {
+                const d = hp.At(i).Distance(p)
+                if d < self.base.Canvas().Px(22.0) && !b.Contains(p.X, p.Y) {
+                    self.SetMode(Mode.Rotate)
+                    self.SetStartAngle(numeric.Atan2(p.Y - b.Cy(), p.X - b.Cx()))
+                    self.base.Doc().Begin(i18n.Tr("Rotate"))
+                    self.Snapshot()
+                    return
+                }
+            }
+        }
+        const hit = self.base.Canvas().HitRoot(p)
+        if !hit.IsNull() {
+            if ToolShift(mods) {
+                self.base.Canvas().ToggleSelection(hit)
+                self.SetMode(Mode.None)
+                return
+            }
+            if !self.base.Canvas().Selection().Contains(hit) {
+                self.base.Canvas().SelectOnly(hit)
+            }
+            self.SetMode(Mode.Move)
+            self.base.Doc().Begin(i18n.Tr("Duplicate") if ToolAlt(mods) else i18n.Tr("Move"))
+            if ToolAlt(mods) {
+                const copies = cells.Handles<VectorNode>()
+                for n in self.base.Canvas().Selection().Items() {
+                    const c = n.Duplicate()
+                    c.SetIdValue("")
+                    const parent = n.Parent()
+                    if !parent.IsNull() {
+                        parent.Add(c, parent.Children().IndexOf(n) + 1)
+                    }
+                    copies.Add(c.Clone())
+                }
+                self.base.Doc().EnsureIds()
+                self.base.Canvas().ApplySelection(copies)
+            }
+            self.SetStartBox(self.base.Canvas().SelectionBounds(false))
+            self.Snapshot()
+            return
+        }
+        if !ToolShift(mods) {
+            self.base.Canvas().ClearSelection()
+        }
+        self.SetMode(Mode.Marquee)
+    }
+
+    fn Drag(self, p shapes.Point, mods u32) void {
+        self.SetCurrent(p)
+        const subject = self.Mode()
+        if subject == Mode.Move {
+            const target = ToolConstrain(self.Start(), p) if ToolShift(mods) else p
+            const anchor = shapes.NewPoint(self.StartBox().X + (target.X - self.Start().X), self.StartBox().Y + (target.Y - self.Start().Y))
+            const snapped = self.base.Canvas().Snap(anchor, self.base.Canvas().Selection(), true)
+            const center = shapes.NewPoint(self.StartBox().Cx() + (target.X - self.Start().X), self.StartBox().Cy() + (target.Y - self.Start().Y))
+            const snappedC = self.base.Canvas().Snap(center, self.base.Canvas().Selection(), false)
+            var dx = snapped.X - self.StartBox().X
+            var dy = snapped.Y - self.StartBox().Y
+            if numeric.Abs(snappedC.X - center.X) > 1e-9 && numeric.Abs(snapped.X - anchor.X) < 1e-9 {
+                dx = snappedC.X - self.StartBox().Cx()
+            }
+            if numeric.Abs(snappedC.Y - center.Y) > 1e-9 && numeric.Abs(snapped.Y - anchor.Y) < 1e-9 {
+                dy = snappedC.Y - self.StartBox().Cy()
+            }
+            self.ApplyAll(TransformsTranslate(dx, dy))
+        }
+        if subject == Mode.Scale {
+            const b = self.StartBox()
+            const hp = SelectToolHandlePoints(b)
+            var opposite = hp.At((self.Handle() + 4) % 8)
+            if ToolAlt(mods) {
+                opposite = shapes.NewPoint(b.Cx(), b.Cy())
+            }
+            const q = self.base.Canvas().Snap(p, self.base.Canvas().Selection(), true)
+            var sx = 1.0
+            var sy = 1.0
+            const h = hp.At(self.Handle())
+            if numeric.Abs(h.X - opposite.X) > 1e-9 && self.Handle() != 1 && self.Handle() != 5 {
+                sx = (q.X - opposite.X) / (h.X - opposite.X)
+            }
+            if numeric.Abs(h.Y - opposite.Y) > 1e-9 && self.Handle() != 3 && self.Handle() != 7 {
+                sy = (q.Y - opposite.Y) / (h.Y - opposite.Y)
+            }
+            if ToolShift(mods) {
+                if self.Handle() == 1 || self.Handle() == 5 {
+                    sx = numeric.Abs(sy) * f64.From(-1 if sx < 0.0 else 1)
+                } else {
+                    if self.Handle() == 3 || self.Handle() == 7 {
+                        sy = numeric.Abs(sx) * f64.From(-1 if sy < 0.0 else 1)
+                    } else {
+                        const s = numeric.Max(numeric.Abs(sx), numeric.Abs(sy))
+                        sx = s * f64.From(-1 if sx < 0.0 else 1)
+                        sy = s * f64.From(-1 if sy < 0.0 else 1)
+                    }
+                }
+            }
+            if numeric.Abs(sx) < 1e-4 {
+                sx = 1e-4
+            }
+            if numeric.Abs(sy) < 1e-4 {
+                sy = 1e-4
+            }
+            self.ApplyAll(TransformsScale(sx, sy, opposite))
+        }
+        if subject == Mode.Rotate {
+            const c = shapes.NewPoint(self.StartBox().Cx(), self.StartBox().Cy())
+            var a = numeric.Atan2(p.Y - c.Y, p.X - c.X) - self.StartAngle()
+            if ToolShift(mods) {
+                a = numeric.Round(a / (numeric.Pi() / 4.0)) * (numeric.Pi() / 4.0)
+            }
+            self.ApplyAll(TransformsRotate(a, c))
+        }
+        if subject == Mode.Corner {
+            self.Restore()
+            const pn = self.base.Canvas().Selection().At(0).AsPathNode()
+            const b = pn.GeometricBounds()
+            var r = numeric.Max(0.0, numeric.Min(p.X - b.X, p.Y - b.Y))
+            r = numeric.Min(r, numeric.Min(b.W, b.H) / 2.0)
+            pn.Live().SetRadius(r)
+            pn.RebuildLive()
+            self.base.Doc().EmitChanged()
+        }
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        const subject = self.Mode()
+        if subject == Mode.Move || subject == Mode.Scale || subject == Mode.Rotate || subject == Mode.Corner {
+            if self.Start().Distance(p) < self.base.Canvas().Px(1.0) && self.Mode() == Mode.Move {
+                self.Restore()
+                self.base.Doc().Cancel()
+                if ToolAlt(mods) {
+                    self.base.Doc().EmitChanged()
+                }
+            } else {
+                self.base.Doc().Commit()
+            }
+            self.base.Canvas().EmitSelectionChanged()
+        }
+        if subject == Mode.Marquee {
+            const r = shapes.RectFromPoints(self.Start().X, self.Start().Y, p.X, p.Y)
+            if r.W > self.base.Canvas().Px(2.0) || r.H > self.base.Canvas().Px(2.0) {
+                const list = self.base.Canvas().NodesInRect(r, true)
+                if ToolShift(mods) {
+                    for n in list.Items() {
+                        if !self.base.Canvas().Selection().Contains(n) {
+                            self.base.Canvas().Selection().Add(n.Clone())
+                        }
+                    }
+                    self.base.Canvas().EmitSelectionChanged()
+                } else {
+                    self.base.Canvas().ApplySelection(list)
+                }
+            }
+        }
+        self.SetMode(Mode.None)
+        self.Originals().Clear()
+    }
+
+    fn DoubleClick(self, p shapes.Point, mods u32) void {
+        const hit = self.base.Canvas().HitRoot(p)
+        const g = hit.AsGroupNode()
+        if !g.IsNull() && !g.base.IsChartNode() && !g.base.IsShape3DNode() {
+            self.base.Canvas().SetIsolation(g.Clone())
+            self.base.Canvas().ClearSelection()
+            self.base.Canvas().base().QueueDraw()
+            return
+        }
+        const t = hit.AsTextNode()
+        if !t.IsNull() {
+            self.base.Canvas().SelectOnly(t.base)
+            self.base.Canvas().EmitTextEditRequested(t, false)
+            return
+        }
+        if hit.IsNull() && !self.base.Canvas().Isolation().IsNull() {
+            self.base.Canvas().SetIsolation(NoGroupNode())
+            self.base.Canvas().base().QueueDraw()
+        }
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas) void {
+        if self.Mode() == Mode.Marquee {
+            self.base.DrawRubber(cr, shapes.RectFromPoints(self.Start().X, self.Start().Y, self.Current().X, self.Current().Y))
+        }
+    }
+
+    fn Key(self, keyval u32, mods u32) bool {
+        return false
+    }
+}
+
+fn NoSelectTool() SelectTool { SelectTool { base = NoTool() cell = cells.NullCell<selectToolData>() } }
+
+fn selectToolFields() selectToolData {
+
+    selectToolData {
+        mode = Mode.None
+        start = shapes.ZeroPoint()
+        current = shapes.ZeroPoint()
+        handle = -1
+        startBox = shapes.ZeroRect()
+        originals = cells.Handles<VectorNode>()
+        startAngle = 0.0
+    }
+}
+
+fn freshSelectTool() SelectTool {
+    const cell0 = cells.NewCell(selectToolFields())
+    SelectTool { base = Tool { cell = cells.NewCell(toolFields()) sort = .SelectTool(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewSelectTool() SelectTool {
+    const made = freshSelectTool()
+    const id = "select"
+    const label = i18n.Tr("Selection")
+    const icon = "vector-select-symbolic"
+    const shortcut = "v"
+    made.base.SetIdValue(strings.Copy(id))
+    made.base.SetLabel(strings.Copy(label))
+    made.base.SetIcon(strings.Copy(icon))
+    made.base.SetShortcut(strings.Copy(shortcut))
+    made
+}
+
+fn SelectToolHandlePoints(b shapes.Rect) cells.List<shapes.Point> {
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(shapes.NewPoint(b.X, b.Y))
+    items.Add(shapes.NewPoint(b.Cx(), b.Y))
+    items.Add(shapes.NewPoint(b.X + b.W, b.Y))
+    items.Add(shapes.NewPoint(b.X + b.W, b.Cy()))
+    items.Add(shapes.NewPoint(b.X + b.W, b.Y + b.H))
+    items.Add(shapes.NewPoint(b.Cx(), b.Y + b.H))
+    items.Add(shapes.NewPoint(b.X, b.Y + b.H))
+    items.Add(shapes.NewPoint(b.X, b.Cy()))
+    items.Clone()
+}
+
+fn SelectToolCornerWidgets(pn PathNode) cells.List<shapes.Point> {
+    const b = pn.GeometricBounds()
+    const r = pn.Live().Radius() if !pn.Live().IsNull() else 0.0
+    var inset = numeric.Max(r, numeric.Min(b.W, b.H) * 0.12)
+    inset = numeric.Min(inset, numeric.Min(b.W, b.H) / 2.0)
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(shapes.NewPoint(b.X + inset, b.Y + inset))
+    items.Clone()
+}
+
+enum DirectToolMode {
+    None
+    Anchors
+    Handle
+    Marquee
+    Envelope
+}
+
+methods DirectToolMode {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Anchors: 1
+            Handle: 2
+            Marquee: 3
+            Envelope: 4
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DirectToolModeOf(value i32) DirectToolMode {
+    if value == 1 return DirectToolMode.Anchors
+    if value == 2 return DirectToolMode.Handle
+    if value == 3 return DirectToolMode.Marquee
+    if value == 4 return DirectToolMode.Envelope
+    DirectToolMode.None
+}
+
+struct pointTestData {
+    run fn(shapes.Point) bool
+}
+
+struct PointTest implements cells.Handle<PointTest> {
+    cell cells.Cell<pointTestData>
+
+    fn Clone(self) PointTest { PointTest { cell = self.cell.Clone() } }
+
+    fn Same(self, other PointTest) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, p shapes.Point) bool { cells.Read(self.cell, fn(data pointTestData) bool capture(p) { runPointTest(data.run, p) }) }
+}
+
+fn NoPointTest() PointTest { PointTest { cell = cells.NullCell<pointTestData>() } }
+
+fn NewPointTest($run fn(shapes.Point) bool) PointTest { PointTest { cell = cells.NewCell<pointTestData>(pointTestData { run = run }) } }
+
+fn runPointTest(call fn(shapes.Point) bool, p shapes.Point) bool { call(p) }
+
+struct directToolData {
+    envelope EnvelopeNode
+    envelopePoint i32
+    envelopeQuad bool
+    mode DirectToolMode
+    start shapes.Point
+    current shapes.Point
+    last shapes.Point
+    handleNode PathNode
+    handleSeg i32
+    handleWhich i32
+}
+
+struct DirectTool implements cells.Handle<DirectTool> {
+    base Tool
+    cell cells.Cell<directToolData>
+
+    fn Clone(self) DirectTool { DirectTool { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other DirectTool) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Envelope(self) EnvelopeNode { cells.Read(self.cell, fn(data directToolData) EnvelopeNode { data.envelope.Clone() }) }
+
+    fn SetEnvelope(self, value EnvelopeNode) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.envelope = value.Clone() }) }
+
+    fn EnvelopePoint(self) i32 { cells.Read(self.cell, fn(data directToolData) i32 { data.envelopePoint }) }
+
+    fn SetEnvelopePoint(self, value i32) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.envelopePoint = value }) }
+
+    fn EnvelopeQuad(self) bool { cells.Read(self.cell, fn(data directToolData) bool { data.envelopeQuad }) }
+
+    fn SetEnvelopeQuad(self, value bool) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.envelopeQuad = value }) }
+
+    fn Mode(self) DirectToolMode { cells.Read(self.cell, fn(data directToolData) DirectToolMode { data.mode }) }
+
+    fn SetMode(self, value DirectToolMode) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.mode = value }) }
+
+    fn Start(self) shapes.Point { cells.Read(self.cell, fn(data directToolData) shapes.Point { data.start }) }
+
+    fn SetStart(self, value shapes.Point) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.start = value }) }
+
+    fn Current(self) shapes.Point { cells.Read(self.cell, fn(data directToolData) shapes.Point { data.current }) }
+
+    fn SetCurrent(self, value shapes.Point) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.current = value }) }
+
+    fn Last(self) shapes.Point { cells.Read(self.cell, fn(data directToolData) shapes.Point { data.last }) }
+
+    fn SetLast(self, value shapes.Point) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.last = value }) }
+
+    fn HandleNode(self) PathNode { cells.Read(self.cell, fn(data directToolData) PathNode { data.handleNode.Clone() }) }
+
+    fn SetHandleNode(self, value PathNode) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.handleNode = value.Clone() }) }
+
+    fn HandleSeg(self) i32 { cells.Read(self.cell, fn(data directToolData) i32 { data.handleSeg }) }
+
+    fn SetHandleSeg(self, value i32) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.handleSeg = value }) }
+
+    fn HandleWhich(self) i32 { cells.Read(self.cell, fn(data directToolData) i32 { data.handleWhich }) }
+
+    fn SetHandleWhich(self, value i32) void { self.cell.Edit(fn(&data directToolData) void capture(value) { data.handleWhich = value }) }
+
+    fn CursorName(self) Option<String> {
+        return .Some("default")
+    }
+
+    fn ShowsAnchors(self) bool {
+        return true
+    }
+
+    fn Press(self, p shapes.Point, mods u32) void {
+        self.SetStart(p)
+        self.SetCurrent(p)
+        self.SetLast(p)
+        for n in self.base.Canvas().Selection().Items() {
+            const ev = n.AsEnvelopeNode()
+            if ev.IsNull() continue
+            const pts = (ev.Quad() if ev.Mode() == "distort" else ev.Grid()).Copy()
+            for i in range(0, pts.Size(), 1) {
+                if pts.At(i).Distance(p) < self.base.Canvas().Px(6.0) {
+                    self.SetEnvelope(ev.Clone())
+                    self.SetEnvelopePoint(i)
+                    self.SetEnvelopeQuad(ev.Mode() == "distort")
+                    self.SetMode(DirectToolMode.Envelope)
+                    self.base.Doc().Begin(i18n.Tr("Edit Envelope"))
+                    return
+                }
+            }
+        }
+        var node = NoPathNode()
+        var seg = 0
+        var which = 0
+        if PathEditHitHandle(self.base.Canvas(), p, &node, &seg, &which) {
+            self.SetMode(DirectToolMode.Handle)
+            self.SetHandleNode(node.Clone())
+            self.SetHandleSeg(seg)
+            self.SetHandleWhich(which)
+            self.base.Doc().Begin(i18n.Tr("Move Handle"))
+            return
+        }
+        var index = 0
+        const candidates = PathEditEditablePaths(self.base.Canvas())
+        const leaf = self.base.Canvas().HitLeaf(p, false).AsPathNode()
+        if !leaf.IsNull() && !candidates.Contains(leaf) {
+            candidates.Add(leaf.Clone())
+        }
+        if PathEditHitAnchor(self.base.Canvas(), candidates, p, &node, &index) {
+            if !self.base.Canvas().Anchors().Has(node) {
+                self.base.Canvas().Anchors().Set(node.Clone(), cells.IntSet().Ordered(cells.CompareInts))
+            }
+            if ToolShift(mods) {
+                if values.ValueOr<cells.Set<i32>>(self.base.Canvas().Anchors().Get(node), cells.NullSet<i32>()).Has(index) {
+                    discard values.ValueOr<cells.Set<i32>>(self.base.Canvas().Anchors().Get(node), cells.NullSet<i32>()).Remove(index)
+                } else {
+                    discard values.ValueOr<cells.Set<i32>>(self.base.Canvas().Anchors().Get(node), cells.NullSet<i32>()).Add(index)
+                }
+            } else {
+                if !values.ValueOr<cells.Set<i32>>(self.base.Canvas().Anchors().Get(node), cells.NullSet<i32>()).Has(index) {
+                    self.base.Canvas().Anchors().Clear()
+                    self.base.Canvas().Anchors().Set(node.Clone(), cells.IntSet().Ordered(cells.CompareInts))
+                    discard values.ValueOr<cells.Set<i32>>(self.base.Canvas().Anchors().Get(node), cells.NullSet<i32>()).Add(index)
+                }
+            }
+            if !self.base.Canvas().Selection().Contains(node.base) {
+                if !ToolShift(mods) {
+                    self.base.Canvas().Selection().Clear()
+                }
+                self.base.Canvas().Selection().Add(node.base.Clone())
+            }
+            self.base.Canvas().EmitSelectionChanged()
+            self.SetMode(DirectToolMode.Anchors)
+            self.base.Doc().Begin(i18n.Tr("Move Points"))
+            return
+        }
+        const hit = self.base.Canvas().HitLeaf(p, false)
+        if !hit.IsNull() {
+            if !ToolShift(mods) {
+                self.base.Canvas().Anchors().Clear()
+            }
+            const pn = hit.AsPathNode()
+            if !pn.IsNull() {
+                const h = shapes.PathOpsNearest(pn.Path(), p, self.base.Canvas().Px(6.0))
+                const set = cells.IntSet().Ordered(cells.CompareInts)
+                if !h.IsNull() && pn.Path().Segs().At(h.Segment()).Kind() != shapes.SegKind.Move {
+                    discard set.Add(h.Segment())
+                    discard set.Add(h.Segment() - 1)
+                    self.base.Canvas().Anchors().Set(pn.Clone(), set.Clone())
+                }
+            }
+            if !ToolShift(mods) {
+                self.base.Canvas().Selection().Clear()
+            }
+            if !self.base.Canvas().Selection().Contains(hit) {
+                self.base.Canvas().Selection().Add(hit.Clone())
+            }
+            self.base.Canvas().EmitSelectionChanged()
+            self.SetMode(DirectToolMode.Anchors if !pn.IsNull() && self.base.Canvas().Anchors().Has(pn) else DirectToolMode.None)
+            if self.Mode() == DirectToolMode.Anchors {
+                self.base.Doc().Begin(i18n.Tr("Move Segment"))
+            } else {
+                self.SetMode(DirectToolMode.Anchors)
+                self.base.Doc().Begin(i18n.Tr("Move"))
+            }
+            return
+        }
+        if !ToolShift(mods) {
+            self.base.Canvas().Anchors().Clear()
+            self.base.Canvas().ClearSelection()
+        }
+        self.SetMode(DirectToolMode.Marquee)
+    }
+
+    fn Drag(self, p shapes.Point, mods u32) void {
+        self.SetCurrent(p)
+        if self.Mode() == DirectToolMode.Envelope && !self.Envelope().IsNull() {
+            const q = self.base.Canvas().Snap(p, cells.NullList<VectorNode>(), true)
+            if self.EnvelopeQuad() {
+                self.Envelope().Quad().Set(self.EnvelopePoint(), q)
+            } else {
+                self.Envelope().Grid().Set(self.EnvelopePoint(), q)
+            }
+            self.base.Doc().EmitChanged()
+            return
+        }
+        if self.Mode() == DirectToolMode.Handle {
+            const q = ToolConstrain(self.AnchorPoint(), p) if ToolShift(mods) else self.base.Canvas().Snap(p, cells.NullList<VectorNode>(), true)
+            PathEditMoveHandle(self.HandleNode(), self.HandleSeg(), self.HandleWhich(), q, ToolAlt(mods))
+            self.base.Doc().EmitChanged()
+            return
+        }
+        if self.Mode() == DirectToolMode.Anchors {
+            const target = ToolConstrain(self.Start(), p) if ToolShift(mods) else p
+            const q = self.base.Canvas().Snap(target, cells.NullList<VectorNode>(), true)
+            const dx = q.X - self.Last().X
+            const dy = q.Y - self.Last().Y
+            self.SetLast(q)
+            if self.base.Canvas().Anchors().Size() > 0 {
+                const table = self.base.Canvas().Anchors()
+                for key in table.Keys().Items() {
+                    const entry = table.At(key)
+                    PathEditMoveAnchors(key, entry, dx, dy)
+                }
+            } else {
+                const m = TransformsTranslate(dx, dy)
+                for n in self.base.Canvas().Selection().Items() {
+                    n.ApplyTransform(m, self.base.Canvas().ScaleStrokes())
+                }
+            }
+            self.base.Doc().EmitChanged()
+        }
+    }
+
+    fn AnchorPoint(self) shapes.Point {
+        const a = self.HandleSeg() - 1 if self.HandleWhich() == 1 else self.HandleSeg()
+        const s = self.HandleNode().Path().Segs().At(a)
+        return shapes.NewPoint(s.X(), s.Y())
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        if self.Mode() == DirectToolMode.Handle || self.Mode() == DirectToolMode.Anchors || self.Mode() == DirectToolMode.Envelope {
+            if self.Start().Distance(p) < self.base.Canvas().Px(0.5) {
+                self.base.Doc().Cancel()
+            } else {
+                self.base.Doc().Commit()
+            }
+            self.SetEnvelope(NoEnvelopeNode())
+        } else {
+            if self.Mode() == DirectToolMode.Marquee {
+                const r = shapes.RectFromPoints(self.Start().X, self.Start().Y, p.X, p.Y)
+                self.SelectAnchorsIn(NewPointTest(fn(q shapes.Point) bool capture(r) {
+                    r.Contains(q.X, q.Y)
+                }), ToolShift(mods))
+            }
+        }
+        self.SetMode(DirectToolMode.None)
+    }
+
+    fn SelectAnchorsIn(self, testValue PointTest, add bool) void {
+        if !add {
+            self.base.Canvas().Anchors().Clear()
+            self.base.Canvas().Selection().Clear()
+        }
+        for n in self.base.Canvas().CandidateNodes(cells.NullList<VectorNode>()).Items() {
+            const pn = n.AsPathNode()
+            if pn.IsNull() || pn.base.EffectivelyLocked() continue
+            for a in shapes.PathOpsAnchors(pn.Path()).Items() {
+                if !testValue.Call(shapes.NewPoint(pn.Path().Segs().At(a).X(), pn.Path().Segs().At(a).Y())) continue
+                if !self.base.Canvas().Anchors().Has(pn) {
+                    self.base.Canvas().Anchors().Set(pn.Clone(), cells.IntSet().Ordered(cells.CompareInts))
+                }
+                discard values.ValueOr<cells.Set<i32>>(self.base.Canvas().Anchors().Get(pn), cells.NullSet<i32>()).Add(a)
+                if !self.base.Canvas().Selection().Contains(pn.base) {
+                    self.base.Canvas().Selection().Add(pn.base.Clone())
+                }
+            }
+        }
+        self.base.Canvas().EmitSelectionChanged()
+        self.base.Canvas().base().QueueDraw()
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas) void {
+        if self.Mode() == DirectToolMode.Marquee {
+            self.base.DrawRubber(cr, shapes.RectFromPoints(self.Start().X, self.Start().Y, self.Current().X, self.Current().Y))
+        }
+        for n in self.base.Canvas().Selection().Items() {
+            const ev = n.AsEnvelopeNode()
+            if ev.IsNull() continue
+            cr.SetSourceRgba(0.2, 0.5, 0.95, 0.9)
+            cr.SetLineWidth(self.base.Canvas().Px(1.0))
+            if ev.Mode() == "distort" && ev.Quad().Size() == 4 {
+                cr.MoveTo(ev.Quad().At(0).X, ev.Quad().At(0).Y)
+                for i in range(1, 4, 1) {
+                    cr.LineTo(ev.Quad().At(i).X, ev.Quad().At(i).Y)
+                }
+                cr.ClosePath()
+                cr.Stroke()
+                for q in ev.Quad().Items() {
+                    cr.Rectangle(q.X - self.base.Canvas().Px(4.0), q.Y - self.base.Canvas().Px(4.0), self.base.Canvas().Px(8.0), self.base.Canvas().Px(8.0))
+                    cr.Fill()
+                }
+            } else {
+                if ev.Mode() == "mesh" && ev.Grid().Size() == (ev.MeshRows() + 1) * (ev.MeshCols() + 1) {
+                    var r = 0
+                    while r <= ev.MeshRows() {
+                        var c = 0
+                        while c <= ev.MeshCols() {
+                            const q = ev.Grid().At(r * (ev.MeshCols() + 1) + c)
+                            if c < ev.MeshCols() {
+                                const q2 = ev.Grid().At(r * (ev.MeshCols() + 1) + c + 1)
+                                cr.MoveTo(q.X, q.Y)
+                                cr.LineTo(q2.X, q2.Y)
+                            }
+                            if r < ev.MeshRows() {
+                                const q3 = ev.Grid().At((r + 1) * (ev.MeshCols() + 1) + c)
+                                cr.MoveTo(q.X, q.Y)
+                                cr.LineTo(q3.X, q3.Y)
+                            }
+                            c += 1
+                        }
+                        r += 1
+                    }
+                    cr.Stroke()
+                    for q in ev.Grid().Items() {
+                        cr.Rectangle(q.X - self.base.Canvas().Px(3.5), q.Y - self.base.Canvas().Px(3.5), self.base.Canvas().Px(7.0), self.base.Canvas().Px(7.0))
+                        cr.Fill()
+                    }
+                }
+            }
+        }
+    }
+
+    fn Key(self, keyval u32, mods u32) bool {
+        if (keyval == sit.KeyDelete() || keyval == sit.KeyBackSpace()) && self.base.Canvas().Anchors().Size() > 0 {
+            self.base.Doc().Begin(i18n.Tr("Delete Points"))
+            const table = self.base.Canvas().Anchors()
+            for key in table.Keys().Items() {
+                const entry = table.At(key)
+                PathEditDetachLive(key)
+                const list = cells.Ints()
+                list.AddAll(entry.Keys())
+                list.Sort(fn(a i32, b i32) i32 {
+                    b - a
+                })
+                for a in list.Items() {
+                    key.SetPath(shapes.PathOpsRemoveAnchor(key.Path(), a))
+                }
+                if key.Path().IsEmpty() && !key.base.Parent().IsNull() {
+                    key.base.Parent().Remove(key.base)
+                }
+            }
+            self.base.Canvas().Anchors().Clear()
+            self.base.Doc().Commit()
+            return true
+        }
+        return false
+    }
+}
+
+fn NoDirectTool() DirectTool { DirectTool { base = NoTool() cell = cells.NullCell<directToolData>() } }
+
+fn directToolFields() directToolData {
+
+    directToolData {
+        envelope = NoEnvelopeNode()
+        envelopePoint = -1
+        envelopeQuad = false
+        mode = DirectToolMode.None
+        start = shapes.ZeroPoint()
+        current = shapes.ZeroPoint()
+        last = shapes.ZeroPoint()
+        handleNode = NoPathNode()
+        handleSeg = 0
+        handleWhich = 0
+    }
+}
+
+fn freshDirectTool() DirectTool {
+    const cell0 = cells.NewCell(directToolFields())
+    DirectTool { base = Tool { cell = cells.NewCell(toolFields()) sort = .DirectTool(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewDirectTool() DirectTool {
+    const made = freshDirectTool()
+    const id = "direct"
+    const label = i18n.Tr("Direct Selection")
+    const icon = "vector-direct-symbolic"
+    const shortcut = "a"
+    made.base.SetIdValue(strings.Copy(id))
+    made.base.SetLabel(strings.Copy(label))
+    made.base.SetIcon(strings.Copy(icon))
+    made.base.SetShortcut(strings.Copy(shortcut))
+    made
+}
+
+struct lassoToolData {
+    trail cells.List<shapes.Point>
+}
+
+struct LassoTool implements cells.Handle<LassoTool> {
+    base Tool
+    cell cells.Cell<lassoToolData>
+
+    fn Clone(self) LassoTool { LassoTool { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other LassoTool) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Trail(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data lassoToolData) cells.List<shapes.Point> { data.trail.Clone() }) }
+
+    fn SetTrail(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data lassoToolData) void capture(value) { data.trail = value.Clone() }) }
+
+    fn ShowsAnchors(self) bool {
+        return true
+    }
+
+    fn Press(self, p shapes.Point, mods u32) void {
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(p)
+        self.SetTrail(items.Clone())
+    }
+
+    fn Drag(self, p shapes.Point, mods u32) void {
+        self.Trail().Add(p)
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        if self.Trail().Size() < 3 {
+            self.SetTrail(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+            return
+        }
+        const poly = shapes.PathOpsPolygonPath(self.Trail(), true)
+        const direct = values.ValueOr<Tool>(self.base.Canvas().Tools().Get("direct"), NoTool()).AsDirectTool()
+        const poly2 = poly.Clone()
+        direct.SelectAnchorsIn(NewPointTest(fn(q shapes.Point) bool capture($poly2) {
+            shapes.PathOpsContains(poly2, q, false)
+        }), ToolShift(mods))
+        self.SetTrail(cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false }))
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas) void {
+        if self.Trail().Size() < 2 return
+        cr.MoveTo(self.Trail().At(0).X, self.Trail().At(0).Y)
+        for p in self.Trail().Items() {
+            cr.LineTo(p.X, p.Y)
+        }
+        cr.SetSourceRgba(0.2, 0.5, 0.95, 0.9)
+        cr.SetLineWidth(self.base.Canvas().Px(1.0))
+        drawing.SetDash(cr, cells.RealsOf([self.base.Canvas().Px(4.0), self.base.Canvas().Px(3.0)]), 0.0)
+        cr.Stroke()
+        cr.SetSolid()
+    }
+}
+
+fn NoLassoTool() LassoTool { LassoTool { base = NoTool() cell = cells.NullCell<lassoToolData>() } }
+
+fn lassoToolFields() lassoToolData {
+
+    lassoToolData {
+        trail = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    }
+}
+
+fn freshLassoTool() LassoTool {
+    const cell0 = cells.NewCell(lassoToolFields())
+    LassoTool { base = Tool { cell = cells.NewCell(toolFields()) sort = .LassoTool(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewLassoTool() LassoTool {
+    const made = freshLassoTool()
+    const id = "lasso"
+    const label = i18n.Tr("Lasso")
+    const icon = "vector-lasso-symbolic"
+    const shortcut = "q"
+    made.base.SetIdValue(strings.Copy(id))
+    made.base.SetLabel(strings.Copy(label))
+    made.base.SetIcon(strings.Copy(icon))
+    made.base.SetShortcut(strings.Copy(shortcut))
+    made
+}
+
+struct handToolData {
+    start shapes.Point
+    ox f64
+    oy f64
+}
+
+struct HandTool implements cells.Handle<HandTool> {
+    base Tool
+    cell cells.Cell<handToolData>
+
+    fn Clone(self) HandTool { HandTool { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other HandTool) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Start(self) shapes.Point { cells.Read(self.cell, fn(data handToolData) shapes.Point { data.start }) }
+
+    fn SetStart(self, value shapes.Point) void { self.cell.Edit(fn(&data handToolData) void capture(value) { data.start = value }) }
+
+    fn Ox(self) f64 { cells.Read(self.cell, fn(data handToolData) f64 { data.ox }) }
+
+    fn SetOx(self, value f64) void { self.cell.Edit(fn(&data handToolData) void capture(value) { data.ox = value }) }
+
+    fn Oy(self) f64 { cells.Read(self.cell, fn(data handToolData) f64 { data.oy }) }
+
+    fn SetOy(self, value f64) void { self.cell.Edit(fn(&data handToolData) void capture(value) { data.oy = value }) }
+
+    fn CursorName(self) Option<String> {
+        return .Some("grab")
+    }
+
+    fn Press(self, p shapes.Point, mods u32) void {
+        self.SetStart(self.base.Canvas().ToScreen(p))
+        self.SetOx(self.base.Canvas().Ox())
+        self.SetOy(self.base.Canvas().Oy())
+    }
+
+    fn Drag(self, p shapes.Point, mods u32) void {
+        const s = shapes.NewPoint((p.X - self.base.Canvas().Ox()) * self.base.Canvas().Zoom(), (p.Y - self.base.Canvas().Oy()) * self.base.Canvas().Zoom())
+        self.base.Canvas().SetOx(self.Ox() - (s.X - self.Start().X) / self.base.Canvas().Zoom())
+        self.base.Canvas().SetOy(self.Oy() - (s.Y - self.Start().Y) / self.base.Canvas().Zoom())
+        self.SetStart(shapes.NewPoint((p.X - self.base.Canvas().Ox()) * self.base.Canvas().Zoom(), (p.Y - self.base.Canvas().Oy()) * self.base.Canvas().Zoom()))
+        self.SetOx(self.base.Canvas().Ox())
+        self.SetOy(self.base.Canvas().Oy())
+        self.base.Canvas().EmitViewChanged()
+    }
+}
+
+fn NoHandTool() HandTool { HandTool { base = NoTool() cell = cells.NullCell<handToolData>() } }
+
+fn handToolFields() handToolData {
+
+    handToolData {
+        start = shapes.ZeroPoint()
+        ox = 0.0
+        oy = 0.0
+    }
+}
+
+fn freshHandTool() HandTool {
+    const cell0 = cells.NewCell(handToolFields())
+    HandTool { base = Tool { cell = cells.NewCell(toolFields()) sort = .HandTool(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewHandTool() HandTool {
+    const made = freshHandTool()
+    const id = "hand"
+    const label = i18n.Tr("Hand")
+    const icon = "vector-hand-symbolic"
+    const shortcut = "h"
+    made.base.SetIdValue(strings.Copy(id))
+    made.base.SetLabel(strings.Copy(label))
+    made.base.SetIcon(strings.Copy(icon))
+    made.base.SetShortcut(strings.Copy(shortcut))
+    made
+}
+
+struct zoomToolData {
+    start shapes.Point
+    current shapes.Point
+    dragging bool
+}
+
+struct ZoomTool implements cells.Handle<ZoomTool> {
+    base Tool
+    cell cells.Cell<zoomToolData>
+
+    fn Clone(self) ZoomTool { ZoomTool { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ZoomTool) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Start(self) shapes.Point { cells.Read(self.cell, fn(data zoomToolData) shapes.Point { data.start }) }
+
+    fn SetStart(self, value shapes.Point) void { self.cell.Edit(fn(&data zoomToolData) void capture(value) { data.start = value }) }
+
+    fn Current(self) shapes.Point { cells.Read(self.cell, fn(data zoomToolData) shapes.Point { data.current }) }
+
+    fn SetCurrent(self, value shapes.Point) void { self.cell.Edit(fn(&data zoomToolData) void capture(value) { data.current = value }) }
+
+    fn Dragging(self) bool { cells.Read(self.cell, fn(data zoomToolData) bool { data.dragging }) }
+
+    fn SetDragging(self, value bool) void { self.cell.Edit(fn(&data zoomToolData) void capture(value) { data.dragging = value }) }
+
+    fn CursorName(self) Option<String> {
+        return .Some("zoom-in")
+    }
+
+    fn Press(self, p shapes.Point, mods u32) void {
+        self.SetStart(p)
+        self.SetCurrent(p)
+        self.SetDragging(true)
+    }
+
+    fn Drag(self, p shapes.Point, mods u32) void {
+        self.SetCurrent(p)
+    }
+
+    fn Release(self, p shapes.Point, mods u32) void {
+        self.SetDragging(false)
+        const r = shapes.RectFromPoints(self.Start().X, self.Start().Y, p.X, p.Y)
+        if r.W > self.base.Canvas().Px(6.0) && r.H > self.base.Canvas().Px(6.0) && !ToolAlt(mods) {
+            self.base.Canvas().FitRect(r, 8.0)
+            return
+        }
+        self.base.Canvas().ZoomAt(p, 1.0 / 1.5 if ToolAlt(mods) else 1.5)
+    }
+
+    fn DrawOverlay(self, cr sit.Canvas) void {
+        if self.Dragging() {
+            self.base.DrawRubber(cr, shapes.RectFromPoints(self.Start().X, self.Start().Y, self.Current().X, self.Current().Y))
+        }
+    }
+}
+
+fn NoZoomTool() ZoomTool { ZoomTool { base = NoTool() cell = cells.NullCell<zoomToolData>() } }
+
+fn zoomToolFields() zoomToolData {
+
+    zoomToolData {
+        start = shapes.ZeroPoint()
+        current = shapes.ZeroPoint()
+        dragging = false
+    }
+}
+
+fn freshZoomTool() ZoomTool {
+    const cell0 = cells.NewCell(zoomToolFields())
+    ZoomTool { base = Tool { cell = cells.NewCell(toolFields()) sort = .ZoomTool(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewZoomTool() ZoomTool {
+    const made = freshZoomTool()
+    const id = "zoom"
+    const label = i18n.Tr("Zoom")
+    const icon = "vector-zoom-symbolic"
+    const shortcut = "z"
+    made.base.SetIdValue(strings.Copy(id))
+    made.base.SetLabel(strings.Copy(label))
+    made.base.SetIcon(strings.Copy(icon))
+    made.base.SetShortcut(strings.Copy(shortcut))
+    made
+}

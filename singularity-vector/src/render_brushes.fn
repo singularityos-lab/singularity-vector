@@ -1,0 +1,325 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.values
+import sit
+
+struct brushesData {
+    made bool
+}
+
+struct Brushes implements cells.Handle<Brushes> {
+    cell cells.Cell<brushesData>
+
+    fn Clone(self) Brushes { Brushes { cell = self.cell.Clone() } }
+
+    fn Same(self, other Brushes) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoBrushes() Brushes { Brushes { cell = cells.NullCell<brushesData>() } }
+
+fn brushesFields() brushesData {
+
+    brushesData {
+        made = true
+    }
+}
+
+fn freshBrushes() Brushes {
+
+    Brushes { cell = cells.NewCell(brushesFields()) }
+}
+
+fn NewBrushes() Brushes {
+    const made = freshBrushes()
+    made
+}
+
+fn BrushesDraw(cr sit.Canvas, path shapes.PathData, l PaintLayer, brush BrushDef, box shapes.Rect, ctx RenderContext, colorOverride Ink) void {
+    const group = BrushesExpand(path, l, brush, ctx)
+    for c in group.Children().Items() {
+        RendererDrawNode(cr, c, ctx)
+    }
+}
+
+fn BrushesTint(n VectorNode, strokePaint Paint, mode String) void {
+    if mode == "none" return
+    const baseInk = strokePaint.Representative()
+    for layer in n.Appearance().Items() {
+        if !layer.Paint().Visible() continue
+        if mode == "tints" {
+            const src = layer.Paint().Representative()
+            const t = 1.0 - src.Luminance()
+            layer.SetPaint(NewPaintSolid(NewInkRgb(1.0 - (1.0 - baseInk.R()) * t, 1.0 - (1.0 - baseInk.G()) * t, 1.0 - (1.0 - baseInk.B()) * t)))
+        } else {
+            layer.SetPaint(strokePaint.Copy())
+        }
+    }
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            BrushesTint(c, strokePaint, mode)
+        }
+    }
+}
+
+fn BrushesExpand(path shapes.PathData, l PaintLayer, brush BrushDef, ctx RenderContext) GroupNode {
+    const outGroup = NewGroupNode()
+    const scale = l.Width() * l.BrushScale()
+    const subject = brush.Kind()
+    if subject == "calligraphic" {
+        const outline = BrushesCalligraphic(path, brush, scale)
+        const node = NewPathNodeWithPath(outline)
+        node.base.Appearance().Add(NewPaintLayerFill(l.Paint().Copy()))
+        outGroup.Add(node.base, -1)
+    }
+    if subject == "scatter" {
+        while true {
+            if brush.Art().IsNull() break
+            const artBox = brush.Art().GeometricBounds()
+            if artBox.W <= 0.0 && artBox.H <= 0.0 break
+            const size = numeric.Max(artBox.W, artBox.H)
+            const k = scale / size * 4.0
+            const step = numeric.Max(size * k * brush.Spacing(), 1.0)
+            const rand = platform.NewRandWithSeed(17)
+            for contour in shapes.PathOpsContours(path).Items() {
+                const len = shapes.PathOpsLength(contour)
+                var d = 0.0
+                while d <= len {
+                    var p = shapes.ZeroPoint()
+                    var angle = 0.0
+                    discard shapes.PathOpsPointAt(contour, d, &p, &angle)
+                    const jitter = 1.0 + (rand.NextDouble() * 2.0 - 1.0) * brush.SizeJitter()
+                    const off = (rand.NextDouble() * 2.0 - 1.0) * brush.Scatter() * size * k
+                    const rot = (angle if brush.RotateWithPath() else 0.0) + (rand.NextDouble() * 2.0 - 1.0) * brush.RotationJitter() * numeric.Pi()
+                    const copy = brush.Art().base.Duplicate()
+                    BrushesTint(copy, l.Paint(), brush.Colorize())
+                    var m = TransformsTranslate(-artBox.Cx(), -artBox.Cy())
+                    var s = sit.IdentityMatrix()
+                    s.Scale(k * jitter, k * jitter)
+                    m = TransformsMultiply(m, s)
+                    var r = sit.IdentityMatrix()
+                    r.Rotate(rot)
+                    m = TransformsMultiply(m, r)
+                    m = TransformsMultiply(m, TransformsTranslate(p.X - numeric.Sin(angle) * off, p.Y + numeric.Cos(angle) * off))
+                    copy.ApplyTransform(m, true)
+                    outGroup.Add(copy, -1)
+                    d += step
+                }
+            }
+            break
+        }
+    }
+    if subject == "art" {
+        while true {
+            if brush.Art().IsNull() break
+            const artBox = brush.Art().GeometricBounds()
+            if artBox.W <= 0.0 break
+            for contour in shapes.PathOpsContours(path).Items() {
+                const len = shapes.PathOpsLength(contour)
+                const k = scale / numeric.Max(artBox.H, 0.01) * 2.0
+                const copy = brush.Art().base.Duplicate()
+                BrushesTint(copy, l.Paint(), brush.Colorize())
+                BrushesBend(copy, contour, artBox, 0.0, len, k)
+                outGroup.Add(copy, -1)
+            }
+            break
+        }
+    }
+    if subject == "pattern" {
+        while true {
+            if brush.Art().IsNull() break
+            const artBox = brush.Art().GeometricBounds()
+            if artBox.W <= 0.0 break
+            const k = scale / numeric.Max(artBox.H, 0.01) * 2.0
+            const tile = artBox.W * k * (1.0 + brush.Spacing())
+            for contour in shapes.PathOpsContours(path).Items() {
+                const len = shapes.PathOpsLength(contour)
+                const count = numeric.MaxInt(1, values.IntOfF64(numeric.Round(len / numeric.Max(tile, 0.5))))
+                const each = len / f64.From(count)
+                for i in range(0, count, 1) {
+                    const copy = brush.Art().base.Duplicate()
+                    BrushesTint(copy, l.Paint(), brush.Colorize())
+                    const gap = each * brush.Spacing() / (1.0 + brush.Spacing())
+                    BrushesBend(copy, contour, artBox, f64.From(i) * each, f64.From(i) * each + each - gap, k)
+                    outGroup.Add(copy, -1)
+                }
+            }
+            break
+        }
+    }
+    return outGroup
+}
+
+fn BrushesBend(n VectorNode, contour shapes.PathData, artBox shapes.Rect, from f64, to f64, k f64) void {
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        for c in g.Children().Items() {
+            BrushesBend(c, contour, artBox, from, to, k)
+        }
+        return
+    }
+    const pn = n.AsPathNode()
+    if pn.IsNull() return
+    const span = to - from
+    pn.SetLive(NoLiveShape())
+    const contour2 = contour.Clone()
+    pn.SetPath(shapes.PathOpsMapPoints(pn.RenderPath(), shapes.NewMapFunc(fn(q shapes.Point) shapes.Point capture(from, artBox, span, k, $contour2) {
+        const s = from + (q.X - artBox.X) / artBox.W * span
+        const off = (q.Y - artBox.Cy()) * k
+        var p = shapes.ZeroPoint()
+        var angle = 0.0
+        discard shapes.PathOpsPointAt(contour2, s, &p, &angle)
+        return shapes.NewPoint(p.X - numeric.Sin(angle) * off, p.Y + numeric.Cos(angle) * off)
+    }), 0.2))
+    for layer in pn.base.Appearance().Items() {
+        if layer.Stroke() {
+            layer.SetWidth(layer.Width() * k)
+        }
+    }
+}
+
+fn BrushesCalligraphic(path shapes.PathData, brush BrushDef, scale f64) shapes.PathData {
+    const result = shapes.NewPathData()
+    const a = brush.Angle() * numeric.Pi() / 180.0
+    const major = scale * brush.Size() / 8.0 * 4.0
+    const minor = major * numeric.Clamp(brush.Roundness(), 0.02, 1.0)
+    for contour in shapes.PathOpsContours(path).Items() {
+        const samplesValue = shapes.PathOpsSample(contour, 0.75, true)
+        if samplesValue.Size() < 2 continue
+        var centers = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        var widths = cells.Reals()
+        for s in samplesValue.Items() {
+            const rel = s.Angle - a
+            const w = numeric.Sqrt(numeric.Pow(major * numeric.Sin(rel), 2.0) + numeric.Pow(minor * numeric.Cos(rel), 2.0))
+            centers.Add(s.Point)
+            widths.Add(numeric.Max(w, 0.2))
+        }
+        const outline = shapes.StrokeOutlineBuild(centers, widths, true)
+        if outline.Size() > 2 {
+            result.Append(shapes.StrokeOutlineToPath(outline))
+        }
+    }
+    return shapes.CurveOffsetClean(result)
+}
+
+struct arrowsData {
+    made bool
+}
+
+struct Arrows implements cells.Handle<Arrows> {
+    cell cells.Cell<arrowsData>
+
+    fn Clone(self) Arrows { Arrows { cell = self.cell.Clone() } }
+
+    fn Same(self, other Arrows) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoArrows() Arrows { Arrows { cell = cells.NullCell<arrowsData>() } }
+
+fn arrowsFields() arrowsData {
+
+    arrowsData {
+        made = true
+    }
+}
+
+fn freshArrows() Arrows {
+
+    Arrows { cell = cells.NewCell(arrowsFields()) }
+}
+
+fn NewArrows() Arrows {
+    const made = freshArrows()
+    made
+}
+
+fn ArrowsIds() cells.List<String> {
+    return cells.TextsOf(["", "triangle", "open", "circle", "square", "bar", "diamond"])
+}
+
+fn ArrowsLabels() cells.List<String> {
+    return cells.TextsOf([i18n.Tr("None"), i18n.Tr("Triangle"), i18n.Tr("Open Arrow"), i18n.Tr("Circle"), i18n.Tr("Square"), i18n.Tr("Bar"), i18n.Tr("Diamond")])
+}
+
+fn ArrowsTrim(path shapes.PathData, l PaintLayer) shapes.PathData {
+    const len = shapes.PathOpsLength(path)
+    const cut = l.Width() * 3.0
+    const from = cut if l.ArrowStart() == "triangle" || l.ArrowStart() == "diamond" else 0.0
+    const to = len - cut if l.ArrowEnd() == "triangle" || l.ArrowEnd() == "diamond" else len
+    if to <= from || shapes.PathOpsContours(path).Size() != 1 return path.Clone()
+    return shapes.CurveOffsetSubPath(path, from, to)
+}
+
+fn ArrowsDraw(cr sit.Canvas, path shapes.PathData, l PaintLayer, box shapes.Rect, ctx RenderContext, overrideColor Ink) void {
+    if shapes.PathOpsContours(path).Size() != 1 || shapes.PathOpsAllClosed(path) return
+    const len = shapes.PathOpsLength(path)
+    var p = shapes.ZeroPoint()
+    var angle = 0.0
+    if l.ArrowStart() != "" {
+        discard shapes.PathOpsPointAt(path, 0.0, &p, &angle)
+        ArrowsHead(cr, l.ArrowStart(), p, angle + numeric.Pi(), l, box, ctx, overrideColor)
+    }
+    if l.ArrowEnd() != "" {
+        discard shapes.PathOpsPointAt(path, len, &p, &angle)
+        ArrowsHead(cr, l.ArrowEnd(), p, angle, l, box, ctx, overrideColor)
+    }
+}
+
+fn ArrowsHead(cr sit.Canvas, kind String, tip shapes.Point, angle f64, l PaintLayer, box shapes.Rect, ctx RenderContext, overrideColor Ink) void {
+    const s = l.Width() * 3.0
+    cr.Save()
+    cr.Translate(tip.X, tip.Y)
+    cr.Rotate(angle)
+    cr.NewPath()
+    var fill = true
+    if kind == "open" {
+        cr.MoveTo(-s, -s * 0.6)
+        cr.LineTo(0.0, 0.0)
+        cr.LineTo(-s, s * 0.6)
+        fill = false
+    }
+    if kind == "circle" {
+        cr.Arc(0.0, 0.0, s * 0.45, 0.0, 2.0 * numeric.Pi())
+    }
+    if kind == "square" {
+        cr.Rectangle(-s * 0.4, -s * 0.4, s * 0.8, s * 0.8)
+    }
+    if kind == "bar" {
+        cr.Rectangle(-l.Width() / 2.0, -s * 0.6, l.Width(), s * 1.2)
+    }
+    if kind == "diamond" {
+        cr.MoveTo(0.0, 0.0)
+        cr.LineTo(-s * 0.5, -s * 0.4)
+        cr.LineTo(-s, 0.0)
+        cr.LineTo(-s * 0.5, s * 0.4)
+        cr.ClosePath()
+    }
+    if kind != "open" && kind != "circle" && kind != "square" && kind != "bar" && kind != "diamond" {
+        cr.MoveTo(0.0, 0.0)
+        cr.LineTo(-s, -s * 0.5)
+        cr.LineTo(-s, s * 0.5)
+        cr.ClosePath()
+    }
+    cr.Restore()
+    RendererSetPaint(cr, l.Paint(), box, ctx, overrideColor)
+    if fill {
+        cr.Fill()
+    } else {
+        cr.SetLineWidth(l.Width())
+        cr.SetLineJoin(sit.LineJoin.Miter)
+        cr.Stroke()
+    }
+}

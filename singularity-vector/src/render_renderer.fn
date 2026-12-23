@@ -1,0 +1,1164 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+
+struct renderContextData {
+    doc VectorDocument
+    outline bool
+    printValue bool
+    overprint bool
+    hideTemplates bool
+    skip cells.Set<VectorNode>
+    isolated VectorNode
+}
+
+struct RenderContext implements cells.Handle<RenderContext> {
+    cell cells.Cell<renderContextData>
+
+    fn Clone(self) RenderContext { RenderContext { cell = self.cell.Clone() } }
+
+    fn Same(self, other RenderContext) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) VectorDocument { cells.Read(self.cell, fn(data renderContextData) VectorDocument { data.doc.Clone() }) }
+
+    fn SetDoc(self, value VectorDocument) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Outline(self) bool { cells.Read(self.cell, fn(data renderContextData) bool { data.outline }) }
+
+    fn SetOutline(self, value bool) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.outline = value }) }
+
+    fn Print(self) bool { cells.Read(self.cell, fn(data renderContextData) bool { data.printValue }) }
+
+    fn SetPrint(self, value bool) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.printValue = value }) }
+
+    fn Overprint(self) bool { cells.Read(self.cell, fn(data renderContextData) bool { data.overprint }) }
+
+    fn SetOverprint(self, value bool) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.overprint = value }) }
+
+    fn HideTemplates(self) bool { cells.Read(self.cell, fn(data renderContextData) bool { data.hideTemplates }) }
+
+    fn SetHideTemplates(self, value bool) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.hideTemplates = value }) }
+
+    fn Skip(self) cells.Set<VectorNode> { cells.Read(self.cell, fn(data renderContextData) cells.Set<VectorNode> { data.skip.Clone() }) }
+
+    fn SetSkip(self, value cells.Set<VectorNode>) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.skip = value.Clone() }) }
+
+    fn Isolated(self) VectorNode { cells.Read(self.cell, fn(data renderContextData) VectorNode { data.isolated.Clone() }) }
+
+    fn SetIsolated(self, value VectorNode) void { self.cell.Edit(fn(&data renderContextData) void capture(value) { data.isolated = value.Clone() }) }
+}
+
+fn NoRenderContext() RenderContext { RenderContext { cell = cells.NullCell<renderContextData>() } }
+
+fn renderContextFields() renderContextData {
+
+    renderContextData {
+        doc = NoVectorDocument()
+        outline = false
+        printValue = false
+        overprint = false
+        hideTemplates = false
+        skip = cells.NullSet<VectorNode>()
+        isolated = NoVectorNode()
+    }
+}
+
+fn freshRenderContext() RenderContext {
+
+    RenderContext { cell = cells.NewCell(renderContextFields()) }
+}
+
+fn NewRenderContext(doc VectorDocument) RenderContext {
+    const made = freshRenderContext()
+    made.SetDoc(doc.Clone())
+    made
+}
+
+struct rendererData {
+    made bool
+}
+
+struct Renderer implements cells.Handle<Renderer> {
+    cell cells.Cell<rendererData>
+
+    fn Clone(self) Renderer { Renderer { cell = self.cell.Clone() } }
+
+    fn Same(self, other Renderer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoRenderer() Renderer { Renderer { cell = cells.NullCell<rendererData>() } }
+
+fn rendererFields() rendererData {
+
+    rendererData {
+        made = true
+    }
+}
+
+fn freshRenderer() Renderer {
+
+    Renderer { cell = cells.NewCell(rendererFields()) }
+}
+
+fn NewRenderer() Renderer {
+    const made = freshRenderer()
+    made
+}
+
+@threadlocal
+var rendererImageCacheKept cells.Map<String, drawing.Picture> = cells.NullMap<String, drawing.Picture>()
+
+fn RendererImageCache() cells.Map<String, drawing.Picture> { rendererImageCacheKept.With(fn(value cells.Map<String, drawing.Picture>) cells.Map<String, drawing.Picture> { value.Clone() }) }
+
+fn SetRendererImageCache(fresh cells.Map<String, drawing.Picture>) void {
+    rendererImageCacheKept.Edit(fn(&value cells.Map<String, drawing.Picture>) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn RendererDrawDocument(cr sit.Canvas, ctx RenderContext) void {
+    for l in ctx.Doc().Layers().Items() {
+        if ctx.Print() && !l.Printable() continue
+        if ctx.HideTemplates() && l.Template() continue
+        RendererDrawNode(cr, l.base, ctx)
+    }
+}
+
+fn RendererDrawArtboard(cr sit.Canvas, ctx RenderContext, a Artboard, background bool) void {
+    cr.Save()
+    cr.Rectangle(a.X() - a.Bleed(), a.Y() - a.Bleed(), a.W() + a.Bleed() * 2.0, a.H() + a.Bleed() * 2.0)
+    cr.Clip()
+    if background && a.Background() != "" {
+        const ink = InkHex(a.Background())
+        cr.SetSourceRgb(ink.R(), ink.G(), ink.B())
+        cr.Paint()
+    }
+    RendererDrawDocument(cr, ctx)
+    cr.Restore()
+}
+
+fn RendererRasterEffects(n VectorNode) bool {
+    for e in n.Effects().Items() {
+        if e.Enabled() && e.IsRaster() return true
+    }
+    return false
+}
+
+fn RendererDrawNode(cr sit.Canvas, n VectorNode, ctx RenderContext) void {
+    if n.Hidden() return
+    if !ctx.Skip().IsNull() && ctx.Skip().Has(n) return
+    if ctx.Outline() {
+        RendererDrawOutline(cr, n, ctx)
+        return
+    }
+    const group = n.Opacity() < 0.999 || n.Blend() != BlendMode.Normal || !n.Mask().IsNull() || RendererRasterEffects(n) || n.Isolate() || n.Knockout()
+    if !group {
+        RendererDrawContent(cr, n, ctx)
+        return
+    }
+    cr.Save()
+    cr.PushGroup()
+    if n.Knockout() {
+        cr.SetOperator(sit.CanvasOperator.Source)
+    }
+    RendererDrawContent(cr, n, ctx)
+    const content = drawing.InkOf(cr.PopGroup())
+    var result = content.Clone()
+    if RendererRasterEffects(n) {
+        result = RendererApplyRasterEffects(cr, n, content, ctx)
+    }
+    if !n.Mask().IsNull() {
+        cr.PushGroup()
+        result.Apply(cr)
+        cr.Paint()
+        RendererApplyMask(cr, n, ctx)
+        result = drawing.InkOf(cr.PopGroup())
+    }
+    result.Apply(cr)
+    cr.SetOperator(n.Blend().ToOperator())
+    cr.PaintWithAlpha(numeric.Clamp(n.Opacity(), 0.0, 1.0))
+    cr.Restore()
+}
+
+fn RendererDeviceBounds(cr sit.Canvas, user shapes.Rect, &x i32, &y i32, &w i32, &h i32) void {
+    const x1 = user.X
+    const y1 = user.Y
+    const x2 = user.X + user.W
+    const y2 = user.Y + user.H
+    const xs = cells.RealsOf([x1, x2, x2, x1])
+    const ys = cells.RealsOf([y1, y1, y2, y2])
+    var minx = numeric.Infinity()
+    var miny = numeric.Infinity()
+    var maxx = -numeric.Infinity()
+    var maxy = -numeric.Infinity()
+    for i in range(0, 4, 1) {
+        var px = xs.At(i)
+        var py = ys.At(i)
+        const moved = cr.UserToDevice(px, py)
+        px = moved[0]
+        py = moved[1]
+        minx = numeric.Min(minx, px)
+        miny = numeric.Min(miny, py)
+        maxx = numeric.Max(maxx, px)
+        maxy = numeric.Max(maxy, py)
+    }
+    var cx1 = 0.0
+    var cy1 = 0.0
+    var cx2 = 0.0
+    var cy2 = 0.0
+    cr.Save()
+    cr.IdentityMatrix()
+    const box = cr.ClipExtents()
+    cx1 = box[0]
+    cy1 = box[1]
+    cx2 = box[2]
+    cy2 = box[3]
+    cr.Restore()
+    if cx2 - cx1 > 1.0 && cy2 - cy1 > 1.0 && cx2 - cx1 < 1e7 {
+        minx = numeric.Max(minx, cx1 - 64.0)
+        miny = numeric.Max(miny, cy1 - 64.0)
+        maxx = numeric.Min(maxx, cx2 + 64.0)
+        maxy = numeric.Min(maxy, cy2 + 64.0)
+    }
+    x = values.IntOfF64(numeric.Floor(minx))
+    y = values.IntOfF64(numeric.Floor(miny))
+    w = numeric.MaxInt(1, numeric.MinInt(8192, values.IntOfF64(numeric.Ceil(maxx)) - x))
+    h = numeric.MaxInt(1, numeric.MinInt(8192, values.IntOfF64(numeric.Ceil(maxy)) - y))
+}
+
+fn RendererRasterize(cr sit.Canvas, p drawing.Ink, x i32, y i32, w i32, h i32) drawing.Picture {
+    const img = drawing.NewPicture(w, h)
+    const ic = img.Canvas()
+    var shift = sit.IdentityMatrix()
+    shift.Translate(f64.From(-x), f64.From(-y))
+    var m = sit.IdentityMatrix()
+    m = cr.GetMatrix().Then(shift)
+    ic.SetMatrix(m)
+    p.Apply(ic)
+    ic.Paint()
+    return img
+}
+
+fn RendererDeviceScale(cr sit.Canvas) f64 {
+    var dx = 1.0
+    var dy = 0.0
+    const moved = cr.UserToDeviceDistance(dx, dy)
+    dx = moved[0]
+    dy = moved[1]
+    return numeric.Hypot(dx, dy)
+}
+
+fn RendererApplyRasterEffects(cr sit.Canvas, n VectorNode, content drawing.Ink, ctx RenderContext) drawing.Ink {
+    const box = n.VisualBounds()
+    var x = 0
+    var y = 0
+    var w = 0
+    var h = 0
+    RendererDeviceBounds(cr, box, &x, &y, &w, &h)
+    const scale = RendererDeviceScale(cr)
+    const baseImg = RendererRasterize(cr, content, x, y, w, h)
+    const outImg = drawing.NewPicture(w, h)
+    const oc = outImg.Canvas()
+    const after = cells.Handles<Effect>()
+    for e in n.Effects().Items() {
+        if !e.Enabled() || !e.IsRaster() continue
+        if e.Kind() == "drop-shadow" || e.Kind() == "outer-glow" {
+            const sh = RendererRasterize(cr, content, x, y, w, h)
+            const c = InkHex(e.GetStr("color", "#000000"))
+            RasterColorizeAlpha(sh, c.R(), c.G(), c.B(), e.GetNum("opacity", 0.6 if e.Kind() == "drop-shadow" else 0.75), false)
+            const blur = e.GetNum("blur", 5.0) * scale
+            if e.Kind() == "outer-glow" {
+                RasterBoxBlur(sh, blur)
+                RasterBoxBlur(sh, blur * 0.5)
+                oc.SetSourceSurface(sh.Surface(), 0.0, 0.0)
+            } else {
+                RasterBoxBlur(sh, blur)
+                var dx = e.GetNum("dx", 7.0)
+                var dy = e.GetNum("dy", 7.0)
+                const moved = cr.UserToDeviceDistance(dx, dy)
+                dx = moved[0]
+                dy = moved[1]
+                oc.SetSourceSurface(sh.Surface(), dx, dy)
+            }
+            oc.SetOperator(BlendModeFromId(.Some(e.GetStr("blend", "normal"))).ToOperator())
+            oc.Paint()
+            oc.SetOperator(sit.CanvasOperator.Over)
+        } else {
+            after.Add(e.Clone())
+        }
+    }
+    for e in after.Items() {
+        if e.Kind() == "blur" {
+            RasterBoxBlur(baseImg, e.GetNum("blur", 5.0) * scale)
+        } else {
+            if e.Kind() == "feather" {
+                const alpha = drawing.NewPicture(w, h)
+                const ac = alpha.Canvas()
+                ac.SetSourceSurface(baseImg.Surface(), 0.0, 0.0)
+                ac.Paint()
+                RasterColorizeAlpha(alpha, 1.0, 1.0, 1.0, 1.0, false)
+                const shrink = drawing.NewPicture(w, h)
+                const sc = shrink.Canvas()
+                sc.SetSourceSurface(alpha.Surface(), 0.0, 0.0)
+                sc.Paint()
+                RasterBoxBlur(shrink, e.GetNum("blur", 5.0) * scale)
+                RasterMaskWith(baseImg, shrink)
+            } else {
+                if e.Kind() == "inner-glow" {
+                    const glow = RendererRasterize(cr, content, x, y, w, h)
+                    const c = InkHex(e.GetStr("color", "#ffffff"))
+                    RasterColorizeAlpha(glow, c.R(), c.G(), c.B(), 1.0, true)
+                    RasterBoxBlur(glow, e.GetNum("blur", 5.0) * scale)
+                    const bc = baseImg.Canvas()
+                    bc.SetOperator(sit.CanvasOperator.Atop)
+                    bc.SetSourceSurface(glow.Surface(), 0.0, 0.0)
+                    bc.PaintWithAlpha(e.GetNum("opacity", 0.75))
+                }
+            }
+        }
+    }
+    oc.SetSourceSurface(baseImg.Surface(), 0.0, 0.0)
+    oc.Paint()
+    const pattern = drawing.PictureInk(outImg)
+    var pm = sit.IdentityMatrix()
+    pm.Translate(f64.From(-x), f64.From(-y))
+    const ctm = cr.GetMatrix()
+    var result = sit.IdentityMatrix()
+    result = sit.IdentityMatrix()
+    result = ctm.Then(pm)
+    pattern.SetMatrix(result)
+    return pattern
+}
+
+fn RendererApplyMask(cr sit.Canvas, n VectorNode, ctx RenderContext) void {
+    const box = n.Mask().VisualBounds().Union(n.VisualBounds())
+    var x = 0
+    var y = 0
+    var w = 0
+    var h = 0
+    RendererDeviceBounds(cr, box, &x, &y, &w, &h)
+    cr.PushGroup()
+    RendererDrawNode(cr, n.Mask(), ctx)
+    const mp = drawing.InkOf(cr.PopGroup())
+    const img = RendererRasterize(cr, mp, x, y, w, h)
+    RasterLuminanceToAlpha(img, n.MaskInvert(), n.MaskClip())
+    const pattern = drawing.PictureInk(img)
+    var pm = sit.IdentityMatrix()
+    pm.Translate(f64.From(-x), f64.From(-y))
+    const ctm = cr.GetMatrix()
+    var result = sit.IdentityMatrix()
+    result = sit.IdentityMatrix()
+    result = ctm.Then(pm)
+    pattern.SetMatrix(result)
+    cr.Save()
+    cr.SetOperator(sit.CanvasOperator.DestIn)
+    pattern.Apply(cr)
+    cr.Paint()
+    cr.Restore()
+}
+
+fn RendererDrawOutline(cr sit.Canvas, n VectorNode, ctx RenderContext) void {
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        const gen = g.Generated(ctx.Doc())
+        for c in (gen.Children() if !gen.IsNull() else g.Children()).Items() {
+            RendererDrawOutline(cr, c, ctx)
+        }
+        return
+    }
+    const o = n.Outline()
+    if o.IsNull() return
+    cr.Save()
+    cr.NewPath()
+    o.ToCairo(cr)
+    var lw = 1.0
+    var ly = 0.0
+    const moved = cr.DeviceToUserDistance(lw, ly)
+    lw = moved[0]
+    ly = moved[1]
+    cr.SetLineWidth(numeric.Hypot(lw, ly))
+    cr.SetSourceRgb(0.1, 0.1, 0.1)
+    cr.Stroke()
+    cr.Restore()
+}
+
+fn RendererDrawContent(cr sit.Canvas, n VectorNode, ctx RenderContext) void {
+    const g = n.AsGroupNode()
+    if !g.IsNull() {
+        const gen = g.Generated(ctx.Doc())
+        if !gen.IsNull() {
+            for c in gen.Children().Items() {
+                RendererDrawNode(cr, c, ctx)
+            }
+            return
+        }
+        if g.Clip() && g.Children().Size() > 0 {
+            const cp = g.Children().At(0).Outline()
+            cr.Save()
+            if !cp.IsNull() {
+                cr.NewPath()
+                cp.ToCairo(cr)
+                const pn = g.Children().At(0).AsPathNode()
+                cr.SetFillRule(sit.FillRule.EvenOdd if !pn.IsNull() && pn.EvenOdd() else sit.FillRule.Winding)
+                cr.Clip()
+            }
+            var i = 1
+            while i < g.Children().Size() {
+                RendererDrawNode(cr, g.Children().At(i), ctx)
+                i += 1
+            }
+            cr.Restore()
+            RendererDrawPaintLayers(cr, g.Children().At(0), cp, ctx, NoInk(), true)
+            return
+        }
+        for c in g.Children().Items() {
+            RendererDrawNode(cr, c, ctx)
+        }
+        return
+    }
+    const pn = n.AsPathNode()
+    if !pn.IsNull() {
+        if pn.Guide() return
+        RendererDrawPaintLayers(cr, n, RendererVectorEffects(pn.RenderPath(), n.Effects()), ctx, NoInk(), pn.EvenOdd())
+        return
+    }
+    const tn = n.AsTextNode()
+    if !tn.IsNull() {
+        for part in TextLayoutParts(tn).Items() {
+            RendererDrawPaintLayers(cr, n, RendererVectorEffects(part.Path(), n.Effects()), ctx, part.Color(), false)
+        }
+        return
+    }
+    const im = n.AsImageNode()
+    if !im.IsNull() {
+        RendererDrawImage(cr, im, ctx)
+        return
+    }
+    const sy = n.AsSymbolNode()
+    if !sy.IsNull() {
+        const art = sy.Resolve(ctx.Doc())
+        if !art.IsNull() {
+            RendererDrawNode(cr, art.base, ctx)
+        }
+        return
+    }
+    const me = n.AsMeshNode()
+    if !me.IsNull() {
+        RendererDrawMesh(cr, me)
+        return
+    }
+}
+
+fn RendererVectorEffects(source shapes.PathData, effects cells.List<Effect>) shapes.PathData {
+    var p = source.Clone()
+    for e in effects.Items() {
+        if !e.Enabled() || e.IsRaster() continue
+        p = RendererApplyVectorEffect(p, e)
+    }
+    return p
+}
+
+fn RendererApplyVectorEffect(p shapes.PathData, e Effect) shapes.PathData {
+    const subject = e.Kind()
+    if subject == "round-corners" {
+        return shapes.LiveCornersApply(p, cells.IntMap<f64>(fn(value f64) f64 { value }), cells.NullMap<i32, i32>(), e.GetNum("radius", 10.0), shapes.CornerKind.Round)
+    }
+    if subject == "offset" {
+        return shapes.CurveOffsetOffset(p, e.GetNum("distance", 10.0), shapes.JoinKindOf(values.IntOfF64(e.GetNum("join", 0.0))), e.GetNum("miter", 4.0))
+    }
+    if subject == "roughen" {
+        return shapes.WarpRoughen(p, e.GetNum("size", 5.0), values.IntOfF64(e.GetNum("detail", 10.0)), e.GetNum("smooth", 1.0) != 0.0, values.UintOfF64(e.GetNum("seed", 1.0)))
+    }
+    if subject == "zigzag" {
+        return shapes.WarpZigzag(p, e.GetNum("size", 5.0), values.IntOfF64(e.GetNum("ridges", 4.0)), e.GetNum("smooth", 0.0) != 0.0)
+    }
+    if subject == "pucker" return shapes.WarpPuckerBloat(p, e.GetNum("amount", 0.3))
+    if subject == "twist" return shapes.WarpTwist(p, e.GetNum("angle", 45.0))
+    if subject == "warp" {
+        const box = p.Bounds()
+        const style = shapes.WarpStyleFromId(e.GetStr("style", "arc"))
+        const bend = e.GetNum("bend", 0.5)
+        const h = e.GetNum("h", 0.0)
+        const v = e.GetNum("v", 0.0)
+        const vert = e.GetNum("vertical", 0.0) != 0.0
+        return shapes.PathOpsMapPoints(p, shapes.NewMapFunc(fn(q shapes.Point) shapes.Point capture(style, box, bend, h, v, vert) {
+            shapes.WarpPreset(style, box, q, bend, h, v, vert)
+        }), 0.25)
+    }
+    if subject == "free-distort" {
+        const box = p.Bounds()
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(shapes.NewPoint(box.X, box.Y))
+        items.Add(shapes.NewPoint(box.X + box.W, box.Y))
+        items.Add(shapes.NewPoint(box.X + box.W, box.Y + box.H))
+        items.Add(shapes.NewPoint(box.X, box.Y + box.H))
+        const src = items.Clone()
+        var dst = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        for i in range(0, 4, 1) {
+            dst.Add(shapes.NewPoint(box.X + box.W * e.GetNum("u" + format.I32(i), 1.0 if i == 1 || i == 2 else 0.0), box.Y + box.H * e.GetNum("v" + format.I32(i), 1.0 if i >= 2 else 0.0)))
+        }
+        const hm = shapes.WarpHomography(src, dst)
+        const hm2 = hm.Clone()
+        return shapes.PathOpsMapPoints(p, shapes.NewMapFunc(fn(q shapes.Point) shapes.Point capture($hm2) {
+            shapes.WarpProject(hm2, q)
+        }), 0.25)
+    }
+    if subject == "transform" {
+        const result = p.Copy()
+        const copies = values.IntOfF64(e.GetNum("copies", 0.0))
+        const box = p.Bounds()
+        var m = TransformsMultiply(TransformsScale(e.GetNum("sx", 1.0), e.GetNum("sy", 1.0), shapes.NewPoint(box.Cx(), box.Cy())), TransformsRotate(e.GetNum("angle", 0.0) * numeric.Pi() / 180.0, shapes.NewPoint(box.Cx(), box.Cy())))
+        m = TransformsMultiply(m, TransformsTranslate(e.GetNum("dx", 0.0), e.GetNum("dy", 0.0)))
+        const cur = p.Copy()
+        if copies == 0 {
+            cur.Transform(m)
+            return cur
+        }
+        var i = 0
+        while i < numeric.ClampInt(copies, 0, 500) {
+            cur.Transform(m)
+            result.Append(cur.Copy())
+            i += 1
+        }
+        return result
+    }
+    return p.Clone()
+}
+
+fn RendererDrawPaintLayers(cr sit.Canvas, n VectorNode, geometry shapes.PathData, ctx RenderContext, colorOverride Ink, evenOdd bool) void {
+    if geometry.IsNull() return
+    const box = geometry.Bounds()
+    for l in n.Appearance().Items() {
+        if !l.Visible() || !l.Paint().Visible() continue
+        const geo = RendererVectorEffects(geometry, l.Effects())
+        const grouped = l.Opacity() < 0.999 || l.Blend() != BlendMode.Normal || ctx.Overprint() && l.Paint().Overprint()
+        if grouped {
+            cr.PushGroup()
+        }
+        if l.Stroke() {
+            RendererDrawStroke(cr, n, geo, l, box, ctx, colorOverride)
+        } else {
+            cr.NewPath()
+            geo.ToCairo(cr)
+            cr.SetFillRule(sit.FillRule.EvenOdd if evenOdd else sit.FillRule.Winding)
+            RendererSetPaint(cr, l.Paint(), box, ctx, colorOverride)
+            cr.Fill()
+        }
+        if grouped {
+            cr.PopGroupToSource()
+            cr.Save()
+            var op = l.Blend().ToOperator()
+            if ctx.Overprint() && l.Paint().Overprint() {
+                op = sit.CanvasOperator.Multiply
+            }
+            cr.SetOperator(op)
+            cr.PaintWithAlpha(numeric.Clamp(l.Opacity(), 0.0, 1.0))
+            cr.Restore()
+        }
+    }
+}
+
+fn RendererDrawStroke(cr sit.Canvas, n VectorNode, geo shapes.PathData, l PaintLayer, box shapes.Rect, ctx RenderContext, colorOverride Ink) void {
+    if l.Width() <= 0.0 return
+    if l.Brush() != "" {
+        const brush = ctx.Doc().FindBrush(l.Brush())
+        if !brush.IsNull() {
+            BrushesDraw(cr, geo, l, brush, box, ctx, colorOverride)
+            return
+        }
+    }
+    var path = geo.Clone()
+    if l.ArrowStart() != "" || l.ArrowEnd() != "" {
+        path = ArrowsTrim(geo, l)
+    }
+    if l.Profile().Size() > 0 {
+        const outline = shapes.CurveOffsetVariable(shapes.CurveOffsetDash(path, l.Dashes(), l.DashOffset()) if l.Dashes().Size() > 0 else path.Clone(), l.Width(), l.Profile(), l.Cap())
+        cr.NewPath()
+        outline.ToCairo(cr)
+        cr.SetFillRule(sit.FillRule.Winding)
+        RendererSetPaint(cr, l.Paint(), box, ctx, colorOverride)
+        cr.Fill()
+    } else {
+        if l.Align() != shapes.StrokeAlign.Center && shapes.PathOpsAllClosed(path) {
+            cr.Save()
+            cr.NewPath()
+            path.ToCairo(cr)
+            if l.Align() == shapes.StrokeAlign.Inside {
+                cr.Clip()
+            } else {
+                var x1 = 0.0
+                var y1 = 0.0
+                var x2 = 0.0
+                var y2 = 0.0
+                const box2 = cr.ClipExtents()
+                x1 = box2[0]
+                y1 = box2[1]
+                x2 = box2[2]
+                y2 = box2[3]
+                cr.Rectangle(x1, y1, x2 - x1, y2 - y1)
+                cr.SetFillRule(sit.FillRule.EvenOdd)
+                cr.Clip()
+                cr.SetFillRule(sit.FillRule.Winding)
+            }
+            cr.NewPath()
+            path.ToCairo(cr)
+            RendererApplyStrokeStyle(cr, l, 2.0)
+            RendererSetPaint(cr, l.Paint(), box.Inflate(l.Width()), ctx, colorOverride)
+            cr.Stroke()
+            cr.Restore()
+        } else {
+            cr.NewPath()
+            path.ToCairo(cr)
+            RendererApplyStrokeStyle(cr, l, 1.0)
+            RendererSetPaint(cr, l.Paint(), box.Inflate(l.Width() / 2.0), ctx, colorOverride)
+            cr.Stroke()
+        }
+    }
+    if l.ArrowStart() != "" || l.ArrowEnd() != "" {
+        ArrowsDraw(cr, geo, l, box, ctx, colorOverride)
+    }
+}
+
+fn RendererApplyStrokeStyle(cr sit.Canvas, l PaintLayer, factor f64) void {
+    cr.SetLineWidth(l.Width() * factor)
+    const subject = l.Cap()
+    match subject {
+        Round: {
+            cr.SetLineCap(sit.LineCap.Round)
+        }
+        Square: {
+            cr.SetLineCap(sit.LineCap.Square)
+        }
+        _: {
+            cr.SetLineCap(sit.LineCap.Butt)
+        }
+    }
+    const subject2 = l.Join()
+    match subject2 {
+        Round: {
+            cr.SetLineJoin(sit.LineJoin.Round)
+        }
+        Bevel: {
+            cr.SetLineJoin(sit.LineJoin.Bevel)
+        }
+        _: {
+            cr.SetLineJoin(sit.LineJoin.Miter)
+        }
+    }
+    cr.SetMiterLimit(l.Miter())
+    if l.Dashes().Size() > 0 {
+        var total = 0.0
+        for d in l.Dashes().Items() {
+            total += d
+        }
+        if total > 0.0 {
+            drawing.SetDash(cr, l.Dashes(), l.DashOffset())
+        } else {
+            cr.SetSolid()
+        }
+    } else {
+        cr.SetSolid()
+    }
+}
+
+fn RendererResolveInk(ink Ink, ctx RenderContext) Ink {
+    if ink.Swatch() != "" {
+        const sw = ctx.Doc().FindSwatch(ink.Swatch())
+        if !sw.IsNull() && sw.IsGlobal() && sw.Paint().Kind() == PaintKind.Solid {
+            const baseInk = sw.Paint().Color()
+            if ink.Tint() < 1.0 return NewInkRgb(1.0 - (1.0 - baseInk.R()) * ink.Tint(), 1.0 - (1.0 - baseInk.G()) * ink.Tint(), 1.0 - (1.0 - baseInk.B()) * ink.Tint())
+            return baseInk
+        }
+    }
+    if ink.Tint() < 1.0 return NewInkRgb(1.0 - (1.0 - ink.R()) * ink.Tint(), 1.0 - (1.0 - ink.G()) * ink.Tint(), 1.0 - (1.0 - ink.B()) * ink.Tint())
+    return ink.Clone()
+}
+
+fn RendererSetPaint(cr sit.Canvas, paint Paint, box shapes.Rect, ctx RenderContext, colorOverride Ink) void {
+    if !colorOverride.IsNull() && paint.Kind() == PaintKind.Solid {
+        const c = RendererResolveInk(colorOverride, ctx)
+        cr.SetSourceRgb(c.R(), c.G(), c.B())
+        return
+    }
+    const subject = paint.Kind()
+    if subject == PaintKind.Linear || subject == PaintKind.Radial {
+        RendererGradientPattern(paint, ctx).Apply(cr)
+        return
+    }
+    if subject == PaintKind.Freeform {
+        RendererFreeformPattern(paint, box, ctx).Apply(cr)
+        return
+    }
+    if subject == PaintKind.Pattern {
+        const p = RendererPatternSource(paint, ctx)
+        if !p.IsNull() {
+            p.Apply(cr)
+            return
+        }
+        cr.SetSourceRgba(0.5, 0.5, 0.5, 0.5)
+        return
+    }
+    const c = RendererResolveInk(paint.Color(), ctx)
+    cr.SetSourceRgb(c.R(), c.G(), c.B())
+}
+
+fn RendererGradientPattern(paint Paint, ctx RenderContext) drawing.Ink {
+    const g = paint.Gradient()
+    var pat = drawing.NoInk()
+    if paint.Kind() == PaintKind.Radial {
+        const r = numeric.Hypot(g.X2() - g.X1(), g.Y2() - g.Y1())
+        const angle = numeric.Atan2(g.Y2() - g.Y1(), g.X2() - g.X1())
+        var m = sit.IdentityMatrix()
+        m.Translate(g.X1(), g.Y1())
+        m.Rotate(angle)
+        m.Scale(1.0, numeric.Max(g.Aspect(), 0.01))
+        m.Rotate(-angle)
+        m.Translate(-g.X1(), -g.Y1())
+        var inv = m
+        var fx = g.Fx()
+        var fy = g.Fy()
+        if drawing.StatusOf(inv.Invert()) == 0 {
+            const moved = inv.TransformPoint(fx, fy)
+            fx = moved[0]
+            fy = moved[1]
+        } else {
+            inv = sit.IdentityMatrix()
+        }
+        if numeric.Hypot(fx - g.X1(), fy - g.Y1()) > r * 0.98 {
+            fx = g.X1()
+            fy = g.Y1()
+        }
+        pat = drawing.RadialInk(fx, fy, 0.0, g.X1(), g.Y1(), numeric.Max(r, 0.001))
+        pat.SetMatrix(inv)
+    } else {
+        pat = drawing.LinearInk(g.X1(), g.Y1(), g.X2(), g.Y2())
+    }
+    const stops = cells.Handles<GradientStop>()
+    stops.AddAll(g.Stops())
+    stops.Sort(fn(a GradientStop, b GradientStop) i32 {
+        -1 if a.Offset() < b.Offset() else (1 if a.Offset() > b.Offset() else 0)
+    })
+    for i in range(0, stops.Size(), 1) {
+        const s = stops.At(i)
+        const c = RendererResolveInk(s.Color(), ctx) if !ctx.IsNull() else s.Color()
+        pat.AddStop(numeric.Clamp(s.Offset(), 0.0, 1.0), c.R(), c.G(), c.B(), s.Opacity())
+        if i + 1 < stops.Size() && numeric.Abs(s.Midpoint() - 0.5) > 0.01 {
+            const n = stops.At(i + 1)
+            const nc = RendererResolveInk(n.Color(), ctx) if !ctx.IsNull() else n.Color()
+            const off = s.Offset() + (n.Offset() - s.Offset()) * numeric.Clamp(s.Midpoint(), 0.05, 0.95)
+            pat.AddStop(off, (c.R() + nc.R()) / 2.0, (c.G() + nc.G()) / 2.0, (c.B() + nc.B()) / 2.0, (s.Opacity() + n.Opacity()) / 2.0)
+        }
+    }
+    const subject = g.Spread()
+    if subject == "reflect" {
+        pat.SetExtend(sit.CanvasExtend.Reflect)
+    }
+    if subject == "repeat" {
+        pat.SetExtend(sit.CanvasExtend.Repeat)
+    }
+    if subject != "reflect" && subject != "repeat" {
+        pat.SetExtend(sit.CanvasExtend.Pad)
+    }
+    return pat
+}
+
+fn RendererFreeformPattern(paint Paint, box shapes.Rect, ctx RenderContext) drawing.Ink {
+    const pts = cells.Handles<FreeformPoint>()
+    pts.AddAll(paint.Freeform())
+    if pts.Size() == 0 return drawing.SolidInk(0.5, 0.5, 0.5, 1.0)
+    const all = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    const colors = cells.Handles<Ink>()
+    for f in pts.Items() {
+        all.Add(shapes.NewPoint(f.X(), f.Y()))
+        colors.Add(RendererResolveInk(f.Color(), ctx) if !ctx.IsNull() else f.Color())
+    }
+    const b = box.Inflate(2.0)
+    const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    items.Add(shapes.NewPoint(b.X, b.Y))
+    items.Add(shapes.NewPoint(b.X + b.W, b.Y))
+    items.Add(shapes.NewPoint(b.X + b.W, b.Y + b.H))
+    items.Add(shapes.NewPoint(b.X, b.Y + b.H))
+    items.Add(shapes.NewPoint(b.Cx(), b.Y))
+    items.Add(shapes.NewPoint(b.X + b.W, b.Cy()))
+    items.Add(shapes.NewPoint(b.Cx(), b.Y + b.H))
+    items.Add(shapes.NewPoint(b.X, b.Cy()))
+    const corners = items.Clone()
+    for c in corners.Items() {
+        all.Add(c)
+        colors.Add(RendererIdw(pts, c, ctx))
+    }
+    const tris = DelaunayTriangulate(all)
+    var mesh = sit.NewMeshPattern()
+    var i = 0
+    while i + 2 < tris.Size() {
+        const a = tris.At(i)
+        const bb = tris.At(i + 1)
+        const c = tris.At(i + 2)
+        mesh.BeginPatch()
+        mesh.MoveTo(all.At(a).X, all.At(a).Y)
+        mesh.LineTo(all.At(bb).X, all.At(bb).Y)
+        mesh.LineTo(all.At(c).X, all.At(c).Y)
+        mesh.SetCornerColorRgb(0, colors.At(a).R(), colors.At(a).G(), colors.At(a).B())
+        mesh.SetCornerColorRgb(1, colors.At(bb).R(), colors.At(bb).G(), colors.At(bb).B())
+        mesh.SetCornerColorRgb(2, colors.At(c).R(), colors.At(c).G(), colors.At(c).B())
+        mesh.EndPatch()
+        i += 3
+    }
+    return drawing.InkOf(mesh.Pattern())
+}
+
+fn RendererIdw(pts cells.List<FreeformPoint>, p shapes.Point, ctx RenderContext) Ink {
+    var wr = 0.0
+    var wg = 0.0
+    var wb = 0.0
+    var wsum = 0.0
+    for f in pts.Items() {
+        const d = numeric.Hypot(f.X() - p.X, f.Y() - p.Y) / numeric.Max(f.Spread(), 0.05)
+        const w = 1.0 / numeric.Max(d * d, 1e-6)
+        const c = RendererResolveInk(f.Color(), ctx) if !ctx.IsNull() else f.Color()
+        wr += c.R() * w
+        wg += c.G() * w
+        wb += c.B() * w
+        wsum += w
+    }
+    return NewInkRgb(wr / wsum, wg / wsum, wb / wsum)
+}
+
+fn RendererPatternSource(paint Paint, ctx RenderContext) drawing.Ink {
+    const def = ctx.Doc().FindPattern(paint.Pattern())
+    if def.IsNull() return drawing.NoInk()
+    const tw = def.W() + def.Hspace()
+    const th = def.H() + def.Vspace()
+    var pw = tw
+    var ph = th
+    if def.Tiling() == "brick-row" || def.Tiling() == "hex-row" {
+        ph = th * 2.0
+    }
+    if def.Tiling() == "brick-col" || def.Tiling() == "hex-col" {
+        pw = tw * 2.0
+    }
+    if def.Tiling() == "hex-row" {
+        ph = th * 1.5
+    }
+    if def.Tiling() == "hex-col" {
+        pw = tw * 1.5
+    }
+    const rec = drawing.NewRecording()
+    const rc = rec.Canvas()
+    const tileBox = def.Tile().GeometricBounds()
+    const ox = -tileBox.X if tileBox.W >= 0.0 else 0.0
+    const oy = -tileBox.Y if tileBox.W >= 0.0 else 0.0
+    var dx = cells.RealsOf([0.0])
+    var dy = cells.RealsOf([0.0])
+    const subject = def.Tiling()
+    if subject == "brick-row" {
+        dx = cells.RealsOf([0.0, def.Offset() * tw, def.Offset() * tw - tw])
+        dy = cells.RealsOf([0.0, th, th])
+    }
+    if subject == "brick-col" {
+        dx = cells.RealsOf([0.0, tw, tw])
+        dy = cells.RealsOf([0.0, def.Offset() * th, def.Offset() * th - th])
+    }
+    if subject == "hex-row" {
+        dx = cells.RealsOf([0.0, tw / 2.0, -tw / 2.0])
+        dy = cells.RealsOf([0.0, th * 0.75, th * 0.75])
+    }
+    if subject == "hex-col" {
+        dx = cells.RealsOf([0.0, tw * 0.75, tw * 0.75])
+        dy = cells.RealsOf([0.0, th / 2.0, -th / 2.0])
+    }
+    for i in range(0, dx.Size(), 1) {
+        for wx in cells.RealsOf([0.0, pw, -pw]).Items() {
+            for wy in cells.RealsOf([0.0, ph, -ph]).Items() {
+                rc.Save()
+                rc.Translate(ox + dx.At(i) + wx, oy + dy.At(i) + wy)
+                RendererDrawNode(rc, def.Tile().base, ctx)
+                rc.Restore()
+            }
+        }
+    }
+    const pat = drawing.PictureInk(rec)
+    pat.SetExtend(sit.CanvasExtend.Repeat)
+    var inv = paint.PatternMatrix()
+    if drawing.StatusOf(inv.Invert()) == 0 {
+        pat.SetMatrix(inv)
+    }
+    return pat
+}
+
+fn RendererImageSurface(im ImageNode, doc VectorDocument) drawing.Picture {
+    if RendererImageCache().IsNull() {
+        SetRendererImageCache(cells.TextMap<drawing.Picture>(fn(value drawing.Picture) drawing.Picture { value.Clone() }))
+    }
+    const key Option<String> = .Some("link:" + im.Link()) if im.Link() != "" else .Some("asset:" + im.Asset())
+    if RendererImageCache().Has(cells.OrEmpty(key)) return values.ValueOr<drawing.Picture>(RendererImageCache().Get(cells.OrEmpty(key)), drawing.NoPicture())
+    var pix = drawing.NoPicture()
+    var failure Option<values.Fault> = .None
+    while true {
+        if im.Link() != "" && values.FileExists(im.Link()) {
+            const got = drawing.OpenPicture(im.Link()) else fault {
+                failure = .Some(fault)
+                break
+            }
+            pix = got.Clone()
+            im.SetMissing(false)
+        } else {
+            if doc.Assets().Has(im.Asset()) {
+                pix = drawing.DecodePicture(values.ValueOr<Asset>(doc.Assets().Get(im.Asset()), NoAsset()).Data())
+                if pix.IsNull() break
+                if im.Link() != "" {
+                    im.SetMissing(true)
+                }
+            }
+        }
+        break
+    }
+    match failure {
+        Some(e): {
+            pix = drawing.NoPicture()
+        }
+        None: {}
+    }
+    if pix.IsNull() return drawing.NoPicture()
+    const surface = drawing.NewPicture(pix.Width(), pix.Height())
+    const c = surface.Canvas()
+    c.SetSourceSurface(pix.Surface(), 0.0, 0.0)
+    c.Paint()
+    RendererImageCache().Set(cells.OrEmpty(key), surface.Clone())
+    return surface
+}
+
+fn RendererForgetImage(key String) void {
+    if !RendererImageCache().IsNull() {
+        discard RendererImageCache().Unset(key)
+    }
+}
+
+fn RendererClearImages() void {
+    if !RendererImageCache().IsNull() {
+        RendererImageCache().Clear()
+    }
+}
+
+fn RendererDrawImage(cr sit.Canvas, im ImageNode, ctx RenderContext) void {
+    const surface = RendererImageSurface(im, ctx.Doc())
+    cr.Save()
+    cr.Transform(im.Matrix())
+    if surface.IsNull() {
+        cr.Rectangle(0.0, 0.0, f64.From(im.PixelWidth()), f64.From(im.PixelHeight()))
+        cr.SetSourceRgba(0.85, 0.2, 0.2, 0.25)
+        cr.FillPreserve()
+        cr.SetSourceRgb(0.85, 0.2, 0.2)
+        cr.SetLineWidth(2.0)
+        cr.Stroke()
+        cr.Restore()
+        return
+    }
+    const img = surface.Clone()
+    cr.Scale(f64.From(im.PixelWidth()) / f64.From(img.Width()), f64.From(im.PixelHeight()) / f64.From(img.Height()))
+    cr.SetSourceSurface(surface.Surface(), 0.0, 0.0)
+    drawing.SourceOf(cr).SetFilter(sit.CanvasFilter.Good)
+    cr.Rectangle(0.0, 0.0, f64.From(img.Width()), f64.From(img.Height()))
+    cr.Fill()
+    cr.Restore()
+}
+
+fn RendererDrawMesh(cr sit.Canvas, me MeshNode) void {
+    var mesh = sit.NewMeshPattern()
+    var r = 0
+    while r < me.Rows() {
+        var c = 0
+        while c < me.Cols() {
+            const p00 = me.At(r, c)
+            const p01 = me.At(r, c + 1)
+            const p11 = me.At(r + 1, c + 1)
+            const p10 = me.At(r + 1, c)
+            const top = (r * me.Cols() + c) * 4
+            const bottom = ((r + 1) * me.Cols() + c) * 4
+            const left = (r * (me.Cols() + 1) + c) * 4
+            const right = (r * (me.Cols() + 1) + c + 1) * 4
+            mesh.BeginPatch()
+            mesh.MoveTo(p00.X(), p00.Y())
+            mesh.CurveTo(me.Hcontrols().At(top), me.Hcontrols().At(top + 1), me.Hcontrols().At(top + 2), me.Hcontrols().At(top + 3), p01.X(), p01.Y())
+            mesh.CurveTo(me.Vcontrols().At(right), me.Vcontrols().At(right + 1), me.Vcontrols().At(right + 2), me.Vcontrols().At(right + 3), p11.X(), p11.Y())
+            mesh.CurveTo(me.Hcontrols().At(bottom + 2), me.Hcontrols().At(bottom + 3), me.Hcontrols().At(bottom), me.Hcontrols().At(bottom + 1), p10.X(), p10.Y())
+            mesh.CurveTo(me.Vcontrols().At(left + 2), me.Vcontrols().At(left + 3), me.Vcontrols().At(left), me.Vcontrols().At(left + 1), p00.X(), p00.Y())
+            const corners = cells.Handles<MeshVertex>()
+            corners.Add(p00.Clone())
+            corners.Add(p01.Clone())
+            corners.Add(p11.Clone())
+            corners.Add(p10.Clone())
+            for k in range(0, 4, 1) {
+                const corner = corners.At(k)
+                mesh.SetCornerColorRgba(k, corner.Color().R(), corner.Color().G(), corner.Color().B(), corner.Opacity())
+            }
+            mesh.EndPatch()
+            c += 1
+        }
+        r += 1
+    }
+    cr.Save()
+    cr.SetSource(mesh.Pattern())
+    const o = me.Outline()
+    cr.NewPath()
+    o.ToCairo(cr)
+    cr.Fill()
+    cr.Restore()
+}
+
+fn RendererRenderImage(doc VectorDocument, area shapes.Rect, scale f64, transparent bool, proof bool) drawing.Picture {
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.W * scale)))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Ceil(area.H * scale)))
+    const surface = drawing.NewPicture(w, h)
+    const cr = surface.Canvas()
+    if !transparent {
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Paint()
+    }
+    cr.Scale(scale, scale)
+    cr.Translate(-area.X, -area.Y)
+    const ctx = NewRenderContext(doc)
+    ctx.SetPrint(true)
+    ctx.SetHideTemplates(true)
+    RendererDrawDocument(cr, ctx)
+    if proof {
+        ColorManagerGetDefault().Proof(surface)
+    }
+    return surface
+}
+
+struct delaunayData {
+    made bool
+}
+
+struct Delaunay implements cells.Handle<Delaunay> {
+    cell cells.Cell<delaunayData>
+
+    fn Clone(self) Delaunay { Delaunay { cell = self.cell.Clone() } }
+
+    fn Same(self, other Delaunay) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDelaunay() Delaunay { Delaunay { cell = cells.NullCell<delaunayData>() } }
+
+fn delaunayFields() delaunayData {
+
+    delaunayData {
+        made = true
+    }
+}
+
+fn freshDelaunay() Delaunay {
+
+    Delaunay { cell = cells.NewCell(delaunayFields()) }
+}
+
+fn NewDelaunay() Delaunay {
+    const made = freshDelaunay()
+    made
+}
+
+fn DelaunayTriangulate(pts cells.List<shapes.Point>) cells.List<i32> {
+    const tris = cells.Ints()
+    const n = pts.Size()
+    if n < 3 return tris
+    var minx = numeric.Infinity()
+    var miny = numeric.Infinity()
+    var maxx = -numeric.Infinity()
+    var maxy = -numeric.Infinity()
+    for p in pts.Items() {
+        minx = numeric.Min(minx, p.X)
+        miny = numeric.Min(miny, p.Y)
+        maxx = numeric.Max(maxx, p.X)
+        maxy = numeric.Max(maxy, p.Y)
+    }
+    const d = numeric.Max(maxx - minx, maxy - miny) * 20.0 + 1.0
+    const all = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    all.AddAll(pts)
+    all.Add(shapes.NewPoint(minx - d, miny - d))
+    all.Add(shapes.NewPoint(minx + d * 2.0, miny - d))
+    all.Add(shapes.NewPoint(minx - d, miny + d * 2.0))
+    var list = cells.Ints()
+    list.Add(n)
+    list.Add(n + 1)
+    list.Add(n + 2)
+    for i in range(0, n, 1) {
+        const p = all.At(i)
+        const bad = cells.Ints()
+        for t in range(0, list.Size(), 3) {
+            if DelaunayInCircle(all.At(list.At(t)), all.At(list.At(t + 1)), all.At(list.At(t + 2)), p) {
+                bad.Add(t)
+            }
+        }
+        const edges = cells.Ints()
+        for t in bad.Items() {
+            for e in range(0, 3, 1) {
+                const a = list.At(t + e)
+                const b = list.At(t + (e + 1) % 3)
+                var shared = false
+                for u in bad.Items() {
+                    if u == t continue
+                    for f in range(0, 3, 1) {
+                        const c = list.At(u + f)
+                        const dd = list.At(u + (f + 1) % 3)
+                        if a == c && b == dd || a == dd && b == c {
+                            shared = true
+                        }
+                    }
+                }
+                if !shared {
+                    edges.Add(a)
+                    edges.Add(b)
+                }
+            }
+        }
+        const next = cells.Ints()
+        for t in range(0, list.Size(), 3) {
+            if bad.Contains(t) continue
+            next.Add(list.At(t))
+            next.Add(list.At(t + 1))
+            next.Add(list.At(t + 2))
+        }
+        for e in range(0, edges.Size(), 2) {
+            next.Add(edges.At(e))
+            next.Add(edges.At(e + 1))
+            next.Add(i)
+        }
+        list = next.Clone()
+    }
+    for t in range(0, list.Size(), 3) {
+        if list.At(t) >= n || list.At(t + 1) >= n || list.At(t + 2) >= n continue
+        tris.Add(list.At(t))
+        tris.Add(list.At(t + 1))
+        tris.Add(list.At(t + 2))
+    }
+    return tris
+}
+
+fn DelaunayInCircle(a shapes.Point, b shapes.Point, c shapes.Point, p shapes.Point) bool {
+    const ax = a.X - p.X
+    const ay = a.Y - p.Y
+    const bx = b.X - p.X
+    const by = b.Y - p.Y
+    const cx = c.X - p.X
+    const cy = c.Y - p.Y
+    const det = (ax * ax + ay * ay) * (bx * cy - cx * by) - (bx * bx + by * by) * (ax * cy - cx * ay) + (cx * cx + cy * cy) * (ax * by - bx * ay)
+    const orient = (b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X)
+    return det > 0.0 if orient > 0.0 else det < 0.0
+}

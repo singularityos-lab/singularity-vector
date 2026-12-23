@@ -1,0 +1,156 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import std.format
+import std.text as strings
+
+struct palettesData {
+    made bool
+}
+
+struct Palettes implements cells.Handle<Palettes> {
+    cell cells.Cell<palettesData>
+
+    fn Clone(self) Palettes { Palettes { cell = self.cell.Clone() } }
+
+    fn Same(self, other Palettes) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoPalettes() Palettes { Palettes { cell = cells.NullCell<palettesData>() } }
+
+fn palettesFields() palettesData {
+
+    palettesData {
+        made = true
+    }
+}
+
+fn freshPalettes() Palettes {
+
+    Palettes { cell = cells.NewCell(palettesFields()) }
+}
+
+fn NewPalettes() Palettes {
+    const made = freshPalettes()
+    made
+}
+
+fn PalettesNames() cells.List<String> {
+    return cells.TextsOf([i18n.Tr("Earth Tones"), i18n.Tr("Pastels"), i18n.Tr("Grays"), i18n.Tr("Brights"), i18n.Tr("Process CMYK"), i18n.Tr("Spot Inks")])
+}
+
+fn PalettesColors(index i32) cells.List<String> {
+    if index == 0 {
+        return cells.TextsOf(["#5b3a29", "#8b5a2b", "#a0522d", "#c19a6b", "#d2b48c", "#6b8e23", "#556b2f", "#8f9779"])
+    }
+    if index == 1 {
+        return cells.TextsOf(["#ffd1dc", "#ffb7c5", "#c1e1c1", "#aec6cf", "#cfcfc4", "#fdfd96", "#b39eb5", "#ffdab9"])
+    }
+    if index == 2 {
+        return cells.TextsOf(["#111111", "#333333", "#555555", "#777777", "#999999", "#bbbbbb", "#dddddd", "#f4f4f4"])
+    }
+    if index == 3 {
+        return cells.TextsOf(["#ff0055", "#ff7a00", "#ffe600", "#00d26a", "#00b3ff", "#5b4bff", "#c200ff", "#ff00b8"])
+    }
+    return cells.Texts()
+}
+
+fn PalettesAddLibrary(doc VectorDocument, index i32) void {
+    const group = PalettesNames().At(index)
+    if index == 4 {
+        const cmyk = values.GridOf<f64>(cells.RealsOf([1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 0.0, 0.0, 0.0, 1.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 0.6, 0.4, 0.4, 1.0]), 4)
+        const labels = cells.TextsOf(["C", "M", "Y", "K", "C+M", "M+Y", "C+Y", i18n.Tr("Rich Black")])
+        for i in range(0, labels.Size(), 1) {
+            const s = NewSwatch(labels.At(i), NewPaintSolid(NewInkCmyk(cmyk.At(i, 0), cmyk.At(i, 1), cmyk.At(i, 2), cmyk.At(i, 3))))
+            s.SetIdValue(doc.NewId("sw"))
+            s.SetGroup(strings.Copy(group))
+            doc.Swatches().Add(s.Clone())
+        }
+        return
+    }
+    if index == 5 {
+        const inks = values.GridOf<String>(cells.TextsOf(["Signal Red", "#d7282f", "0,0.95,0.85,0.05", "Warm Yellow", "#ffcd00", "0,0.15,1,0", "Process Blue", "#0085ca", "1,0.2,0,0", "Deep Green", "#00843d", "0.9,0,0.95,0.2", "Metallic Gold", "#b39b62", "0.3,0.35,0.7,0.05", "Cool Gray", "#8a8d8f", "0,0,0,0.55"]), 3)
+        var i = 0
+        while i < inks.Rows() {
+            const v = cells.Split(inks.At(i, 2), ",", 0)
+            const ink = NewInkCmyk(values.ParseReal(v.At(0)), values.ParseReal(v.At(1)), values.ParseReal(v.At(2)), values.ParseReal(v.At(3)))
+            discard ink.SetHex(inks.At(i, 1))
+            ink.SetHasCmyk(true)
+            ink.SetC(values.ParseReal(v.At(0)))
+            ink.SetM(values.ParseReal(v.At(1)))
+            ink.SetY(values.ParseReal(v.At(2)))
+            ink.SetK(values.ParseReal(v.At(3)))
+            ink.SetSpot(inks.At(i, 0))
+            const s = NewSwatch(inks.At(i, 0), NewPaintSolid(ink))
+            s.SetIdValue(doc.NewId("sw"))
+            s.SetGroup(strings.Copy(group))
+            s.SetIsGlobal(true)
+            doc.Swatches().Add(s.Clone())
+            i += 1
+        }
+        return
+    }
+    for hex in PalettesColors(index).Items() {
+        const s = NewSwatch(hex, NewPaintHex(hex))
+        s.SetIdValue(doc.NewId("sw"))
+        s.SetGroup(strings.Copy(group))
+        doc.Swatches().Add(s.Clone())
+    }
+}
+
+fn PalettesImportGpl(doc VectorDocument, path String) Result<i32, values.Fault> {
+    var text Option<String> = .None
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    text = .Some(got.Text())
+    if !strings.StartsWith(cells.OrEmpty(text), "GIMP Palette") {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("This is not a GIMP palette file.")))
+    }
+    var group = values.BaseName(path)
+    var count = 0
+    for line in cells.Split(cells.OrEmpty(text), "\n", 0).Items() {
+        const l = cells.Strip(line)
+        if strings.StartsWith(l, "Name:") {
+            group = cells.Strip(cells.Substring(l, 5, -1))
+            continue
+        }
+        if l == "" || strings.StartsWith(l, "#") || strings.StartsWith(l, "GIMP") || strings.StartsWith(l, "Columns:") continue
+        const parts = cells.Split(values.Replaced(l, "\t", " "), " ", 0)
+        var v = cells.Ints()
+        var name = ""
+        for p in parts.Items() {
+            if p == "" continue
+            if v.Size() < 3 {
+                v.Add(numeric.ParseInt(p))
+            } else {
+                name += ("" if name == "" else " ") + p
+            }
+        }
+        if v.Size() < 3 continue
+        const ink = NewInkRgb(f64.From(v.At(0)) / 255.0, f64.From(v.At(1)) / 255.0, f64.From(v.At(2)) / 255.0)
+        const s = NewSwatch(strings.Copy(name) if name != "" else ink.ToHex(), NewPaintSolid(ink))
+        s.SetIdValue(doc.NewId("sw"))
+        s.SetGroup(strings.Copy(group))
+        doc.Swatches().Add(s.Clone())
+        count += 1
+    }
+    return .Ok(count)
+}
+
+fn PalettesExportGpl(doc VectorDocument, path String) Result<bool, values.Fault> {
+    const b = cells.NewWriterWith("GIMP Palette\nName: " + doc.Title() + "\nColumns: 8\n#\n")
+    for s in doc.Swatches().Items() {
+        if s.Paint().Kind() != PaintKind.Solid continue
+        const c = s.Paint().Color()
+        b.Append(values.PadLeft(format.I32(values.IntOfF64(numeric.Round(c.R() * 255.0))), 3) + " " + values.PadLeft(format.I32(values.IntOfF64(numeric.Round(c.G() * 255.0))), 3) + " " + values.PadLeft(format.I32(values.IntOfF64(numeric.Round(c.B() * 255.0))), 3) + "\t" + s.Name() + "\n")
+    }
+    const done = values.WriteFile(path, values.OctetsOfText(b.Text())) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}

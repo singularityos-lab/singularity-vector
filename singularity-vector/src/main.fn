@@ -1,0 +1,11 @@
+package main
+
+import sinty
+import sinty.i18n
+
+fn main(args [String]) i32 {
+    i18n.SetLocale("singularity-vector", i18n.ProgramLocaleDirectory())
+    sinty.RunApp<vectorState>(appId(), "singularity-vector", i18n.Tr("Vector"), true, args, fn(host sinty.AppHost) vectorState {
+        vectorState { app = NewVectorApp(host) }
+    })
+}

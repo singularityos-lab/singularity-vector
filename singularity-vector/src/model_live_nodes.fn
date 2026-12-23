@@ -1,0 +1,989 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct blendNodeData {
+    spacing String
+    steps i32
+    distance f64
+    spine shapes.PathData
+    alignSpine bool
+}
+
+struct BlendNode implements cells.Handle<BlendNode> {
+    base GroupNode
+    cell cells.Cell<blendNodeData>
+
+    fn Clone(self) BlendNode { BlendNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other BlendNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Spacing(self) String { cells.Read(self.cell, fn(data blendNodeData) String { strings.Copy(data.spacing) }) }
+
+    fn SetSpacing(self, value String) void { self.cell.Edit(fn(&data blendNodeData) void capture(value) { data.spacing = strings.Copy(value) }) }
+
+    fn Steps(self) i32 { cells.Read(self.cell, fn(data blendNodeData) i32 { data.steps }) }
+
+    fn SetSteps(self, value i32) void { self.cell.Edit(fn(&data blendNodeData) void capture(value) { data.steps = value }) }
+
+    fn Distance(self) f64 { cells.Read(self.cell, fn(data blendNodeData) f64 { data.distance }) }
+
+    fn SetDistance(self, value f64) void { self.cell.Edit(fn(&data blendNodeData) void capture(value) { data.distance = value }) }
+
+    fn Spine(self) shapes.PathData { cells.Read(self.cell, fn(data blendNodeData) shapes.PathData { data.spine.Clone() }) }
+
+    fn SetSpine(self, value shapes.PathData) void { self.cell.Edit(fn(&data blendNodeData) void capture(value) { data.spine = value.Clone() }) }
+
+    fn AlignSpine(self) bool { cells.Read(self.cell, fn(data blendNodeData) bool { data.alignSpine }) }
+
+    fn SetAlignSpine(self, value bool) void { self.cell.Edit(fn(&data blendNodeData) void capture(value) { data.alignSpine = value }) }
+
+    fn KindName(self) String {
+        return "blend"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("Blend")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewBlendNode().base.base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsBlendNode()
+        t.SetSpacing(self.Spacing())
+        t.SetSteps(self.Steps())
+        t.SetDistance(self.Distance())
+        t.SetSpine(self.Spine().Copy() if !self.Spine().IsNull() else shapes.NoPathData())
+        t.SetAlignSpine(self.AlignSpine())
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        self.base.ownApplyTransform(m, scaleStrokes)
+        if !self.Spine().IsNull() {
+            self.Spine().Transform(m)
+        }
+    }
+
+    fn Generated(self, doc VectorDocument) GroupNode {
+        const g = NewGroupNode()
+        const keys = cells.Handles<VectorNode>()
+        for c in self.base.Children().Items() {
+            if !c.Hidden() {
+                keys.Add(c.Clone())
+            }
+        }
+        if keys.Size() < 2 {
+            for k in keys.Items() {
+                g.Add(k.Duplicate(), -1)
+            }
+            return g
+        }
+        const centers = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        for k in keys.Items() {
+            const b = k.GeometricBounds()
+            centers.Add(shapes.NewPoint(b.Cx(), b.Cy()))
+        }
+        const spineLen = shapes.PathOpsLength(self.Spine()) if !self.Spine().IsNull() else 0.0
+        var totalStraight = 0.0
+        var i = 0
+        while i + 1 < keys.Size() {
+            totalStraight += centers.At(i).Distance(centers.At(i + 1))
+            i += 1
+        }
+        var travelled = 0.0
+        var i2 = 0
+        while i2 + 1 < keys.Size() {
+            const a = keys.At(i2)
+            const b = keys.At(i2 + 1)
+            const n = self.CountFor(a, b, centers.At(i2).Distance(centers.At(i2 + 1)))
+            if i2 == 0 {
+                g.Add(self.Place(a.Duplicate(), centers.At(i2), 0.0, spineLen, totalStraight), -1)
+            }
+            const seg = centers.At(i2).Distance(centers.At(i2 + 1))
+            for s in range(1, n + 1, 1) {
+                const t = f64.From(s) / f64.From(n + 1)
+                const mid = InterpolateNodes(a, b, t)
+                const c = shapes.PathOpsMix(centers.At(i2), centers.At(i2 + 1), t)
+                g.Add(self.Place(mid, c, travelled + seg * t, spineLen, totalStraight), -1)
+            }
+            travelled += seg
+            g.Add(self.Place(b.Duplicate(), centers.At(i2 + 1), travelled, spineLen, totalStraight), -1)
+            i2 += 1
+        }
+        return g
+    }
+
+    fn Place(self, n VectorNode, center shapes.Point, along f64, spineLen f64, total f64) VectorNode {
+        if self.Spine().IsNull() || spineLen <= 0.0 || total <= 0.0 return n.Clone()
+        var p = shapes.ZeroPoint()
+        var angle = 0.0
+        discard shapes.PathOpsPointAt(self.Spine(), along / total * spineLen, &p, &angle)
+        var m = TransformsTranslate(p.X - center.X, p.Y - center.Y)
+        if self.AlignSpine() {
+            m = TransformsMultiply(m, TransformsRotate(angle, p))
+        }
+        n.ApplyTransform(m, false)
+        return n.Clone()
+    }
+
+    fn CountFor(self, a VectorNode, b VectorNode, dist f64) i32 {
+        if self.Spacing() == "distance" return numeric.MaxInt(0, values.IntOfF64(dist / numeric.Max(self.Distance(), 0.5)) - 1)
+        if self.Spacing() == "smooth" {
+            const fa = a.FirstFill()
+            const fb = b.FirstFill()
+            if fa.IsNull() || fb.IsNull() return 10
+            const ca = fa.Paint().Representative()
+            const cb = fb.Paint().Representative()
+            const d = numeric.Max(numeric.Abs(ca.R() - cb.R()), numeric.Max(numeric.Abs(ca.G() - cb.G()), numeric.Abs(ca.B() - cb.B())))
+            return numeric.ClampInt(values.IntOfF64(d * 255.0 / 4.0), 4, 256)
+        }
+        return numeric.ClampInt(self.Steps(), 1, 1000)
+    }
+}
+
+fn NoBlendNode() BlendNode { BlendNode { base = NoGroupNode() cell = cells.NullCell<blendNodeData>() } }
+
+fn blendNodeFields() blendNodeData {
+
+    blendNodeData {
+        spacing = "steps"
+        steps = 5
+        distance = 20.0
+        spine = shapes.NoPathData()
+        alignSpine = false
+    }
+}
+
+fn freshBlendNode() BlendNode {
+    const cell0 = cells.NewCell(groupNodeFields())
+    const cell1 = cells.NewCell(blendNodeFields())
+    BlendNode { base = GroupNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .BlendNode(blendNodeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewBlendNode() BlendNode {
+    const made = freshBlendNode()
+    made
+}
+
+struct interpolateData {
+    made bool
+}
+
+struct Interpolate implements cells.Handle<Interpolate> {
+    cell cells.Cell<interpolateData>
+
+    fn Clone(self) Interpolate { Interpolate { cell = self.cell.Clone() } }
+
+    fn Same(self, other Interpolate) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoInterpolate() Interpolate { Interpolate { cell = cells.NullCell<interpolateData>() } }
+
+fn interpolateFields() interpolateData {
+
+    interpolateData {
+        made = true
+    }
+}
+
+fn freshInterpolate() Interpolate {
+
+    Interpolate { cell = cells.NewCell(interpolateFields()) }
+}
+
+fn NewInterpolate() Interpolate {
+    const made = freshInterpolate()
+    made
+}
+
+fn InterpolateInk(a Ink, b Ink, t f64) Ink {
+    const r = NewInkRgb(a.R() + (b.R() - a.R()) * t, a.G() + (b.G() - a.G()) * t, a.B() + (b.B() - a.B()) * t)
+    if a.HasCmyk() && b.HasCmyk() {
+        r.SetHasCmyk(true)
+        r.SetC(a.C() + (b.C() - a.C()) * t)
+        r.SetM(a.M() + (b.M() - a.M()) * t)
+        r.SetY(a.Y() + (b.Y() - a.Y()) * t)
+        r.SetK(a.K() + (b.K() - a.K()) * t)
+    }
+    return r
+}
+
+fn InterpolatePaint(a Paint, b Paint, t f64) Paint {
+    if a.Kind() == PaintKind.None && b.Kind() == PaintKind.None return NewPaint()
+    if a.Kind() == PaintKind.Solid && b.Kind() == PaintKind.Solid return NewPaintSolid(InterpolateInk(a.Color(), b.Color(), t))
+    if (a.Kind() == PaintKind.Linear || a.Kind() == PaintKind.Radial) && a.Kind() == b.Kind() && a.Gradient().Stops().Size() == b.Gradient().Stops().Size() {
+        const p = a.Copy()
+        var i = 0
+        while i < p.Gradient().Stops().Size() {
+            const sa = a.Gradient().Stops().At(i)
+            const sb = b.Gradient().Stops().At(i)
+            p.Gradient().Stops().At(i).SetColor(InterpolateInk(sa.Color(), sb.Color(), t))
+            p.Gradient().Stops().At(i).SetOffset(sa.Offset() + (sb.Offset() - sa.Offset()) * t)
+            p.Gradient().Stops().At(i).SetOpacity(sa.Opacity() + (sb.Opacity() - sa.Opacity()) * t)
+            i += 1
+        }
+        return p
+    }
+    if a.Kind() == PaintKind.None {
+        return NewPaint() if t < 0.5 else b.Copy()
+    }
+    if b.Kind() == PaintKind.None {
+        return a.Copy() if t < 0.5 else NewPaint()
+    }
+    return NewPaintSolid(InterpolateInk(a.Representative(), b.Representative(), t))
+}
+
+fn InterpolateNodes(a VectorNode, b VectorNode, t f64) VectorNode {
+    const pa = a.AsPathNode()
+    const pb = b.AsPathNode()
+    var result = NoVectorNode()
+    if !pa.IsNull() && !pb.IsNull() {
+        const r = NewPathNode()
+        r.SetPath(InterpolatePaths(pa.RenderPath(), pb.RenderPath(), t))
+        r.SetEvenOdd(pa.EvenOdd())
+        result = r.base.Clone()
+    } else {
+        result = (a.Clone() if t < 0.5 else b.Clone()).Duplicate()
+        const ba = a.GeometricBounds()
+        const bb = b.GeometricBounds()
+        const ownValue = result.GeometricBounds()
+        const cx = ba.Cx() + (bb.Cx() - ba.Cx()) * t
+        const cy = ba.Cy() + (bb.Cy() - ba.Cy()) * t
+        result.ApplyTransform(TransformsTranslate(cx - ownValue.Cx(), cy - ownValue.Cy()), false)
+    }
+    result.SetIdValue("")
+    result.SetOpacity(a.Opacity() + (b.Opacity() - a.Opacity()) * t)
+    result.SetBlend(a.Blend())
+    result.Appearance().Clear()
+    const n = numeric.MaxInt(a.Appearance().Size(), b.Appearance().Size())
+    for i in range(0, n, 1) {
+        var la = a.Appearance().At(i) if i < a.Appearance().Size() else NoPaintLayer()
+        var lb = b.Appearance().At(i) if i < b.Appearance().Size() else NoPaintLayer()
+        if la.IsNull() {
+            la = lb.Copy()
+        }
+        if lb.IsNull() {
+            lb = la.Copy()
+        }
+        const l = la.Copy()
+        l.SetPaint(InterpolatePaint(la.Paint(), lb.Paint(), t))
+        l.SetWidth(la.Width() + (lb.Width() - la.Width()) * t)
+        l.SetOpacity(la.Opacity() + (lb.Opacity() - la.Opacity()) * t)
+        result.Appearance().Add(l.Clone())
+    }
+    return result
+}
+
+fn InterpolateCubics(contour shapes.PathData) cells.List<shapes.Bezier> {
+    const list = cells.NewList<shapes.Bezier>(fn(value shapes.Bezier) shapes.Bezier { value }, fn(left shapes.Bezier, right shapes.Bezier) bool { false })
+    for e in shapes.PathOpsEdges(contour, false).Items() {
+        if e.IsCurve() {
+            list.Add(shapes.NewBezier(e.Start(), shapes.NewPoint(e.Segment().X1(), e.Segment().Y1()), shapes.NewPoint(e.Segment().X2(), e.Segment().Y2()), e.End()))
+        } else {
+            list.Add(shapes.NewBezierLine(e.Start(), e.End()))
+        }
+    }
+    return list
+}
+
+fn InterpolateEqualize(list cells.List<shapes.Bezier>, count i32) void {
+    while list.Size() < count && list.Size() > 0 {
+        var longest = 0
+        var best = -1.0
+        for i in range(0, list.Size(), 1) {
+            const l = list.At(i).Length(0.5)
+            if l > best {
+                best = l
+                longest = i
+            }
+        }
+        var left = shapes.ZeroBezier()
+        var right = shapes.ZeroBezier()
+        list.At(longest).Split(0.5, &left, &right)
+        list.Set(longest, .Some(left))
+        list.Insert(longest + 1, right)
+    }
+}
+
+fn InterpolatePaths(a shapes.PathData, b shapes.PathData, t f64) shapes.PathData {
+    const ca = shapes.PathOpsContours(a)
+    const cb = shapes.PathOpsContours(b)
+    const result = shapes.NewPathData()
+    const n = numeric.MaxInt(ca.Size(), cb.Size())
+    for i in range(0, n, 1) {
+        const x = ca.At(i) if i < ca.Size() else ca.At(ca.Size() - 1)
+        var y = cb.At(i) if i < cb.Size() else cb.At(cb.Size() - 1)
+        const closed = shapes.PathOpsContourClosed(x) && shapes.PathOpsContourClosed(y)
+        if shapes.PathOpsSignedArea(x) > 0.0 != shapes.PathOpsSignedArea(y) > 0.0 && closed {
+            y = shapes.PathOpsReversed(y)
+        }
+        const lx = InterpolateCubics(x)
+        var ly = InterpolateCubics(y)
+        if lx.Size() == 0 || ly.Size() == 0 continue
+        const count = numeric.MaxInt(lx.Size(), ly.Size())
+        InterpolateEqualize(lx, count)
+        InterpolateEqualize(ly, count)
+        if closed {
+            var shift = 0
+            var best = numeric.Infinity()
+            for s in range(0, count, 1) {
+                var d = 0.0
+                for k in range(0, count, 1) {
+                    d += lx.At(k).P0.Distance(ly.At((k + s) % count).P0)
+                }
+                if d < best {
+                    best = d
+                    shift = s
+                }
+            }
+            const rot = cells.NewList<shapes.Bezier>(fn(value shapes.Bezier) shapes.Bezier { value }, fn(left shapes.Bezier, right shapes.Bezier) bool { false })
+            for k in range(0, count, 1) {
+                rot.Add(ly.At((k + shift) % count))
+            }
+            ly = rot.Clone()
+        }
+        const first = shapes.PathOpsMix(lx.At(0).P0, ly.At(0).P0, t)
+        result.MoveTo(first.X, first.Y)
+        for k in range(0, count, 1) {
+            const c1 = shapes.PathOpsMix(lx.At(k).P1, ly.At(k).P1, t)
+            const c2 = shapes.PathOpsMix(lx.At(k).P2, ly.At(k).P2, t)
+            const e = shapes.PathOpsMix(lx.At(k).P3, ly.At(k).P3, t)
+            result.CurveTo(c1.X, c1.Y, c2.X, c2.Y, e.X, e.Y)
+        }
+        if closed {
+            result.Close()
+        }
+    }
+    return result
+}
+
+struct repeatNodeData {
+    mode String
+    count i32
+    radius f64
+    startAngle f64
+    rows i32
+    cols i32
+    hspace f64
+    vspace f64
+    axisAngle f64
+    axisOffset f64
+}
+
+struct RepeatNode implements cells.Handle<RepeatNode> {
+    base GroupNode
+    cell cells.Cell<repeatNodeData>
+
+    fn Clone(self) RepeatNode { RepeatNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other RepeatNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Mode(self) String { cells.Read(self.cell, fn(data repeatNodeData) String { strings.Copy(data.mode) }) }
+
+    fn SetMode(self, value String) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.mode = strings.Copy(value) }) }
+
+    fn Count(self) i32 { cells.Read(self.cell, fn(data repeatNodeData) i32 { data.count }) }
+
+    fn SetCount(self, value i32) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.count = value }) }
+
+    fn Radius(self) f64 { cells.Read(self.cell, fn(data repeatNodeData) f64 { data.radius }) }
+
+    fn SetRadius(self, value f64) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.radius = value }) }
+
+    fn StartAngle(self) f64 { cells.Read(self.cell, fn(data repeatNodeData) f64 { data.startAngle }) }
+
+    fn SetStartAngle(self, value f64) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.startAngle = value }) }
+
+    fn Rows(self) i32 { cells.Read(self.cell, fn(data repeatNodeData) i32 { data.rows }) }
+
+    fn SetRows(self, value i32) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.rows = value }) }
+
+    fn Cols(self) i32 { cells.Read(self.cell, fn(data repeatNodeData) i32 { data.cols }) }
+
+    fn SetCols(self, value i32) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.cols = value }) }
+
+    fn Hspace(self) f64 { cells.Read(self.cell, fn(data repeatNodeData) f64 { data.hspace }) }
+
+    fn SetHspace(self, value f64) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.hspace = value }) }
+
+    fn Vspace(self) f64 { cells.Read(self.cell, fn(data repeatNodeData) f64 { data.vspace }) }
+
+    fn SetVspace(self, value f64) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.vspace = value }) }
+
+    fn AxisAngle(self) f64 { cells.Read(self.cell, fn(data repeatNodeData) f64 { data.axisAngle }) }
+
+    fn SetAxisAngle(self, value f64) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.axisAngle = value }) }
+
+    fn AxisOffset(self) f64 { cells.Read(self.cell, fn(data repeatNodeData) f64 { data.axisOffset }) }
+
+    fn SetAxisOffset(self, value f64) void { self.cell.Edit(fn(&data repeatNodeData) void capture(value) { data.axisOffset = value }) }
+
+    fn KindName(self) String {
+        return "repeat"
+    }
+
+    fn KindLabel(self) String {
+        const subject = self.Mode()
+        if subject == "grid" return i18n.Tr("Grid Repeat")
+        if subject == "mirror" return i18n.Tr("Mirror Repeat")
+        return i18n.Tr("Radial Repeat")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewRepeatNode().base.base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsRepeatNode()
+        t.SetMode(self.Mode())
+        t.SetCount(self.Count())
+        t.SetRadius(self.Radius())
+        t.SetStartAngle(self.StartAngle())
+        t.SetRows(self.Rows())
+        t.SetCols(self.Cols())
+        t.SetHspace(self.Hspace())
+        t.SetVspace(self.Vspace())
+        t.SetAxisAngle(self.AxisAngle())
+        t.SetAxisOffset(self.AxisOffset())
+    }
+
+    fn SourceBounds(self) shapes.Rect {
+        var box = shapes.NewRectEmpty()
+        var first = true
+        for c in self.base.Children().Items() {
+            const b = c.GeometricBounds()
+            if b.W < 0.0 continue
+            box = b if first else box.Union(b)
+            first = false
+        }
+        return box
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        const gen = self.Generated(NoVectorDocument())
+        return gen.GeometricBounds()
+    }
+
+    fn Generated(self, doc VectorDocument) GroupNode {
+        const g = NewGroupNode()
+        const box = self.SourceBounds()
+        const subject = self.Mode()
+        if subject == "grid" {
+            var r = 0
+            while r < self.Rows() {
+                var c = 0
+                while c < self.Cols() {
+                    const m = TransformsTranslate(f64.From(c) * (box.W + self.Hspace()), f64.From(r) * (box.H + self.Vspace()))
+                    for child in self.base.Children().Items() {
+                        const copy = child.Duplicate()
+                        copy.ApplyTransform(m, false)
+                        g.Add(copy, -1)
+                    }
+                    c += 1
+                }
+                r += 1
+            }
+        }
+        if subject == "mirror" {
+            for child in self.base.Children().Items() {
+                g.Add(child.Duplicate(), -1)
+            }
+            const origin = shapes.NewPoint(box.X + box.W + self.AxisOffset(), box.Cy())
+            const m = TransformsReflect(self.AxisAngle(), origin)
+            for child in self.base.Children().Items() {
+                const copy = child.Duplicate()
+                copy.ApplyTransform(m, false)
+                g.Add(copy, -1)
+            }
+        }
+        if subject != "grid" && subject != "mirror" {
+            const center = shapes.NewPoint(box.Cx(), box.Cy() + self.Radius())
+            const n = numeric.ClampInt(self.Count(), 1, 360)
+            for i in range(0, n, 1) {
+                const m = TransformsRotate(self.StartAngle() * numeric.Pi() / 180.0 + f64.From(i * 2) * numeric.Pi() / f64.From(n), center)
+                for child in self.base.Children().Items() {
+                    const copy = child.Duplicate()
+                    copy.ApplyTransform(m, false)
+                    g.Add(copy, -1)
+                }
+            }
+        }
+        return g
+    }
+}
+
+fn NoRepeatNode() RepeatNode { RepeatNode { base = NoGroupNode() cell = cells.NullCell<repeatNodeData>() } }
+
+fn repeatNodeFields() repeatNodeData {
+
+    repeatNodeData {
+        mode = "radial"
+        count = 8
+        radius = 120.0
+        startAngle = 0.0
+        rows = 3
+        cols = 3
+        hspace = 10.0
+        vspace = 10.0
+        axisAngle = 90.0
+        axisOffset = 20.0
+    }
+}
+
+fn freshRepeatNode() RepeatNode {
+    const cell0 = cells.NewCell(groupNodeFields())
+    const cell1 = cells.NewCell(repeatNodeFields())
+    RepeatNode { base = GroupNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .RepeatNode(repeatNodeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewRepeatNode() RepeatNode {
+    const made = freshRepeatNode()
+    made
+}
+
+struct envelopeNodeData {
+    mode String
+    style String
+    bend f64
+    hdist f64
+    vdist f64
+    vertical bool
+    meshRows i32
+    meshCols i32
+    grid cells.List<shapes.Point>
+    quad cells.List<shapes.Point>
+}
+
+struct EnvelopeNode implements cells.Handle<EnvelopeNode> {
+    base GroupNode
+    cell cells.Cell<envelopeNodeData>
+
+    fn Clone(self) EnvelopeNode { EnvelopeNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other EnvelopeNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Mode(self) String { cells.Read(self.cell, fn(data envelopeNodeData) String { strings.Copy(data.mode) }) }
+
+    fn SetMode(self, value String) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.mode = strings.Copy(value) }) }
+
+    fn Style(self) String { cells.Read(self.cell, fn(data envelopeNodeData) String { strings.Copy(data.style) }) }
+
+    fn SetStyle(self, value String) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.style = strings.Copy(value) }) }
+
+    fn Bend(self) f64 { cells.Read(self.cell, fn(data envelopeNodeData) f64 { data.bend }) }
+
+    fn SetBend(self, value f64) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.bend = value }) }
+
+    fn Hdist(self) f64 { cells.Read(self.cell, fn(data envelopeNodeData) f64 { data.hdist }) }
+
+    fn SetHdist(self, value f64) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.hdist = value }) }
+
+    fn Vdist(self) f64 { cells.Read(self.cell, fn(data envelopeNodeData) f64 { data.vdist }) }
+
+    fn SetVdist(self, value f64) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.vdist = value }) }
+
+    fn Vertical(self) bool { cells.Read(self.cell, fn(data envelopeNodeData) bool { data.vertical }) }
+
+    fn SetVertical(self, value bool) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.vertical = value }) }
+
+    fn MeshRows(self) i32 { cells.Read(self.cell, fn(data envelopeNodeData) i32 { data.meshRows }) }
+
+    fn SetMeshRows(self, value i32) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.meshRows = value }) }
+
+    fn MeshCols(self) i32 { cells.Read(self.cell, fn(data envelopeNodeData) i32 { data.meshCols }) }
+
+    fn SetMeshCols(self, value i32) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.meshCols = value }) }
+
+    fn Grid(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data envelopeNodeData) cells.List<shapes.Point> { data.grid.Clone() }) }
+
+    fn SetGrid(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.grid = value.Clone() }) }
+
+    fn Quad(self) cells.List<shapes.Point> { cells.Read(self.cell, fn(data envelopeNodeData) cells.List<shapes.Point> { data.quad.Clone() }) }
+
+    fn SetQuad(self, value cells.List<shapes.Point>) void { self.cell.Edit(fn(&data envelopeNodeData) void capture(value) { data.quad = value.Clone() }) }
+
+    fn KindName(self) String {
+        return "envelope"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("Envelope")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewEnvelopeNode().base.base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsEnvelopeNode()
+        t.SetMode(self.Mode())
+        t.SetStyle(self.Style())
+        t.SetBend(self.Bend())
+        t.SetHdist(self.Hdist())
+        t.SetVdist(self.Vdist())
+        t.SetVertical(self.Vertical())
+        t.SetMeshRows(self.MeshRows())
+        t.SetMeshCols(self.MeshCols())
+        t.SetGrid(self.Grid().Copy())
+        t.SetQuad(self.Quad().Copy())
+    }
+
+    fn SourceBounds(self) shapes.Rect {
+        var box = shapes.NewRectEmpty()
+        var first = true
+        for c in self.base.Children().Items() {
+            const b = c.GeometricBounds()
+            if b.W < 0.0 continue
+            box = b if first else box.Union(b)
+            first = false
+        }
+        return box
+    }
+
+    fn InitMesh(self, rows i32, cols i32) void {
+        const box = self.SourceBounds()
+        self.SetMeshRows(rows)
+        self.SetMeshCols(cols)
+        var g = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        for r in range(0, rows + 1, 1) {
+            for c in range(0, cols + 1, 1) {
+                g.Add(shapes.NewPoint(box.X + box.W * f64.From(c) / f64.From(cols), box.Y + box.H * f64.From(r) / f64.From(rows)))
+            }
+        }
+        self.SetGrid(g.Copy())
+    }
+
+    fn InitQuad(self) void {
+        const b = self.SourceBounds()
+        const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        items.Add(shapes.NewPoint(b.X, b.Y))
+        items.Add(shapes.NewPoint(b.X + b.W, b.Y))
+        items.Add(shapes.NewPoint(b.X + b.W, b.Y + b.H))
+        items.Add(shapes.NewPoint(b.X, b.Y + b.H))
+        self.SetQuad(items.Clone())
+    }
+
+    fn Map(self, p shapes.Point, box shapes.Rect) shapes.Point {
+        const subject = self.Mode()
+        if subject == "mesh" return shapes.WarpMesh(self.Grid(), self.MeshRows(), self.MeshCols(), box, p)
+        if subject == "distort" {
+            if self.Quad().Size() != 4 return p
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(shapes.NewPoint(box.X, box.Y))
+            items.Add(shapes.NewPoint(box.X + box.W, box.Y))
+            items.Add(shapes.NewPoint(box.X + box.W, box.Y + box.H))
+            items.Add(shapes.NewPoint(box.X, box.Y + box.H))
+            const src = items.Clone()
+            return shapes.WarpProject(shapes.WarpHomography(src, self.Quad()), p)
+        }
+        return shapes.WarpPreset(shapes.WarpStyleFromId(self.Style()), box, p, self.Bend(), self.Hdist(), self.Vdist(), self.Vertical())
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        self.base.ownApplyTransform(m, scaleStrokes)
+        for i in range(0, self.Grid().Size(), 1) {
+            const moved = m.TransformPoint(self.Grid().At(i).X, self.Grid().At(i).Y)
+            var changed = self.Grid().At(i)
+            changed.X = moved[0]
+            self.Grid().Set(i, changed)
+            var changed2 = self.Grid().At(i)
+            changed2.Y = moved[1]
+            self.Grid().Set(i, changed2)
+        }
+        for i in range(0, self.Quad().Size(), 1) {
+            const moved = m.TransformPoint(self.Quad().At(i).X, self.Quad().At(i).Y)
+            var changed = self.Quad().At(i)
+            changed.X = moved[0]
+            self.Quad().Set(i, changed)
+            var changed2 = self.Quad().At(i)
+            changed2.Y = moved[1]
+            self.Quad().Set(i, changed2)
+        }
+    }
+
+    fn Generated(self, doc VectorDocument) GroupNode {
+        const box = self.SourceBounds()
+        const g = NewGroupNode()
+        for c in self.base.Children().Items() {
+            g.Add(self.WarpNode(c, box), -1)
+        }
+        return g
+    }
+
+    fn WarpNode(self, n VectorNode, box shapes.Rect) VectorNode {
+        const grp = n.AsGroupNode()
+        if !grp.IsNull() && grp.Generated(NoVectorDocument()).IsNull() {
+            const outGroup = grp.MakeEmpty().AsGroupNode()
+            grp.CopyInto(outGroup.base)
+            outGroup.Children().Clear()
+            for c in grp.Children().Items() {
+                outGroup.Add(self.WarpNode(c, box), -1)
+            }
+            return outGroup.base.Clone()
+        }
+        var source = shapes.NoPathData()
+        const pn = n.AsPathNode()
+        if !pn.IsNull() {
+            source = pn.RenderPath()
+        } else {
+            source = n.Outline()
+        }
+        if source.IsNull() return n.Duplicate()
+        const r = NewPathNode()
+        n.CopyCommon(r.base)
+        r.base.SetMask(NoVectorNode())
+        const owner = self.Clone()
+        r.SetPath(shapes.PathOpsMapPoints(source, shapes.NewMapFunc(fn(p shapes.Point) shapes.Point capture($owner, box) {
+            owner.Map(p, box)
+        }), 0.25))
+        if !n.IsPathNode() {
+            if r.base.Appearance().Size() == 0 {
+                r.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#000000")))
+            }
+        }
+        return r.base.Clone()
+    }
+}
+
+fn NoEnvelopeNode() EnvelopeNode { EnvelopeNode { base = NoGroupNode() cell = cells.NullCell<envelopeNodeData>() } }
+
+fn envelopeNodeFields() envelopeNodeData {
+
+    envelopeNodeData {
+        mode = "warp"
+        style = "arc"
+        bend = 0.5
+        hdist = 0.0
+        vdist = 0.0
+        vertical = false
+        meshRows = 2
+        meshCols = 2
+        grid = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+        quad = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+    }
+}
+
+fn freshEnvelopeNode() EnvelopeNode {
+    const cell0 = cells.NewCell(groupNodeFields())
+    const cell1 = cells.NewCell(envelopeNodeFields())
+    EnvelopeNode { base = GroupNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .EnvelopeNode(envelopeNodeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewEnvelopeNode() EnvelopeNode {
+    const made = freshEnvelopeNode()
+    made
+}
+
+struct livePaintFillData {
+    sample shapes.Point
+    paint Paint
+}
+
+struct LivePaintFill implements cells.Handle<LivePaintFill> {
+    cell cells.Cell<livePaintFillData>
+
+    fn Clone(self) LivePaintFill { LivePaintFill { cell = self.cell.Clone() } }
+
+    fn Same(self, other LivePaintFill) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Sample(self) shapes.Point { cells.Read(self.cell, fn(data livePaintFillData) shapes.Point { data.sample }) }
+
+    fn SetSample(self, value shapes.Point) void { self.cell.Edit(fn(&data livePaintFillData) void capture(value) { data.sample = value }) }
+
+    fn Paint(self) Paint { cells.Read(self.cell, fn(data livePaintFillData) Paint { data.paint.Clone() }) }
+
+    fn SetPaint(self, value Paint) void { self.cell.Edit(fn(&data livePaintFillData) void capture(value) { data.paint = value.Clone() }) }
+}
+
+fn NoLivePaintFill() LivePaintFill { LivePaintFill { cell = cells.NullCell<livePaintFillData>() } }
+
+fn livePaintFillFields() livePaintFillData {
+
+    livePaintFillData {
+        sample = shapes.ZeroPoint()
+        paint = NoPaint()
+    }
+}
+
+fn freshLivePaintFill() LivePaintFill {
+
+    LivePaintFill { cell = cells.NewCell(livePaintFillFields()) }
+}
+
+fn NewLivePaintFill(sample shapes.Point, paint Paint) LivePaintFill {
+    const made = freshLivePaintFill()
+    made.SetSample(sample)
+    made.SetPaint(paint.Clone())
+    made
+}
+
+struct livePaintNodeData {
+    fills cells.List<LivePaintFill>
+    cache cells.List<shapes.PlanarFace>
+    cacheKey String
+}
+
+struct LivePaintNode implements cells.Handle<LivePaintNode> {
+    base GroupNode
+    cell cells.Cell<livePaintNodeData>
+
+    fn Clone(self) LivePaintNode { LivePaintNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other LivePaintNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Fills(self) cells.List<LivePaintFill> { cells.Read(self.cell, fn(data livePaintNodeData) cells.List<LivePaintFill> { data.fills.Clone() }) }
+
+    fn SetFills(self, value cells.List<LivePaintFill>) void { self.cell.Edit(fn(&data livePaintNodeData) void capture(value) { data.fills = value.Clone() }) }
+
+    fn Cache(self) cells.List<shapes.PlanarFace> { cells.Read(self.cell, fn(data livePaintNodeData) cells.List<shapes.PlanarFace> { data.cache.Clone() }) }
+
+    fn SetCache(self, value cells.List<shapes.PlanarFace>) void { self.cell.Edit(fn(&data livePaintNodeData) void capture(value) { data.cache = value.Clone() }) }
+
+    fn CacheKey(self) String { cells.Read(self.cell, fn(data livePaintNodeData) String { strings.Copy(data.cacheKey) }) }
+
+    fn SetCacheKey(self, value String) void { self.cell.Edit(fn(&data livePaintNodeData) void capture(value) { data.cacheKey = strings.Copy(value) }) }
+
+    fn KindName(self) String {
+        return "livepaint"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("Live Paint Group")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewLivePaintNode().base.base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsLivePaintNode()
+        t.Fills().Clear()
+        for f in self.Fills().Items() {
+            t.Fills().Add(NewLivePaintFill(f.Sample(), f.Paint().Copy()))
+        }
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        self.base.ownApplyTransform(m, scaleStrokes)
+        for f in self.Fills().Items() {
+            const moved = m.TransformPoint(f.Sample().X, f.Sample().Y)
+            var changed = f.Sample()
+            changed.X = moved[0]
+            f.SetSample(changed)
+            var changed2 = f.Sample()
+            changed2.Y = moved[1]
+            f.SetSample(changed2)
+            TransformsTransformPaint(f.Paint(), m)
+        }
+    }
+
+    fn Faces(self) cells.List<shapes.PlanarFace> {
+        const paths = cells.Handles<shapes.PathData>()
+        const key = cells.NewWriter()
+        for c in self.base.Children().Items() {
+            const o = c.Outline()
+            if o.IsNull() continue
+            paths.Add(o.Clone())
+            key.Append(o.ToSvg(3))
+            key.Append("|")
+        }
+        if !self.Cache().IsNull() && self.CacheKey() == key.Text() return self.Cache()
+        self.SetCache(shapes.PlanarFacesCompute(paths))
+        self.SetCacheKey(key.Text())
+        return self.Cache()
+    }
+
+    fn PaintAt(self, p shapes.Point, paint Paint) void {
+        const face = shapes.PlanarFacesFaceAt(self.Faces(), p)
+        if face.IsNull() return
+        for i in range(self.Fills().Size() - 1, 0 - 1, -1) {
+            if shapes.PlanarFacesFaceAt(self.Faces(), self.Fills().At(i).Sample()).Same(face) {
+                discard self.Fills().RemoveAt(i)
+            }
+        }
+        if paint.Visible() {
+            self.Fills().Add(NewLivePaintFill(face.Sample(), paint.Copy()))
+        }
+    }
+
+    fn Generated(self, doc VectorDocument) GroupNode {
+        const g = NewGroupNode()
+        const list = self.Faces()
+        for f in self.Fills().Items() {
+            const face = shapes.PlanarFacesFaceAt(list, f.Sample())
+            if face.IsNull() continue
+            const pn = NewPathNodeWithPath(face.Path().Copy())
+            pn.SetEvenOdd(true)
+            pn.base.Appearance().Add(NewPaintLayerFill(f.Paint().Copy()))
+            g.Add(pn.base, -1)
+        }
+        for c in self.base.Children().Items() {
+            const copy = c.Duplicate()
+            copy.Appearance().Clear()
+            const s = c.FirstStroke()
+            if !s.IsNull() {
+                copy.Appearance().Add(s.Copy())
+            }
+            g.Add(copy, -1)
+        }
+        return g
+    }
+}
+
+fn NoLivePaintNode() LivePaintNode { LivePaintNode { base = NoGroupNode() cell = cells.NullCell<livePaintNodeData>() } }
+
+fn livePaintNodeFields() livePaintNodeData {
+
+    livePaintNodeData {
+        fills = cells.Handles<LivePaintFill>()
+        cache = cells.NullList<shapes.PlanarFace>()
+        cacheKey = ""
+    }
+}
+
+fn freshLivePaintNode() LivePaintNode {
+    const cell0 = cells.NewCell(groupNodeFields())
+    const cell1 = cells.NewCell(livePaintNodeFields())
+    LivePaintNode { base = GroupNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .LivePaintNode(livePaintNodeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewLivePaintNode() LivePaintNode {
+    const made = freshLivePaintNode()
+    made
+}

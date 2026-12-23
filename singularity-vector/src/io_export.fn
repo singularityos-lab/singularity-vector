@@ -1,0 +1,667 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.imaging
+import sinty.numeric
+import sinty.pdfengine
+import sinty.shapes
+import sinty.values
+import sit
+import std.bytes
+import std.format
+import std.text as strings
+
+extern c fn cmsWriteTiff(path String, cmyk *const u8, width i32, height i32, profile *const u8, profileLength u64, dpi f64) i32 as vector_tiff_cmyk
+
+struct pdfOptionsData {
+    allArtboards bool
+    artboard i32
+    bleed f64
+    cropMarks bool
+    standard String
+    useDocBleed bool
+}
+
+struct PdfOptions implements cells.Handle<PdfOptions> {
+    cell cells.Cell<pdfOptionsData>
+
+    fn Clone(self) PdfOptions { PdfOptions { cell = self.cell.Clone() } }
+
+    fn Same(self, other PdfOptions) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn AllArtboards(self) bool { cells.Read(self.cell, fn(data pdfOptionsData) bool { data.allArtboards }) }
+
+    fn SetAllArtboards(self, value bool) void { self.cell.Edit(fn(&data pdfOptionsData) void capture(value) { data.allArtboards = value }) }
+
+    fn Artboard(self) i32 { cells.Read(self.cell, fn(data pdfOptionsData) i32 { data.artboard }) }
+
+    fn SetArtboard(self, value i32) void { self.cell.Edit(fn(&data pdfOptionsData) void capture(value) { data.artboard = value }) }
+
+    fn Bleed(self) f64 { cells.Read(self.cell, fn(data pdfOptionsData) f64 { data.bleed }) }
+
+    fn SetBleed(self, value f64) void { self.cell.Edit(fn(&data pdfOptionsData) void capture(value) { data.bleed = value }) }
+
+    fn CropMarks(self) bool { cells.Read(self.cell, fn(data pdfOptionsData) bool { data.cropMarks }) }
+
+    fn SetCropMarks(self, value bool) void { self.cell.Edit(fn(&data pdfOptionsData) void capture(value) { data.cropMarks = value }) }
+
+    fn Standard(self) String { cells.Read(self.cell, fn(data pdfOptionsData) String { strings.Copy(data.standard) }) }
+
+    fn SetStandard(self, value String) void { self.cell.Edit(fn(&data pdfOptionsData) void capture(value) { data.standard = strings.Copy(value) }) }
+
+    fn UseDocBleed(self) bool { cells.Read(self.cell, fn(data pdfOptionsData) bool { data.useDocBleed }) }
+
+    fn SetUseDocBleed(self, value bool) void { self.cell.Edit(fn(&data pdfOptionsData) void capture(value) { data.useDocBleed = value }) }
+}
+
+fn NoPdfOptions() PdfOptions { PdfOptions { cell = cells.NullCell<pdfOptionsData>() } }
+
+fn pdfOptionsFields() pdfOptionsData {
+
+    pdfOptionsData {
+        allArtboards = true
+        artboard = 0
+        bleed = 0.0
+        cropMarks = false
+        standard = "none"
+        useDocBleed = true
+    }
+}
+
+fn freshPdfOptions() PdfOptions {
+
+    PdfOptions { cell = cells.NewCell(pdfOptionsFields()) }
+}
+
+fn NewPdfOptions() PdfOptions {
+    const made = freshPdfOptions()
+    made
+}
+
+struct exportData {
+    made bool
+}
+
+struct Export implements cells.Handle<Export> {
+    cell cells.Cell<exportData>
+
+    fn Clone(self) Export { Export { cell = self.cell.Clone() } }
+
+    fn Same(self, other Export) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoExport() Export { Export { cell = cells.NullCell<exportData>() } }
+
+fn exportFields() exportData {
+
+    exportData {
+        made = true
+    }
+}
+
+fn freshExport() Export {
+
+    Export { cell = cells.NewCell(exportFields()) }
+}
+
+fn NewExport() Export {
+    const made = freshExport()
+    made
+}
+
+fn ExportAreaFor(doc VectorDocument, artboard i32, only cells.List<VectorNode>) shapes.Rect {
+    if !only.IsNull() && only.Size() > 0 {
+        var box = shapes.NewRect(0.0, 0.0, -1.0, -1.0)
+        var first = true
+        for n in only.Items() {
+            const b = n.VisualBounds()
+            if b.W < 0.0 continue
+            box = b if first else box.Union(b)
+            first = false
+        }
+        return box
+    }
+    if artboard >= 0 && artboard < doc.Artboards().Size() return doc.Artboards().At(artboard).Rect()
+    return doc.ContentBounds()
+}
+
+fn ExportRender(doc VectorDocument, area shapes.Rect, scale f64, transparent bool, only cells.List<VectorNode>, antialias bool) drawing.Picture {
+    const w = numeric.MaxInt(1, values.IntOfF64(numeric.Round(area.W * scale)))
+    const h = numeric.MaxInt(1, values.IntOfF64(numeric.Round(area.H * scale)))
+    const surface = drawing.NewPicture(w, h)
+    const cr = surface.Canvas()
+    if !antialias {
+        cr.SetAntialias(sit.CanvasAntialias.None)
+    }
+    if !transparent {
+        cr.SetSourceRgb(1.0, 1.0, 1.0)
+        cr.Paint()
+    }
+    cr.Scale(scale, scale)
+    cr.Translate(-area.X, -area.Y)
+    const ctx = NewRenderContext(doc)
+    ctx.SetPrint(true)
+    ctx.SetHideTemplates(true)
+    if !only.IsNull() {
+        for n in only.Items() {
+            RendererDrawNode(cr, n, ctx)
+        }
+    } else {
+        RendererDrawDocument(cr, ctx)
+    }
+    return surface
+}
+
+/// Copies the pixels as straight RGBA rows, or as RGB rows laid over white.
+fn ExportToRaster(s drawing.Picture, overWhite bool) imaging.Raster {
+    const w = s.Width()
+    const h = s.Height()
+    const source = s.Load().Octets()
+    const channels = 3 if overWhite else 4
+    var rows = numeric.NewOctets(w * h * channels)
+    for i in range(0, w * h, 1) {
+        const a = i32.From(source.At(i * 4 + 3))
+        for band in range(0, 3, 1) {
+            const value = i32.From(source.At(i * 4 + 2 - band))
+            if overWhite {
+                rows.Set(i * 3 + band, numeric.MinInt(255, value + 255 - a))
+            } else {
+                rows.Set(i * 4 + band, numeric.MinInt(255, (value * 255 + a / 2) / a) if a > 0 else 0)
+            }
+        }
+        if !overWhite { rows.Set(i * 4 + 3, a) }
+    }
+    imaging.Raster { Width = w Height = h Channels = channels Pixels = rows }
+}
+
+fn ExportTexture(s drawing.Picture) sit.Texture {
+    const w = s.Width()
+    sit.NewMemoryTexture(w, s.Height(), sit.MemoryFormat.B8G8R8A8_PREMULTIPLIED, s.Load().Octets().ToBytes(), values.UlongOfI32(w * 4))
+}
+
+fn ExportSaveRaster(doc VectorDocument, path String, area shapes.Rect, scale f64, formatValue String, transparent bool, only cells.List<VectorNode>, quality i32, cmyk bool, antialias bool) Result<bool, values.Fault> {
+    const opaque = formatValue == "jpeg" || !transparent
+    const surface = ExportRender(doc, area, scale, !opaque, only, antialias)
+    if formatValue == "png" && !cmyk {
+        const status = drawing.StatusOf(surface.WritePng(path))
+        if status != 0 {
+            return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("Can't write the image: %s"), "error while writing to output stream")))
+        }
+        return .Ok(true)
+    }
+    if formatValue == "tiff" && cmyk {
+        const done = ExportWriteCmykTiff(surface, path, 96.0 * scale) else fault { return .Err(fault) }
+        discard done
+        return .Ok(true)
+    }
+    const data = encodedRaster(ExportToRaster(surface, formatValue == "jpeg"), formatValue, quality) else {
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("Can't write the image: %s"), formatValue)))
+    }
+    const done = values.WriteFile(path, values.OctetsOfBytes(data)) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn encodedRaster(raster imaging.Raster, formatValue String, quality i32) Option<bytes.Bytes> {
+    var packed = imaging.EncodePng(raster) if formatValue != "jpeg" && formatValue != "webp" && formatValue != "tiff" else .None
+    if formatValue == "jpeg" { packed = imaging.EncodeJpeg(raster, quality) }
+    if formatValue == "webp" { packed = imaging.EncodeWebp(raster, f64.From(quality)) }
+    if formatValue == "tiff" { packed = imaging.EncodeTiff(raster) }
+    const octets = packed else { return .None }
+    const data = octets.ToBytes() else { return .None }
+    .Some(data)
+}
+
+fn ExportWriteCmykTiff(s drawing.Picture, path String, dpi f64) Result<bool, values.Fault> {
+    const w = s.Width()
+    const h = s.Height()
+    const stride = w * 4
+    const data = s.Load().Octets()
+    const cmyk = values.NewOctets(w * h * 4)
+    const cm = ColorManagerGetDefault()
+    const cache = cells.UintMap<u32>(fn(value u32) u32 { value })
+    for y in range(0, h, 1) {
+        for x in range(0, w, 1) {
+            const o = y * stride + x * 4
+            const a = f64.From(data.At(o + 3)) / 255.0
+            var r = f64.From(data.At(o + 2)) / 255.0 / a + (1.0 - a) if a > 0.0 else 1.0
+            var g = f64.From(data.At(o + 1)) / 255.0 / a + (1.0 - a) if a > 0.0 else 1.0
+            var b = f64.From(data.At(o)) / 255.0 / a + (1.0 - a) if a > 0.0 else 1.0
+            r = r * a + (1.0 - a)
+            g = g * a + (1.0 - a)
+            b = b * a + (1.0 - a)
+            const key = (values.ShlU32(values.UintOfF64(numeric.Clamp(r, 0.0, 1.0) * 255.0), 16) | values.ShlU32(values.UintOfF64(numeric.Clamp(g, 0.0, 1.0) * 255.0), 8)) | values.UintOfF64(numeric.Clamp(b, 0.0, 1.0) * 255.0)
+            var val u32 = 0
+            if cache.Has(key) {
+                val = values.ValueOr<u32>(cache.Get(key), 0)
+            } else {
+                var c = 0.0
+                var m = 0.0
+                var yy = 0.0
+                var k = 0.0
+                cm.RgbToCmyk(f64.From((key >> 16) & 0xff) / 255.0, f64.From((key >> 8) & 0xff) / 255.0, f64.From(key & 0xff) / 255.0, &c, &m, &yy, &k)
+                val = ((values.ShlU32(values.UintOfF64(numeric.Clamp(c, 0.0, 1.0) * 255.0), 24) | values.ShlU32(values.UintOfF64(numeric.Clamp(m, 0.0, 1.0) * 255.0), 16)) | values.ShlU32(values.UintOfF64(numeric.Clamp(yy, 0.0, 1.0) * 255.0), 8)) | values.UintOfF64(numeric.Clamp(k, 0.0, 1.0) * 255.0)
+                if cache.Size() < 200000 {
+                    cache.Set(key, val)
+                }
+            }
+            const t = (y * w + x) * 4
+            cmyk.Set(t, values.ByteOfU32(val >> 24))
+            cmyk.Set(t + 1, values.ByteOfU32((val >> 16) & 0xff))
+            cmyk.Set(t + 2, values.ByteOfU32((val >> 8) & 0xff))
+            cmyk.Set(t + 3, values.ByteOfU32(val & 0xff))
+        }
+    }
+    const profile = cm.ProfileBytes()
+    if !TiffCmyk(path, cmyk, w, h, values.NewOctets(0) if profile.IsNull() else profile, dpi) {
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Can't write the CMYK TIFF file.")))
+    }
+    .Ok(true)
+}
+
+fn ExportCropMarks(cr sit.Canvas, trim shapes.Rect, bleed f64) void {
+    const gap = numeric.Max(bleed, 6.0) + 3.0
+    const len = 18.0
+    cr.Save()
+    cr.SetSourceRgb(0.0, 0.0, 0.0)
+    cr.SetLineWidth(0.5)
+    const xs = cells.RealsOf([trim.X, trim.X + trim.W])
+    const ys = cells.RealsOf([trim.Y, trim.Y + trim.H])
+    for x in xs.Items() {
+        for y in ys.Items() {
+            const sx = -1.0 if x == trim.X else 1.0
+            const sy = -1.0 if y == trim.Y else 1.0
+            cr.MoveTo(x + sx * gap, y)
+            cr.LineTo(x + sx * (gap + len), y)
+            cr.MoveTo(x, y + sy * gap)
+            cr.LineTo(x, y + sy * (gap + len))
+        }
+    }
+    cr.Stroke()
+    cr.Restore()
+}
+
+fn ExportSavePdf(doc VectorDocument, path String, opts PdfOptions) Result<i32, values.Fault> {
+    const boards = cells.Handles<Artboard>()
+    if opts.AllArtboards() {
+        boards.AddAll(doc.Artboards())
+    } else {
+        if opts.Artboard() >= 0 && opts.Artboard() < doc.Artboards().Size() {
+            boards.Add(doc.Artboards().At(opts.Artboard()))
+        }
+    }
+    if boards.Size() == 0 {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("There are no artboards to export.")))
+    }
+    const prep = NewPrepress(doc)
+    const original = prep.Apply()
+    const tmp = values.JoinPath([values.TemporaryDirectory(), "vector-pdf-" + format.U32(values.RandomUint()) + ".pdf"])
+    const pages = cells.Reals()
+    var left Option<values.Fault> = .None
+    while true {
+        const pt = 72.0 / 96.0
+        const first = boards.At(0)
+        const firstBleed = first.Bleed() if opts.UseDocBleed() else opts.Bleed()
+        const firstMargin = numeric.Max(firstBleed, 6.0) + 24.0 if opts.CropMarks() else firstBleed
+        const surf = drawing.NewPdfPicture(tmp, (first.W() + firstMargin * 2.0) * pt, (first.H() + firstMargin * 2.0) * pt)
+        surf.Surface().RestrictToVersion(sit.PdfVersion.Version15)
+        surf.Surface().SetMetadata(sit.PdfMetadata.Title, doc.Title())
+        surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Singularity Vector")
+        const cr = surf.Canvas()
+        const ctx = NewRenderContext(doc)
+        ctx.SetPrint(true)
+        ctx.SetHideTemplates(true)
+        for a in boards.Items() {
+            const bleed = a.Bleed() if opts.UseDocBleed() else opts.Bleed()
+            const margin = numeric.Max(bleed, 6.0) + 24.0 if opts.CropMarks() else bleed
+            surf.Surface().SetSize((a.W() + margin * 2.0) * pt, (a.H() + margin * 2.0) * pt)
+            cr.Save()
+            cr.Scale(pt, pt)
+            cr.Translate(margin - a.X(), margin - a.Y())
+            cr.Save()
+            cr.Rectangle(a.X() - bleed, a.Y() - bleed, a.W() + bleed * 2.0, a.H() + bleed * 2.0)
+            cr.Clip()
+            if a.Background() != "" {
+                const bg = InkHex(a.Background())
+                cr.SetSourceRgb(bg.R(), bg.G(), bg.B())
+                cr.Paint()
+            }
+            RendererDrawDocument(cr, ctx)
+            cr.Restore()
+            if opts.CropMarks() {
+                ExportCropMarks(cr, a.Rect(), bleed)
+            }
+            cr.Restore()
+            cr.ShowPage()
+            pages.Add(margin * pt)
+            pages.Add(bleed * pt)
+        }
+        surf.Surface().Finish()
+        if surf.Surface().Status() != 0 {
+            left = .Some(values.NewFault("GLib.IOError.FAILED", i18n.Tr("Can't write the PDF.")))
+            break
+        }
+        prep.Restore(original)
+        var data = values.NoOctets()
+        const got = values.ReadFile(tmp) else fault {
+            left = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        const got2 = pdfengine.DocumentOpenBytes(data, "") else fault {
+            left = .Some(fault)
+            break
+        }
+        const pdf = got2.Clone()
+        prep.PostProcess(pdf)
+        var i = 0
+        while i < pdf.PageCount() && i < boards.Size() {
+            const page = pdf.Page(i)
+            const m = pages.At(i * 2)
+            const b = pages.At(i * 2 + 1)
+            const media = pdf.PageBox(i, "MediaBox")
+            const w = media.At(2) - media.At(0)
+            const h = media.At(3) - media.At(1)
+            page.Set("TrimBox", pdfengine.ObjNumbers(cells.RealsOf([m, m, w - m, h - m])))
+            page.Set("BleedBox", pdfengine.ObjNumbers(cells.RealsOf([m - b, m - b, w - m + b, h - m + b])))
+            i += 1
+        }
+        var save = pdfengine.NoSaveOptions()
+        if opts.Standard() != "none" {
+            discard pdfengine.StandardsConvertPdfx(pdf, opts.Standard(), &save)
+        } else {
+            save = pdfengine.NewSaveOptions()
+            save.SetMode(pdfengine.SaveMode.Full)
+            save.SetGarbageCollect(true)
+        }
+        const done = pdf.SaveToFile(path, save) else fault {
+            left = .Some(fault)
+            break
+        }
+        discard done
+        break
+    }
+    if values.FileExists(tmp) {
+        discard values.RemoveFile(tmp)
+    }
+    prep.Restore(original)
+    match left {
+        Some(raised): {
+            return .Err(raised)
+        }
+        None: {}
+    }
+    return .Ok(boards.Size())
+}
+
+fn ExportSaveEps(doc VectorDocument, path String, artboard i32) Result<bool, values.Fault> {
+    const a = doc.Artboards().At(numeric.ClampInt(artboard, 0, doc.Artboards().Size() - 1))
+    const pt = 72.0 / 96.0
+    const surf = drawing.NewRecording()
+    const cr = surf.Canvas()
+    cr.Scale(pt, pt)
+    cr.Translate(-a.X(), -a.Y())
+    const ctx = NewRenderContext(doc)
+    ctx.SetPrint(true)
+    RendererDrawDocument(cr, ctx)
+    if !surf.Surface().WriteEps(path, a.W() * pt, a.H() * pt) {
+        return .Err(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("Can't write the image: %s"), path)))
+    }
+    .Ok(true)
+
+}
+
+struct prepressData {
+    doc VectorDocument
+    sentinels cells.Map<String, Ink>
+    overprints cells.Map<String, bool>
+    next i32
+    spotNames cells.Map<String, String>
+}
+
+struct Prepress implements cells.Handle<Prepress> {
+    cell cells.Cell<prepressData>
+
+    fn Clone(self) Prepress { Prepress { cell = self.cell.Clone() } }
+
+    fn Same(self, other Prepress) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) VectorDocument { cells.Read(self.cell, fn(data prepressData) VectorDocument { data.doc.Clone() }) }
+
+    fn SetDoc(self, value VectorDocument) void { self.cell.Edit(fn(&data prepressData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Sentinels(self) cells.Map<String, Ink> { cells.Read(self.cell, fn(data prepressData) cells.Map<String, Ink> { data.sentinels.Clone() }) }
+
+    fn SetSentinels(self, value cells.Map<String, Ink>) void { self.cell.Edit(fn(&data prepressData) void capture(value) { data.sentinels = value.Clone() }) }
+
+    fn Overprints(self) cells.Map<String, bool> { cells.Read(self.cell, fn(data prepressData) cells.Map<String, bool> { data.overprints.Clone() }) }
+
+    fn SetOverprints(self, value cells.Map<String, bool>) void { self.cell.Edit(fn(&data prepressData) void capture(value) { data.overprints = value.Clone() }) }
+
+    fn Next(self) i32 { cells.Read(self.cell, fn(data prepressData) i32 { data.next }) }
+
+    fn SetNext(self, value i32) void { self.cell.Edit(fn(&data prepressData) void capture(value) { data.next = value }) }
+
+    fn SpotNames(self) cells.Map<String, String> { cells.Read(self.cell, fn(data prepressData) cells.Map<String, String> { data.spotNames.Clone() }) }
+
+    fn SetSpotNames(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data prepressData) void capture(value) { data.spotNames = value.Clone() }) }
+
+    fn Sentinel(self, real Ink, overprint bool) Ink {
+        const before = self.Next()
+        self.SetNext(self.Next() + 1)
+        const n = before
+        const s = NewInkRgb(f64.From((n >> 8) & 0xff) / 255.0, f64.From(n & 0xff) / 255.0, 0.996)
+        const key = s.ToHex() + "|" + shapes.PathDataFmt(s.R(), 4) + "," + shapes.PathDataFmt(s.G(), 4) + "," + shapes.PathDataFmt(s.B(), 4)
+        self.Sentinels().Set(strings.Copy(key), real.Copy())
+        self.Overprints().Set(strings.Copy(key), overprint)
+        return s
+    }
+
+    fn Apply(self) cells.Map<Paint, Ink> {
+        const originals = cells.NewMap<Paint, Ink>(fn(value Paint) Paint { value.Clone() }, fn(left Paint, right Paint) bool { left.Same(right) }, fn(value Paint) u64 { value.Id() }, fn(value Ink) Ink { value.Clone() })
+        for n in self.Doc().AllNodes().Items() {
+            for l in n.Appearance().Items() {
+                const p = l.Paint()
+                if p.Kind() != PaintKind.Solid continue
+                const real = RendererResolveInk(p.Color(), NewRenderContext(self.Doc()))
+                if real.Spot() == "" && p.Color().Spot() != "" {
+                    real.SetSpot(p.Color().Spot())
+                }
+                if real.Spot() == "" && !p.Overprint() continue
+                originals.Set(p.Clone(), p.Color())
+                p.SetColor(self.Sentinel(real, p.Overprint()))
+            }
+        }
+        return originals
+    }
+
+    fn Restore(self, originals cells.Map<Paint, Ink>) void {
+        for key in originals.Keys().Items() {
+            const entry = originals.At(key)
+            key.SetColor(entry.Clone())
+        }
+    }
+
+    fn Match(self, r f64, g f64, b f64) Option<String> {
+        for key in self.Sentinels().Keys().Items() {
+            const parts = cells.Split(cells.Split(key, "|", 0).At(1), ",", 0)
+            if numeric.Abs(values.ParseReal(parts.At(0)) - r) < 0.0015 && numeric.Abs(values.ParseReal(parts.At(1)) - g) < 0.0015 && numeric.Abs(values.ParseReal(parts.At(2)) - b) < 0.0015 return .Some(strings.Copy(key))
+        }
+        return .None
+    }
+
+    fn PostProcess(self, pdf pdfengine.Document) void {
+        if self.Sentinels().Size() == 0 return
+        var p = 0
+        while p < pdf.PageCount() {
+            const res = pdf.PageResources(p, true)
+            const ops = pdfengine.Parse(pdf.PageContent(p))
+            if self.Rewrite(pdf, ops, res) {
+                pdf.SetPageContent(p, pdfengine.Serialize(ops))
+            }
+            const xobjects = pdf.Lookup(res, "XObject")
+            if xobjects.IsDict() {
+                self.RewriteForms(pdf, xobjects, 0)
+            }
+            p += 1
+        }
+    }
+
+    fn RewriteForms(self, pdf pdfengine.Document, xobjects pdfengine.Obj, depth i32) void {
+        if depth > 8 || xobjects.Dict().IsNull() return
+        for key in xobjects.Dict().Keys().Copy().Items() {
+            const xo = pdf.Resolve(xobjects.Get(key))
+            if !xo.IsStream() continue
+            const st = xo.Get("Subtype")
+            if st.IsNull() || !pdf.Resolve(st).IsName(.Some("Form")) continue
+            var fres = pdf.Resolve(xo.Get("Resources")) if !xo.Get("Resources").IsNull() else pdfengine.NoObj()
+            if fres.IsNull() {
+                fres = pdfengine.ObjDictionary()
+                xo.Set("Resources", fres)
+            }
+            const ops = pdfengine.Parse(pdf.StreamData(xo))
+            if self.Rewrite(pdf, ops, fres) {
+                pdf.SetStreamData(xo, pdfengine.Serialize(ops), true)
+            }
+            const inner = pdf.Lookup(fres, "XObject")
+            if inner.IsDict() {
+                self.RewriteForms(pdf, inner, depth + 1)
+            }
+        }
+    }
+
+    fn Rewrite(self, pdf pdfengine.Document, ops cells.List<pdfengine.Op>, res pdfengine.Obj) bool {
+        var changed = false
+        var i = 0
+        while i < ops.Size() {
+            const op = ops.At(i)
+            if op.Name() != "rg" && op.Name() != "RG" || op.Args().Size() < 3 {
+                i += 1
+                continue
+            }
+            const key = self.Match(op.Num(0), op.Num(1), op.Num(2))
+            if key.IsNone() {
+                i += 1
+                continue
+            }
+            const ink = values.ValueOr<Ink>(self.Sentinels().Get(cells.OrEmpty(key)), NoInk())
+            const stroke = op.Name() == "RG"
+            const replacement = cells.Handles<pdfengine.Op>()
+            if ink.Spot() != "" {
+                const cs = self.SpotSpace(pdf, res, ink)
+                const items = cells.Handles<pdfengine.Obj>()
+                items.Add(pdfengine.ObjNameObj(cs))
+                replacement.Add(pdfengine.NewOpWith("CS" if stroke else "cs", items))
+                const items2 = cells.Handles<pdfengine.Obj>()
+                items2.Add(pdfengine.ObjNumber(ink.Tint()))
+                replacement.Add(pdfengine.NewOpWith("SCN" if stroke else "scn", items2))
+            } else {
+                ink.EnsureCmyk()
+                const items = cells.Handles<pdfengine.Obj>()
+                items.Add(pdfengine.ObjNumber(ink.C()))
+                items.Add(pdfengine.ObjNumber(ink.M()))
+                items.Add(pdfengine.ObjNumber(ink.Y()))
+                items.Add(pdfengine.ObjNumber(ink.K()))
+                replacement.Add(pdfengine.NewOpWith("K" if stroke else "k", items))
+            }
+            if values.ValueOr<bool>(self.Overprints().Get(cells.OrEmpty(key)), false) {
+                const gs = self.OverprintState(pdf, res)
+                const items = cells.Handles<pdfengine.Obj>()
+                items.Add(pdfengine.ObjNameObj(gs))
+                replacement.Insert(0, pdfengine.NewOpWith("gs", items))
+            }
+            discard ops.RemoveAt(i)
+            for k in range(0, replacement.Size(), 1) {
+                ops.Insert(i + k, replacement.At(k))
+            }
+            i += replacement.Size() - 1
+            changed = true
+            i += 1
+        }
+        return changed
+    }
+
+    fn SpotSpace(self, pdf pdfengine.Document, res pdfengine.Obj, ink Ink) String {
+        const spaces = pdf.SubDict(res, "ColorSpace")
+        var name Option<String> = .Some("CSspot" + format.I32(self.SpotNames().Size()))
+        if self.SpotNames().Has(ink.Spot()) {
+            name = self.SpotNames().Get(ink.Spot())
+        } else {
+            self.SpotNames().Set(ink.Spot(), cells.OrEmpty(name))
+        }
+        if !spaces.Get(cells.OrEmpty(name)).IsNull() return cells.OrEmpty(name)
+        const alt = ink.Copy()
+        alt.EnsureCmyk()
+        const fnValue = pdfengine.ObjDictionary()
+        fnValue.Set("FunctionType", pdfengine.ObjInteger(2))
+        fnValue.Set("Domain", pdfengine.ObjNumbers(cells.RealsOf([0.0, 1.0])))
+        fnValue.Set("C0", pdfengine.ObjNumbers(cells.RealsOf([0.0, 0.0, 0.0, 0.0])))
+        fnValue.Set("C1", pdfengine.ObjNumbers(cells.RealsOf([alt.C(), alt.M(), alt.Y(), alt.K()])))
+        fnValue.Set("N", pdfengine.ObjInteger(1))
+        const arr = pdfengine.ObjArray()
+        arr.Add(pdfengine.ObjNameObj("Separation"))
+        arr.Add(pdfengine.ObjNameObj(values.Replaced(ink.Spot(), " ", "_")))
+        arr.Add(pdfengine.ObjNameObj("DeviceCMYK"))
+        arr.Add(pdf.AddRef(fnValue))
+        spaces.Set(cells.OrEmpty(name), pdf.AddRef(arr))
+        return cells.OrEmpty(name)
+    }
+
+    fn OverprintState(self, pdf pdfengine.Document, res pdfengine.Obj) String {
+        const states = pdf.SubDict(res, "ExtGState")
+        if states.Get("GSop").IsNull() {
+            const gs = pdfengine.ObjDictionary()
+            gs.Set("Type", pdfengine.ObjNameObj("ExtGState"))
+            gs.Set("OP", pdfengine.ObjBoolean(true))
+            gs.Set("op", pdfengine.ObjBoolean(true))
+            gs.Set("OPM", pdfengine.ObjInteger(1))
+            states.Set("GSop", pdf.AddRef(gs))
+        }
+        return "GSop"
+    }
+}
+
+fn NoPrepress() Prepress { Prepress { cell = cells.NullCell<prepressData>() } }
+
+fn prepressFields() prepressData {
+
+    prepressData {
+        doc = NoVectorDocument()
+        sentinels = cells.TextMap<Ink>(fn(value Ink) Ink { value.Clone() })
+        overprints = cells.TextMap<bool>(fn(value bool) bool { value })
+        next = 1
+        spotNames = cells.TextTable()
+    }
+}
+
+fn freshPrepress() Prepress {
+
+    Prepress { cell = cells.NewCell(prepressFields()) }
+}
+
+fn NewPrepress(doc VectorDocument) Prepress {
+    const made = freshPrepress()
+    made.SetDoc(doc.Clone())
+    made
+}
+
+fn TiffCmyk(path String, cmyk values.Octets, width i32, height i32, profile values.Octets, dpi f64) bool {
+    // SAFETY: both buffers outlive the call, which reads width * height * 4 bytes and the length of the profile.
+    unsafe {
+        return cmsWriteTiff(path, pointerCast<*const u8>(cmyk.Data()), width, height, pointerCast<*const u8>(profile.Data()), values.UlongOfI32(profile.Size()), dpi) != 0
+    }
+}

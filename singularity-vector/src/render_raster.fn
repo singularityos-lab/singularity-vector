@@ -1,0 +1,138 @@
+package main
+
+import sinty.drawing
+import sinty.numeric
+import sinty.values
+
+fn raised(value i32) usize {
+    const at = usize.From(value) else { return 0 }
+    at
+}
+
+/// Three passes of a box filter, close to a gaussian of the radius.
+fn RasterBoxBlur(surface drawing.Picture, radius f64) void {
+    if radius < 0.5 return
+    const r = values.IntOfF64(numeric.Ceil(radius / 1.73))
+    surface.Surface().EditMemory(fn(memory *u8, width i32, height i32) void capture(r) {
+        const spare = values.NewOctets(width * height * 4)
+        // SAFETY: both runs hold width times height pixels of four bytes, and spare lives to the end.
+        unsafe {
+            const other = pointerCast<*u8>(spare.Data())
+            var pass = 0
+            while pass < 3 {
+                blurRuns(memory, other, height, width, raised(width * 4), 4, r)
+                blurRuns(other, memory, width, height, 4, raised(width * 4), r)
+                pass += 1
+            }
+        }
+    })
+}
+
+/// Averages each of lines runs of length pixels; line and step are the distances in bytes between runs and between pixels.
+fn blurRuns(source *u8, target *u8, lines i32, length i32, line usize, step usize, r i32) void {
+    const window = u32.From(r * 2 + 1) else { return }
+    var y = 0
+    while y < lines {
+        const row = raised(y) * line
+        var channel usize = 0
+        while channel < 4 {
+            const first = row + channel
+            var sum u32 = 0
+            // SAFETY: every position stays inside the run, whose size the caller vouches for.
+            unsafe {
+                var i = 0
+                while i <= r && i < length {
+                    sum += u32.From(*(source + first + raised(i) * step))
+                    i += 1
+                }
+                var x = 0
+                while x < length {
+                    *(target + first + raised(x) * step) = values.ByteOfU32(sum / window)
+                    const add = x + r + 1
+                    const gone = x - r
+                    if add < length { sum += u32.From(*(source + first + raised(add) * step)) }
+                    if gone >= 0 { sum -= u32.From(*(source + first + raised(gone) * step)) }
+                    x += 1
+                }
+            }
+            channel += 1
+        }
+        y += 1
+    }
+}
+
+fn eachPixel(surface drawing.Picture, change fn(*u8) void) void {
+    surface.Surface().EditMemory(fn(memory *u8, width i32, height i32) void capture(change) {
+        const count = raised(width * height)
+        var index usize = 0
+        while index < count {
+            // SAFETY: index stays below the number of pixels.
+            unsafe {
+                change(memory + index * 4)
+            }
+            index += 1
+        }
+    })
+}
+
+fn RasterColorizeAlpha(surface drawing.Picture, r f64, g f64, b f64, opacity f64, invert bool) void {
+    eachPixel(surface, fn(pixel *u8) void capture(r, g, b, opacity, invert) {
+        // SAFETY: a pixel has four bytes.
+        unsafe {
+            var a = f64.From(*(pixel + 3)) / 255.0
+            if invert { a = 1.0 - a }
+            a *= opacity
+            *pixel = values.ByteOfF64(b * a * 255.0)
+            *(pixel + 1) = values.ByteOfF64(g * a * 255.0)
+            *(pixel + 2) = values.ByteOfF64(r * a * 255.0)
+            *(pixel + 3) = values.ByteOfF64(a * 255.0)
+        }
+    })
+}
+
+fn RasterLuminanceToAlpha(surface drawing.Picture, invert bool, clip bool) void {
+    const outside = if clip { 0.0 } else { 1.0 }
+    eachPixel(surface, fn(pixel *u8) void capture(invert, outside) {
+        // SAFETY: a pixel has four bytes.
+        unsafe {
+            const a = f64.From(*(pixel + 3)) / 255.0
+            var light = 0.0
+            if a > 0.0 { light = (0.0722 * f64.From(*pixel) + 0.7152 * f64.From(*(pixel + 1)) + 0.2126 * f64.From(*(pixel + 2))) / 255.0 / a }
+            var value = light * a + outside * (1.0 - a)
+            if invert { value = 1.0 - value }
+            const level = values.ByteOfF64(numeric.Clamp(value, 0.0, 1.0) * 255.0)
+            *pixel = level
+            *(pixel + 1) = level
+            *(pixel + 2) = level
+            *(pixel + 3) = level
+        }
+    })
+}
+
+fn RasterMaskWith(target drawing.Picture, mask drawing.Picture) void {
+    const cover = mask.Load()
+    const octets = cover.Octets()
+    const across = cover.Width
+    const down = cover.Height
+    target.Surface().EditMemory(fn(memory *u8, width i32, height i32) void capture(octets, across, down) {
+        // SAFETY: positions stay inside both surfaces and octets lives to the end.
+        unsafe {
+            const levels = pointerCast<*u8>(octets.Data())
+            var y = 0
+            while y < height && y < down {
+                var x = 0
+                while x < width && x < across {
+                    const a = f64.From(*(levels + raised(y * across + x) * 4 + 3)) / 255.0
+                    const pixel = memory + raised(y * width + x) * 4
+                    var channel usize = 0
+                    while channel < 4 {
+                        *(pixel + channel) = values.ByteOfF64(f64.From(*(pixel + channel)) * a)
+                        channel += 1
+                    }
+                    x += 1
+                }
+                y += 1
+            }
+        }
+    })
+}

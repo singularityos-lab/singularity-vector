@@ -1,0 +1,2659 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+enum HandleMode {
+    Auto
+    Corner
+    Smooth
+    Symmetric
+}
+
+methods HandleMode {
+    fn Value(self) i32 {
+        match self {
+            Auto: 0
+            Corner: 1
+            Smooth: 2
+            Symmetric: 3
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn HandleModeOf(value i32) HandleMode {
+    if value == 1 return HandleMode.Corner
+    if value == 2 return HandleMode.Smooth
+    if value == 3 return HandleMode.Symmetric
+    HandleMode.Auto
+}
+
+struct walkFuncData {
+    run fn(VectorNode) bool
+}
+
+struct WalkFunc implements cells.Handle<WalkFunc> {
+    cell cells.Cell<walkFuncData>
+
+    fn Clone(self) WalkFunc { WalkFunc { cell = self.cell.Clone() } }
+
+    fn Same(self, other WalkFunc) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, n VectorNode) bool { cells.Read(self.cell, fn(data walkFuncData) bool capture(n) { runWalkFunc(data.run, n) }) }
+}
+
+fn NoWalkFunc() WalkFunc { WalkFunc { cell = cells.NullCell<walkFuncData>() } }
+
+fn NewWalkFunc($run fn(VectorNode) bool) WalkFunc { WalkFunc { cell = cells.NewCell<walkFuncData>(walkFuncData { run = run }) } }
+
+fn runWalkFunc(call fn(VectorNode) bool, n VectorNode) bool { call(n) }
+
+struct weakVectorNode {
+    cell cells.Weak<vectorNodeData>
+    sort weakVectorNodeSort
+
+    fn Clone(self) weakVectorNode { weakVectorNode { cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Get(self) VectorNode { VectorNode { cell = self.cell.Get() sort = self.sort.Get() } }
+}
+
+enum weakVectorNodeSort {
+    Plain
+    PathNode(cells.Weak<pathNodeData>)
+    GroupNode(cells.Weak<groupNodeData>)
+    ChartNode(weakChartNodeCells)
+    Shape3DNode(weakShape3DNodeCells)
+    BlendNode(weakBlendNodeCells)
+    RepeatNode(weakRepeatNodeCells)
+    EnvelopeNode(weakEnvelopeNodeCells)
+    LivePaintNode(weakLivePaintNodeCells)
+    TextNode(cells.Weak<textNodeData>)
+    ImageNode(cells.Weak<imageNodeData>)
+    SymbolNode(cells.Weak<symbolNodeData>)
+    MeshNode(cells.Weak<meshNodeData>)
+}
+
+struct weakChartNodeCells {
+    cell0 cells.Weak<groupNodeData>
+    cell1 cells.Weak<chartNodeData>
+
+    fn Clone(self) weakChartNodeCells { weakChartNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+
+    fn Get(self) chartNodeCells { chartNodeCells { cell0 = self.cell0.Get() cell1 = self.cell1.Get() } }
+}
+
+struct weakShape3DNodeCells {
+    cell0 cells.Weak<groupNodeData>
+    cell1 cells.Weak<shape3DNodeData>
+
+    fn Clone(self) weakShape3DNodeCells { weakShape3DNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+
+    fn Get(self) shape3DNodeCells { shape3DNodeCells { cell0 = self.cell0.Get() cell1 = self.cell1.Get() } }
+}
+
+struct weakBlendNodeCells {
+    cell0 cells.Weak<groupNodeData>
+    cell1 cells.Weak<blendNodeData>
+
+    fn Clone(self) weakBlendNodeCells { weakBlendNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+
+    fn Get(self) blendNodeCells { blendNodeCells { cell0 = self.cell0.Get() cell1 = self.cell1.Get() } }
+}
+
+struct weakRepeatNodeCells {
+    cell0 cells.Weak<groupNodeData>
+    cell1 cells.Weak<repeatNodeData>
+
+    fn Clone(self) weakRepeatNodeCells { weakRepeatNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+
+    fn Get(self) repeatNodeCells { repeatNodeCells { cell0 = self.cell0.Get() cell1 = self.cell1.Get() } }
+}
+
+struct weakEnvelopeNodeCells {
+    cell0 cells.Weak<groupNodeData>
+    cell1 cells.Weak<envelopeNodeData>
+
+    fn Clone(self) weakEnvelopeNodeCells { weakEnvelopeNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+
+    fn Get(self) envelopeNodeCells { envelopeNodeCells { cell0 = self.cell0.Get() cell1 = self.cell1.Get() } }
+}
+
+struct weakLivePaintNodeCells {
+    cell0 cells.Weak<groupNodeData>
+    cell1 cells.Weak<livePaintNodeData>
+
+    fn Clone(self) weakLivePaintNodeCells { weakLivePaintNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+
+    fn Get(self) livePaintNodeCells { livePaintNodeCells { cell0 = self.cell0.Get() cell1 = self.cell1.Get() } }
+}
+
+methods weakVectorNodeSort {
+    fn Clone(self) weakVectorNodeSort {
+        match self {
+            Plain: .Plain
+            PathNode(held): .PathNode(held.Clone())
+            GroupNode(held): .GroupNode(held.Clone())
+            ChartNode(held): .ChartNode(held.Clone())
+            Shape3DNode(held): .Shape3DNode(held.Clone())
+            BlendNode(held): .BlendNode(held.Clone())
+            RepeatNode(held): .RepeatNode(held.Clone())
+            EnvelopeNode(held): .EnvelopeNode(held.Clone())
+            LivePaintNode(held): .LivePaintNode(held.Clone())
+            TextNode(held): .TextNode(held.Clone())
+            ImageNode(held): .ImageNode(held.Clone())
+            SymbolNode(held): .SymbolNode(held.Clone())
+            MeshNode(held): .MeshNode(held.Clone())
+        }
+    }
+
+    fn Get(self) vectorNodeSort {
+        match self {
+            Plain: .Plain
+            PathNode(held): .PathNode(held.Get())
+            GroupNode(held): .GroupNode(held.Get())
+            ChartNode(held): .ChartNode(held.Get())
+            Shape3DNode(held): .Shape3DNode(held.Get())
+            BlendNode(held): .BlendNode(held.Get())
+            RepeatNode(held): .RepeatNode(held.Get())
+            EnvelopeNode(held): .EnvelopeNode(held.Get())
+            LivePaintNode(held): .LivePaintNode(held.Get())
+            TextNode(held): .TextNode(held.Get())
+            ImageNode(held): .ImageNode(held.Get())
+            SymbolNode(held): .SymbolNode(held.Get())
+            MeshNode(held): .MeshNode(held.Get())
+        }
+    }
+}
+
+fn weakenVectorNodeSort(sort vectorNodeSort) weakVectorNodeSort {
+    match sort {
+        Plain: .Plain
+        PathNode(held): .PathNode(held.Weak())
+        GroupNode(held): .GroupNode(held.Weak())
+        ChartNode(held): .ChartNode(weakChartNodeCells { cell0 = held.cell0.Weak() cell1 = held.cell1.Weak() })
+        Shape3DNode(held): .Shape3DNode(weakShape3DNodeCells { cell0 = held.cell0.Weak() cell1 = held.cell1.Weak() })
+        BlendNode(held): .BlendNode(weakBlendNodeCells { cell0 = held.cell0.Weak() cell1 = held.cell1.Weak() })
+        RepeatNode(held): .RepeatNode(weakRepeatNodeCells { cell0 = held.cell0.Weak() cell1 = held.cell1.Weak() })
+        EnvelopeNode(held): .EnvelopeNode(weakEnvelopeNodeCells { cell0 = held.cell0.Weak() cell1 = held.cell1.Weak() })
+        LivePaintNode(held): .LivePaintNode(weakLivePaintNodeCells { cell0 = held.cell0.Weak() cell1 = held.cell1.Weak() })
+        TextNode(held): .TextNode(held.Weak())
+        ImageNode(held): .ImageNode(held.Weak())
+        SymbolNode(held): .SymbolNode(held.Weak())
+        MeshNode(held): .MeshNode(held.Weak())
+    }
+}
+
+struct vectorNodeData {
+    id String
+    name String
+    hidden bool
+    locked bool
+    opacity f64
+    blend BlendMode
+    isolate bool
+    knockout bool
+    appearance cells.List<PaintLayer>
+    effects cells.List<Effect>
+    mask VectorNode
+    maskClip bool
+    maskInvert bool
+    styleId String
+    note String
+    parent weakGroupNode
+    owner weakVectorDocument
+}
+
+enum vectorNodeSort {
+    Plain
+    PathNode(cells.Cell<pathNodeData>)
+    GroupNode(cells.Cell<groupNodeData>)
+    ChartNode(chartNodeCells)
+    Shape3DNode(shape3DNodeCells)
+    BlendNode(blendNodeCells)
+    RepeatNode(repeatNodeCells)
+    EnvelopeNode(envelopeNodeCells)
+    LivePaintNode(livePaintNodeCells)
+    TextNode(cells.Cell<textNodeData>)
+    ImageNode(cells.Cell<imageNodeData>)
+    SymbolNode(cells.Cell<symbolNodeData>)
+    MeshNode(cells.Cell<meshNodeData>)
+}
+
+struct chartNodeCells {
+    cell0 cells.Cell<groupNodeData>
+    cell1 cells.Cell<chartNodeData>
+
+    fn Clone(self) chartNodeCells { chartNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+struct shape3DNodeCells {
+    cell0 cells.Cell<groupNodeData>
+    cell1 cells.Cell<shape3DNodeData>
+
+    fn Clone(self) shape3DNodeCells { shape3DNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+struct blendNodeCells {
+    cell0 cells.Cell<groupNodeData>
+    cell1 cells.Cell<blendNodeData>
+
+    fn Clone(self) blendNodeCells { blendNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+struct repeatNodeCells {
+    cell0 cells.Cell<groupNodeData>
+    cell1 cells.Cell<repeatNodeData>
+
+    fn Clone(self) repeatNodeCells { repeatNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+struct envelopeNodeCells {
+    cell0 cells.Cell<groupNodeData>
+    cell1 cells.Cell<envelopeNodeData>
+
+    fn Clone(self) envelopeNodeCells { envelopeNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+struct livePaintNodeCells {
+    cell0 cells.Cell<groupNodeData>
+    cell1 cells.Cell<livePaintNodeData>
+
+    fn Clone(self) livePaintNodeCells { livePaintNodeCells { cell0 = self.cell0.Clone() cell1 = self.cell1.Clone() } }
+}
+
+methods vectorNodeSort {
+    fn Clone(self) vectorNodeSort {
+        match self {
+            Plain: .Plain
+            PathNode(held): .PathNode(held.Clone())
+            GroupNode(held): .GroupNode(held.Clone())
+            ChartNode(held): .ChartNode(held.Clone())
+            Shape3DNode(held): .Shape3DNode(held.Clone())
+            BlendNode(held): .BlendNode(held.Clone())
+            RepeatNode(held): .RepeatNode(held.Clone())
+            EnvelopeNode(held): .EnvelopeNode(held.Clone())
+            LivePaintNode(held): .LivePaintNode(held.Clone())
+            TextNode(held): .TextNode(held.Clone())
+            ImageNode(held): .ImageNode(held.Clone())
+            SymbolNode(held): .SymbolNode(held.Clone())
+            MeshNode(held): .MeshNode(held.Clone())
+        }
+    }
+
+    fn asPathNode(self, node VectorNode) PathNode {
+        match self {
+            PathNode(held): PathNode { base = node.Clone() cell = held.Clone() }
+            _: NoPathNode()
+        }
+    }
+
+    fn isPathNode(self) bool {
+        match self {
+            PathNode(_held): true
+            _: false
+        }
+    }
+
+    fn asGroupNode(self, node VectorNode) GroupNode {
+        match self {
+            GroupNode(held): GroupNode { base = node.Clone() cell = held.Clone() }
+            ChartNode(held): GroupNode { base = node.Clone() cell = held.cell0.Clone() }
+            Shape3DNode(held): GroupNode { base = node.Clone() cell = held.cell0.Clone() }
+            BlendNode(held): GroupNode { base = node.Clone() cell = held.cell0.Clone() }
+            RepeatNode(held): GroupNode { base = node.Clone() cell = held.cell0.Clone() }
+            EnvelopeNode(held): GroupNode { base = node.Clone() cell = held.cell0.Clone() }
+            LivePaintNode(held): GroupNode { base = node.Clone() cell = held.cell0.Clone() }
+            _: NoGroupNode()
+        }
+    }
+
+    fn isGroupNode(self) bool {
+        match self {
+            GroupNode(_held): true
+            ChartNode(_held): true
+            Shape3DNode(_held): true
+            BlendNode(_held): true
+            RepeatNode(_held): true
+            EnvelopeNode(_held): true
+            LivePaintNode(_held): true
+            _: false
+        }
+    }
+
+    fn asChartNode(self, node VectorNode) ChartNode {
+        match self {
+            ChartNode(held): ChartNode { base = GroupNode { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoChartNode()
+        }
+    }
+
+    fn isChartNode(self) bool {
+        match self {
+            ChartNode(_held): true
+            _: false
+        }
+    }
+
+    fn asShape3DNode(self, node VectorNode) Shape3DNode {
+        match self {
+            Shape3DNode(held): Shape3DNode { base = GroupNode { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoShape3DNode()
+        }
+    }
+
+    fn isShape3DNode(self) bool {
+        match self {
+            Shape3DNode(_held): true
+            _: false
+        }
+    }
+
+    fn asBlendNode(self, node VectorNode) BlendNode {
+        match self {
+            BlendNode(held): BlendNode { base = GroupNode { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoBlendNode()
+        }
+    }
+
+    fn isBlendNode(self) bool {
+        match self {
+            BlendNode(_held): true
+            _: false
+        }
+    }
+
+    fn asRepeatNode(self, node VectorNode) RepeatNode {
+        match self {
+            RepeatNode(held): RepeatNode { base = GroupNode { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoRepeatNode()
+        }
+    }
+
+    fn isRepeatNode(self) bool {
+        match self {
+            RepeatNode(_held): true
+            _: false
+        }
+    }
+
+    fn asEnvelopeNode(self, node VectorNode) EnvelopeNode {
+        match self {
+            EnvelopeNode(held): EnvelopeNode { base = GroupNode { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoEnvelopeNode()
+        }
+    }
+
+    fn isEnvelopeNode(self) bool {
+        match self {
+            EnvelopeNode(_held): true
+            _: false
+        }
+    }
+
+    fn asLivePaintNode(self, node VectorNode) LivePaintNode {
+        match self {
+            LivePaintNode(held): LivePaintNode { base = GroupNode { base = node.Clone() cell = held.cell0.Clone() } cell = held.cell1.Clone() }
+            _: NoLivePaintNode()
+        }
+    }
+
+    fn isLivePaintNode(self) bool {
+        match self {
+            LivePaintNode(_held): true
+            _: false
+        }
+    }
+
+    fn asTextNode(self, node VectorNode) TextNode {
+        match self {
+            TextNode(held): TextNode { base = node.Clone() cell = held.Clone() }
+            _: NoTextNode()
+        }
+    }
+
+    fn isTextNode(self) bool {
+        match self {
+            TextNode(_held): true
+            _: false
+        }
+    }
+
+    fn asImageNode(self, node VectorNode) ImageNode {
+        match self {
+            ImageNode(held): ImageNode { base = node.Clone() cell = held.Clone() }
+            _: NoImageNode()
+        }
+    }
+
+    fn isImageNode(self) bool {
+        match self {
+            ImageNode(_held): true
+            _: false
+        }
+    }
+
+    fn asSymbolNode(self, node VectorNode) SymbolNode {
+        match self {
+            SymbolNode(held): SymbolNode { base = node.Clone() cell = held.Clone() }
+            _: NoSymbolNode()
+        }
+    }
+
+    fn isSymbolNode(self) bool {
+        match self {
+            SymbolNode(_held): true
+            _: false
+        }
+    }
+
+    fn asMeshNode(self, node VectorNode) MeshNode {
+        match self {
+            MeshNode(held): MeshNode { base = node.Clone() cell = held.Clone() }
+            _: NoMeshNode()
+        }
+    }
+
+    fn isMeshNode(self) bool {
+        match self {
+            MeshNode(_held): true
+            _: false
+        }
+    }
+}
+
+struct VectorNode implements cells.Handle<VectorNode> {
+    cell cells.Cell<vectorNodeData>
+    sort vectorNodeSort
+
+    fn Clone(self) VectorNode { VectorNode { cell = self.cell.Clone() sort = self.sort.Clone() } }
+
+    fn Same(self, other VectorNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Weak(self) weakVectorNode { weakVectorNode { cell = self.cell.Weak() sort = weakenVectorNodeSort(self.sort) } }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data vectorNodeData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data vectorNodeData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Hidden(self) bool { cells.Read(self.cell, fn(data vectorNodeData) bool { data.hidden }) }
+
+    fn SetHidden(self, value bool) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.hidden = value }) }
+
+    fn Locked(self) bool { cells.Read(self.cell, fn(data vectorNodeData) bool { data.locked }) }
+
+    fn SetLocked(self, value bool) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.locked = value }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data vectorNodeData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.opacity = value }) }
+
+    fn Blend(self) BlendMode { cells.Read(self.cell, fn(data vectorNodeData) BlendMode { data.blend }) }
+
+    fn SetBlend(self, value BlendMode) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.blend = value }) }
+
+    fn Isolate(self) bool { cells.Read(self.cell, fn(data vectorNodeData) bool { data.isolate }) }
+
+    fn SetIsolate(self, value bool) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.isolate = value }) }
+
+    fn Knockout(self) bool { cells.Read(self.cell, fn(data vectorNodeData) bool { data.knockout }) }
+
+    fn SetKnockout(self, value bool) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.knockout = value }) }
+
+    fn Appearance(self) cells.List<PaintLayer> { cells.Read(self.cell, fn(data vectorNodeData) cells.List<PaintLayer> { data.appearance.Clone() }) }
+
+    fn SetAppearance(self, value cells.List<PaintLayer>) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.appearance = value.Clone() }) }
+
+    fn Effects(self) cells.List<Effect> { cells.Read(self.cell, fn(data vectorNodeData) cells.List<Effect> { data.effects.Clone() }) }
+
+    fn SetEffects(self, value cells.List<Effect>) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.effects = value.Clone() }) }
+
+    fn Mask(self) VectorNode { cells.Read(self.cell, fn(data vectorNodeData) VectorNode { data.mask.Clone() }) }
+
+    fn SetMask(self, value VectorNode) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.mask = value.Clone() }) }
+
+    fn MaskClip(self) bool { cells.Read(self.cell, fn(data vectorNodeData) bool { data.maskClip }) }
+
+    fn SetMaskClip(self, value bool) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.maskClip = value }) }
+
+    fn MaskInvert(self) bool { cells.Read(self.cell, fn(data vectorNodeData) bool { data.maskInvert }) }
+
+    fn SetMaskInvert(self, value bool) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.maskInvert = value }) }
+
+    fn StyleId(self) String { cells.Read(self.cell, fn(data vectorNodeData) String { strings.Copy(data.styleId) }) }
+
+    fn SetStyleId(self, value String) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.styleId = strings.Copy(value) }) }
+
+    fn Note(self) String { cells.Read(self.cell, fn(data vectorNodeData) String { strings.Copy(data.note) }) }
+
+    fn SetNote(self, value String) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.note = strings.Copy(value) }) }
+
+    fn Parent(self) GroupNode { cells.Read(self.cell, fn(data vectorNodeData) GroupNode { data.parent.Get() }) }
+
+    fn SetParent(self, value GroupNode) void { self.cell.Edit(fn(&data vectorNodeData) void capture(value) { data.parent = value.Weak() }) }
+
+    fn SetDocument(self, d VectorDocument) void { self.cell.Edit(fn(&data vectorNodeData) void capture(d) { data.owner = d.Weak() }) }
+
+    fn Document(self) VectorDocument { cells.Read(self.cell, fn(data vectorNodeData) VectorDocument { data.owner.Get() }) }
+
+    fn KindName(self) String {
+        if self.IsMeshNode() return self.AsMeshNode().KindName()
+        if self.IsSymbolNode() return self.AsSymbolNode().KindName()
+        if self.IsImageNode() return self.AsImageNode().KindName()
+        if self.IsTextNode() return self.AsTextNode().KindName()
+        if self.IsLivePaintNode() return self.AsLivePaintNode().KindName()
+        if self.IsEnvelopeNode() return self.AsEnvelopeNode().KindName()
+        if self.IsRepeatNode() return self.AsRepeatNode().KindName()
+        if self.IsBlendNode() return self.AsBlendNode().KindName()
+        if self.IsShape3DNode() return self.AsShape3DNode().KindName()
+        if self.IsChartNode() return self.AsChartNode().KindName()
+        if self.IsGroupNode() return self.AsGroupNode().ownKindName()
+        if self.IsPathNode() return self.AsPathNode().KindName()
+        panic("abstract")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        if self.IsMeshNode() return self.AsMeshNode().MakeEmpty()
+        if self.IsSymbolNode() return self.AsSymbolNode().MakeEmpty()
+        if self.IsImageNode() return self.AsImageNode().MakeEmpty()
+        if self.IsTextNode() return self.AsTextNode().MakeEmpty()
+        if self.IsLivePaintNode() return self.AsLivePaintNode().MakeEmpty()
+        if self.IsEnvelopeNode() return self.AsEnvelopeNode().MakeEmpty()
+        if self.IsRepeatNode() return self.AsRepeatNode().MakeEmpty()
+        if self.IsBlendNode() return self.AsBlendNode().MakeEmpty()
+        if self.IsShape3DNode() return self.AsShape3DNode().MakeEmpty()
+        if self.IsChartNode() return self.AsChartNode().MakeEmpty()
+        if self.IsGroupNode() return self.AsGroupNode().ownMakeEmpty()
+        if self.IsPathNode() return self.AsPathNode().MakeEmpty()
+        panic("abstract")
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        if self.IsMeshNode() return self.AsMeshNode().GeometricBounds()
+        if self.IsSymbolNode() return self.AsSymbolNode().GeometricBounds()
+        if self.IsImageNode() return self.AsImageNode().GeometricBounds()
+        if self.IsTextNode() return self.AsTextNode().GeometricBounds()
+        if self.IsLivePaintNode() return self.AsGroupNode().ownGeometricBounds()
+        if self.IsEnvelopeNode() return self.AsGroupNode().ownGeometricBounds()
+        if self.IsRepeatNode() return self.AsRepeatNode().GeometricBounds()
+        if self.IsBlendNode() return self.AsGroupNode().ownGeometricBounds()
+        if self.IsShape3DNode() return self.AsShape3DNode().GeometricBounds()
+        if self.IsChartNode() return self.AsChartNode().GeometricBounds()
+        if self.IsGroupNode() return self.AsGroupNode().ownGeometricBounds()
+        if self.IsPathNode() return self.AsPathNode().GeometricBounds()
+        panic("abstract")
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        if self.IsMeshNode() {
+            self.AsMeshNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsSymbolNode() {
+            self.AsSymbolNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsImageNode() {
+            self.AsImageNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsTextNode() {
+            self.AsTextNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsLivePaintNode() {
+            self.AsLivePaintNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsEnvelopeNode() {
+            self.AsEnvelopeNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsRepeatNode() {
+            self.AsGroupNode().ownApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsBlendNode() {
+            self.AsBlendNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsShape3DNode() {
+            self.AsShape3DNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsChartNode() {
+            self.AsChartNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsGroupNode() {
+            self.AsGroupNode().ownApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.IsPathNode() {
+            self.AsPathNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        panic("abstract")
+    }
+
+    fn Outline(self) shapes.PathData {
+        if self.IsMeshNode() return self.AsMeshNode().Outline()
+        if self.IsSymbolNode() return self.AsSymbolNode().Outline()
+        if self.IsImageNode() return self.AsImageNode().Outline()
+        if self.IsTextNode() return self.AsTextNode().Outline()
+        if self.IsLivePaintNode() return self.AsGroupNode().Outline()
+        if self.IsEnvelopeNode() return self.AsGroupNode().Outline()
+        if self.IsRepeatNode() return self.AsGroupNode().Outline()
+        if self.IsBlendNode() return self.AsGroupNode().Outline()
+        if self.IsShape3DNode() return self.AsGroupNode().Outline()
+        if self.IsChartNode() return self.AsGroupNode().Outline()
+        if self.IsGroupNode() return self.AsGroupNode().Outline()
+        if self.IsPathNode() return self.AsPathNode().Outline()
+        self.ownOutline()
+    }
+
+    fn ownOutline(self) shapes.PathData {
+        return shapes.NoPathData()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        if self.IsMeshNode() {
+            self.AsMeshNode().CopyInto(target)
+            return
+        }
+        if self.IsSymbolNode() {
+            self.AsSymbolNode().CopyInto(target)
+            return
+        }
+        if self.IsImageNode() {
+            self.AsImageNode().CopyInto(target)
+            return
+        }
+        if self.IsTextNode() {
+            self.AsTextNode().CopyInto(target)
+            return
+        }
+        if self.IsLivePaintNode() {
+            self.AsLivePaintNode().CopyInto(target)
+            return
+        }
+        if self.IsEnvelopeNode() {
+            self.AsEnvelopeNode().CopyInto(target)
+            return
+        }
+        if self.IsRepeatNode() {
+            self.AsRepeatNode().CopyInto(target)
+            return
+        }
+        if self.IsBlendNode() {
+            self.AsBlendNode().CopyInto(target)
+            return
+        }
+        if self.IsShape3DNode() {
+            self.AsShape3DNode().CopyInto(target)
+            return
+        }
+        if self.IsChartNode() {
+            self.AsChartNode().CopyInto(target)
+            return
+        }
+        if self.IsGroupNode() {
+            self.AsGroupNode().ownCopyInto(target)
+            return
+        }
+        if self.IsPathNode() {
+            self.AsPathNode().CopyInto(target)
+            return
+        }
+        self.ownCopyInto(target)
+    }
+
+    fn ownCopyInto(self, target VectorNode) void {
+        self.CopyCommon(target)
+        target.SetDocument(self.Document())
+    }
+
+    fn CopyCommon(self, target VectorNode) void {
+        target.SetIdValue(self.IdValue())
+        target.SetName(self.Name())
+        target.SetHidden(self.Hidden())
+        target.SetLocked(self.Locked())
+        target.SetOpacity(self.Opacity())
+        target.SetBlend(self.Blend())
+        target.SetIsolate(self.Isolate())
+        target.SetKnockout(self.Knockout())
+        target.Appearance().Clear()
+        for l in self.Appearance().Items() {
+            target.Appearance().Add(l.Copy())
+        }
+        target.Effects().Clear()
+        for e in self.Effects().Items() {
+            target.Effects().Add(e.Copy())
+        }
+        target.SetMask(self.Mask().Duplicate() if !self.Mask().IsNull() else NoVectorNode())
+        target.SetMaskClip(self.MaskClip())
+        target.SetMaskInvert(self.MaskInvert())
+        target.SetStyleId(self.StyleId())
+        target.SetNote(self.Note())
+    }
+
+    fn Duplicate(self) VectorNode {
+        const n = self.MakeEmpty()
+        self.CopyInto(n)
+        return n
+    }
+
+    fn FirstFill(self) PaintLayer {
+        for l in self.Appearance().Items() {
+            if !l.Stroke() return l
+        }
+        return NoPaintLayer()
+    }
+
+    fn FirstStroke(self) PaintLayer {
+        for l in self.Appearance().Items() {
+            if l.Stroke() return l
+        }
+        return NoPaintLayer()
+    }
+
+    fn EnsureFill(self) PaintLayer {
+        var f = self.FirstFill()
+        if f.IsNull() {
+            f = NewPaintLayerFill(NewPaint())
+            self.Appearance().Insert(0, f.Clone())
+        }
+        return f
+    }
+
+    fn EnsureStroke(self) PaintLayer {
+        var s = self.FirstStroke()
+        if s.IsNull() {
+            s = NewPaintLayerLine(NewPaint(), 1.0)
+            self.Appearance().Add(s.Clone())
+        }
+        return s
+    }
+
+    fn SetBasic(self, fill Paint, stroke Paint, width f64) void {
+        self.Appearance().Clear()
+        self.Appearance().Add(NewPaintLayerFill(fill))
+        self.Appearance().Add(NewPaintLayerLine(stroke, width))
+    }
+
+    fn StrokeMargin(self) f64 {
+        var m = 0.0
+        for l in self.Appearance().Items() {
+            if !l.Stroke() || !l.Paint().Visible() continue
+            var w = l.Width() * (1.0 if l.Align() == shapes.StrokeAlign.Outside else (0.0 if l.Align() == shapes.StrokeAlign.Inside else 0.5))
+            if l.Join() == shapes.JoinKind.Miter {
+                w *= numeric.Min(l.Miter(), 4.0)
+            }
+            m = numeric.Max(m, w)
+        }
+        for e in self.Effects().Items() {
+            if !e.Enabled() continue
+            if e.Kind() == "drop-shadow" {
+                m = numeric.Max(m, e.GetNum("blur", 5.0) * 2.0 + numeric.Max(numeric.Abs(e.GetNum("dx", 7.0)), numeric.Abs(e.GetNum("dy", 7.0))))
+            } else {
+                if e.Kind() == "outer-glow" || e.Kind() == "blur" {
+                    m = numeric.Max(m, e.GetNum("blur", 5.0) * 2.0)
+                } else {
+                    if e.Kind() == "offset" {
+                        m = numeric.Max(m, numeric.Abs(e.GetNum("distance", 10.0)))
+                    } else {
+                        if e.Kind() == "roughen" || e.Kind() == "zigzag" {
+                            m = numeric.Max(m, e.GetNum("size", 5.0))
+                        }
+                    }
+                }
+            }
+        }
+        return m
+    }
+
+    fn VisualBounds(self) shapes.Rect {
+        const b = self.GeometricBounds()
+        if b.W < 0.0 return b
+        return b.Inflate(self.StrokeMargin())
+    }
+
+    fn EffectivelyHidden(self) bool {
+        var n = self.Clone()
+        while !n.IsNull() {
+            if n.Hidden() return true
+            n = n.Parent().base.Clone()
+        }
+        return false
+    }
+
+    fn EffectivelyLocked(self) bool {
+        var n = self.Clone()
+        while !n.IsNull() {
+            if n.Locked() return true
+            n = n.Parent().base.Clone()
+        }
+        return false
+    }
+
+    fn Layer(self) GroupNode {
+        var n = self.Clone()
+        while !n.IsNull() {
+            const g = n.AsGroupNode()
+            if !g.IsNull() && g.IsLayer() && (g.base.Parent().IsNull() || !g.base.Parent().base.IsGroupNode() || !g.base.Parent().IsLayer()) return g
+            n = n.Parent().base.Clone()
+        }
+        return NoGroupNode()
+    }
+
+    fn DisplayName(self) String {
+        if self.IsTextNode() return self.AsTextNode().DisplayName()
+        self.ownDisplayName()
+    }
+
+    fn ownDisplayName(self) String {
+        return self.Name() if self.Name() != "" else self.KindLabel()
+    }
+
+    fn KindLabel(self) String {
+        if self.IsMeshNode() return self.AsMeshNode().KindLabel()
+        if self.IsSymbolNode() return self.AsSymbolNode().KindLabel()
+        if self.IsImageNode() return self.AsImageNode().KindLabel()
+        if self.IsTextNode() return self.AsTextNode().KindLabel()
+        if self.IsLivePaintNode() return self.AsLivePaintNode().KindLabel()
+        if self.IsEnvelopeNode() return self.AsEnvelopeNode().KindLabel()
+        if self.IsRepeatNode() return self.AsRepeatNode().KindLabel()
+        if self.IsBlendNode() return self.AsBlendNode().KindLabel()
+        if self.IsShape3DNode() return self.AsShape3DNode().KindLabel()
+        if self.IsChartNode() return self.AsChartNode().KindLabel()
+        if self.IsGroupNode() return self.AsGroupNode().ownKindLabel()
+        if self.IsPathNode() return self.AsPathNode().KindLabel()
+        self.ownKindLabel()
+    }
+
+    fn ownKindLabel(self) String {
+        return self.KindName()
+    }
+
+    fn AsPathNode(self) PathNode { self.sort.asPathNode(self) }
+
+    fn IsPathNode(self) bool { self.sort.isPathNode() }
+
+    fn AsGroupNode(self) GroupNode { self.sort.asGroupNode(self) }
+
+    fn IsGroupNode(self) bool { self.sort.isGroupNode() }
+
+    fn AsChartNode(self) ChartNode { self.sort.asChartNode(self) }
+
+    fn IsChartNode(self) bool { self.sort.isChartNode() }
+
+    fn AsShape3DNode(self) Shape3DNode { self.sort.asShape3DNode(self) }
+
+    fn IsShape3DNode(self) bool { self.sort.isShape3DNode() }
+
+    fn AsBlendNode(self) BlendNode { self.sort.asBlendNode(self) }
+
+    fn IsBlendNode(self) bool { self.sort.isBlendNode() }
+
+    fn AsRepeatNode(self) RepeatNode { self.sort.asRepeatNode(self) }
+
+    fn IsRepeatNode(self) bool { self.sort.isRepeatNode() }
+
+    fn AsEnvelopeNode(self) EnvelopeNode { self.sort.asEnvelopeNode(self) }
+
+    fn IsEnvelopeNode(self) bool { self.sort.isEnvelopeNode() }
+
+    fn AsLivePaintNode(self) LivePaintNode { self.sort.asLivePaintNode(self) }
+
+    fn IsLivePaintNode(self) bool { self.sort.isLivePaintNode() }
+
+    fn AsTextNode(self) TextNode { self.sort.asTextNode(self) }
+
+    fn IsTextNode(self) bool { self.sort.isTextNode() }
+
+    fn AsImageNode(self) ImageNode { self.sort.asImageNode(self) }
+
+    fn IsImageNode(self) bool { self.sort.isImageNode() }
+
+    fn AsSymbolNode(self) SymbolNode { self.sort.asSymbolNode(self) }
+
+    fn IsSymbolNode(self) bool { self.sort.isSymbolNode() }
+
+    fn AsMeshNode(self) MeshNode { self.sort.asMeshNode(self) }
+
+    fn IsMeshNode(self) bool { self.sort.isMeshNode() }
+}
+
+fn NoVectorNode() VectorNode { VectorNode { cell = cells.NullCell<vectorNodeData>() sort = .Plain } }
+
+fn vectorNodeFields() vectorNodeData {
+
+    vectorNodeData {
+        id = ""
+        name = ""
+        hidden = false
+        locked = false
+        opacity = 1.0
+        blend = BlendMode.Normal
+        isolate = false
+        knockout = false
+        appearance = cells.Handles<PaintLayer>()
+        effects = cells.Handles<Effect>()
+        mask = NoVectorNode()
+        maskClip = true
+        maskInvert = false
+        styleId = ""
+        note = ""
+        parent = NoGroupNode().Weak()
+        owner = NoVectorDocument().Weak()
+    }
+}
+
+struct liveShapeData {
+    kind String
+    cx f64
+    cy f64
+    w f64
+    h f64
+    angle f64
+    radius f64
+    sides i32
+    inner f64
+    x2 f64
+    y2 f64
+}
+
+struct LiveShape implements cells.Handle<LiveShape> {
+    cell cells.Cell<liveShapeData>
+
+    fn Clone(self) LiveShape { LiveShape { cell = self.cell.Clone() } }
+
+    fn Same(self, other LiveShape) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data liveShapeData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Cx(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.cx }) }
+
+    fn SetCx(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.cx = value }) }
+
+    fn Cy(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.cy }) }
+
+    fn SetCy(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.cy = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.h = value }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.angle = value }) }
+
+    fn Radius(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.radius }) }
+
+    fn SetRadius(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.radius = value }) }
+
+    fn Sides(self) i32 { cells.Read(self.cell, fn(data liveShapeData) i32 { data.sides }) }
+
+    fn SetSides(self, value i32) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.sides = value }) }
+
+    fn Inner(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.inner }) }
+
+    fn SetInner(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.inner = value }) }
+
+    fn X2(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.x2 }) }
+
+    fn SetX2(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.x2 = value }) }
+
+    fn Y2(self) f64 { cells.Read(self.cell, fn(data liveShapeData) f64 { data.y2 }) }
+
+    fn SetY2(self, value f64) void { self.cell.Edit(fn(&data liveShapeData) void capture(value) { data.y2 = value }) }
+
+    fn Copy(self) LiveShape {
+        const o = NewLiveShape()
+        o.SetKind(self.Kind())
+        o.SetCx(self.Cx())
+        o.SetCy(self.Cy())
+        o.SetW(self.W())
+        o.SetH(self.H())
+        o.SetAngle(self.Angle())
+        o.SetRadius(self.Radius())
+        o.SetSides(self.Sides())
+        o.SetInner(self.Inner())
+        o.SetX2(self.X2())
+        o.SetY2(self.Y2())
+        return o
+    }
+
+    fn Build(self) shapes.PathData {
+        var p = shapes.NoPathData()
+        const subject = self.Kind()
+        if subject == "ellipse" {
+            p = shapes.NewPathDataEllipse(0.0, 0.0, self.W() / 2.0, self.H() / 2.0)
+        }
+        if subject == "polygon" {
+            p = shapes.NewPathData()
+            var i = 0
+            while i < self.Sides() {
+                const a = -numeric.Pi() / 2.0 + f64.From(i * 2) * numeric.Pi() / f64.From(self.Sides())
+                if i == 0 {
+                    p.MoveTo(numeric.Cos(a) * self.W() / 2.0, numeric.Sin(a) * self.H() / 2.0)
+                } else {
+                    p.LineTo(numeric.Cos(a) * self.W() / 2.0, numeric.Sin(a) * self.H() / 2.0)
+                }
+                i += 1
+            }
+            p.Close()
+        }
+        if subject == "star" {
+            p = shapes.NewPathData()
+            var i = 0
+            while i < self.Sides() * 2 {
+                const a = -numeric.Pi() / 2.0 + f64.From(i) * numeric.Pi() / f64.From(self.Sides())
+                const f = 1.0 if i % 2 == 0 else self.Inner()
+                if i == 0 {
+                    p.MoveTo(numeric.Cos(a) * self.W() / 2.0 * f, numeric.Sin(a) * self.H() / 2.0 * f)
+                } else {
+                    p.LineTo(numeric.Cos(a) * self.W() / 2.0 * f, numeric.Sin(a) * self.H() / 2.0 * f)
+                }
+                i += 1
+            }
+            p.Close()
+        }
+        if subject == "line" {
+            p = shapes.NewPathData()
+            p.MoveTo(self.Cx(), self.Cy())
+            p.LineTo(self.X2(), self.Y2())
+            return p
+        }
+        if subject != "ellipse" && subject != "polygon" && subject != "star" && subject != "line" {
+            if self.Radius() > 0.0 {
+                p = shapes.NewPathDataRoundRect(-self.W() / 2.0, -self.H() / 2.0, self.W(), self.H(), numeric.Min(self.Radius(), numeric.Min(self.W(), self.H()) / 2.0))
+            } else {
+                p = shapes.NewPathDataRect(-self.W() / 2.0, -self.H() / 2.0, self.W(), self.H())
+            }
+        }
+        if self.Kind() == "polygon" || self.Kind() == "star" {
+            if self.Radius() > 0.0 {
+                p = shapes.LiveCornersApply(p, cells.IntMap<f64>(fn(value f64) f64 { value }), cells.NullMap<i32, i32>(), self.Radius(), shapes.CornerKind.Round)
+            }
+        }
+        var m = sit.IdentityMatrix()
+        m.Translate(self.Cx(), self.Cy())
+        m.Rotate(self.Angle())
+        p.Transform(m)
+        return p
+    }
+
+    fn TransformLive(self, t sit.Matrix) bool {
+        if self.Kind() == "line" {
+            const moved = t.TransformPoint(self.Cx(), self.Cy())
+            self.SetCx(moved[0])
+            self.SetCy(moved[1])
+            const moved2 = t.TransformPoint(self.X2(), self.Y2())
+            self.SetX2(moved2[0])
+            self.SetY2(moved2[1])
+            return true
+        }
+        var ax = 1.0
+        var ay = 0.0
+        var bx = 0.0
+        var by = 1.0
+        var r = sit.IdentityMatrix()
+        r.Rotate(self.Angle())
+        const moved = r.TransformDistance(ax, ay)
+        ax = moved[0]
+        ay = moved[1]
+        const moved2 = r.TransformDistance(bx, by)
+        bx = moved2[0]
+        by = moved2[1]
+        const moved3 = t.TransformDistance(ax, ay)
+        ax = moved3[0]
+        ay = moved3[1]
+        const moved4 = t.TransformDistance(bx, by)
+        bx = moved4[0]
+        by = moved4[1]
+        const dot = ax * bx + ay * by
+        if numeric.Abs(dot) > 1e-6 * numeric.Hypot(ax, ay) * numeric.Hypot(bx, by) return false
+        const sa = numeric.Hypot(ax, ay)
+        const sb = numeric.Hypot(bx, by)
+        const cross = ax * by - ay * bx
+        if cross < 0.0 return false
+        const moved5 = t.TransformPoint(self.Cx(), self.Cy())
+        self.SetCx(moved5[0])
+        self.SetCy(moved5[1])
+        self.SetW(self.W() * sa)
+        self.SetH(self.H() * sb)
+        self.SetRadius(self.Radius() * numeric.Sqrt(sa * sb))
+        self.SetAngle(numeric.Atan2(ay, ax))
+        return true
+    }
+}
+
+fn NoLiveShape() LiveShape { LiveShape { cell = cells.NullCell<liveShapeData>() } }
+
+fn liveShapeFields() liveShapeData {
+
+    liveShapeData {
+        kind = "rectangle"
+        cx = 0.0
+        cy = 0.0
+        w = 0.0
+        h = 0.0
+        angle = 0.0
+        radius = 0.0
+        sides = 6
+        inner = 0.5
+        x2 = 0.0
+        y2 = 0.0
+    }
+}
+
+fn freshLiveShape() LiveShape {
+
+    LiveShape { cell = cells.NewCell(liveShapeFields()) }
+}
+
+fn NewLiveShape() LiveShape {
+    const made = freshLiveShape()
+    made
+}
+
+struct pathNodeData {
+    path shapes.PathData
+    evenOdd bool
+    live LiveShape
+    modes cells.Map<i32, i32>
+    corners cells.Map<i32, f64>
+    cornerKinds cells.Map<i32, i32>
+    guide bool
+}
+
+struct PathNode implements cells.Handle<PathNode> {
+    base VectorNode
+    cell cells.Cell<pathNodeData>
+
+    fn Clone(self) PathNode { PathNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other PathNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Path(self) shapes.PathData { cells.Read(self.cell, fn(data pathNodeData) shapes.PathData { data.path.Clone() }) }
+
+    fn SetPath(self, value shapes.PathData) void { self.cell.Edit(fn(&data pathNodeData) void capture(value) { data.path = value.Clone() }) }
+
+    fn EvenOdd(self) bool { cells.Read(self.cell, fn(data pathNodeData) bool { data.evenOdd }) }
+
+    fn SetEvenOdd(self, value bool) void { self.cell.Edit(fn(&data pathNodeData) void capture(value) { data.evenOdd = value }) }
+
+    fn Live(self) LiveShape { cells.Read(self.cell, fn(data pathNodeData) LiveShape { data.live.Clone() }) }
+
+    fn SetLive(self, value LiveShape) void { self.cell.Edit(fn(&data pathNodeData) void capture(value) { data.live = value.Clone() }) }
+
+    fn Modes(self) cells.Map<i32, i32> { cells.Read(self.cell, fn(data pathNodeData) cells.Map<i32, i32> { data.modes.Clone() }) }
+
+    fn SetModes(self, value cells.Map<i32, i32>) void { self.cell.Edit(fn(&data pathNodeData) void capture(value) { data.modes = value.Clone() }) }
+
+    fn Corners(self) cells.Map<i32, f64> { cells.Read(self.cell, fn(data pathNodeData) cells.Map<i32, f64> { data.corners.Clone() }) }
+
+    fn SetCorners(self, value cells.Map<i32, f64>) void { self.cell.Edit(fn(&data pathNodeData) void capture(value) { data.corners = value.Clone() }) }
+
+    fn CornerKinds(self) cells.Map<i32, i32> { cells.Read(self.cell, fn(data pathNodeData) cells.Map<i32, i32> { data.cornerKinds.Clone() }) }
+
+    fn SetCornerKinds(self, value cells.Map<i32, i32>) void { self.cell.Edit(fn(&data pathNodeData) void capture(value) { data.cornerKinds = value.Clone() }) }
+
+    fn Guide(self) bool { cells.Read(self.cell, fn(data pathNodeData) bool { data.guide }) }
+
+    fn SetGuide(self, value bool) void { self.cell.Edit(fn(&data pathNodeData) void capture(value) { data.guide = value }) }
+
+    fn KindName(self) String {
+        return "path"
+    }
+
+    fn KindLabel(self) String {
+        if !self.Live().IsNull() {
+            const subject = self.Live().Kind()
+            if subject == "ellipse" return i18n.Tr("Ellipse")
+            if subject == "polygon" return i18n.Tr("Polygon")
+            if subject == "star" return i18n.Tr("Star")
+            if subject == "line" return i18n.Tr("Line")
+            return i18n.Tr("Rounded Rectangle") if self.Live().Radius() > 0.0 else i18n.Tr("Rectangle")
+        }
+        if shapes.PathOpsContours(self.Path()).Size() > 1 return i18n.Tr("Compound Path")
+        return i18n.Tr("Path")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewPathNode().base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsPathNode()
+        t.SetPath(self.Path().Copy())
+        t.SetEvenOdd(self.EvenOdd())
+        t.SetLive(self.Live().Copy() if !self.Live().IsNull() else NoLiveShape())
+        t.Modes().Clear()
+        const table = self.Modes()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            t.Modes().Set(key, entry)
+        }
+        t.Corners().Clear()
+        const table = self.Corners()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            t.Corners().Set(key, entry)
+        }
+        t.CornerKinds().Clear()
+        const table = self.CornerKinds()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            t.CornerKinds().Set(key, entry)
+        }
+        t.SetGuide(self.Guide())
+    }
+
+    fn RenderPath(self) shapes.PathData {
+        if self.Corners().Size() == 0 return self.Path()
+        return shapes.LiveCornersApply(self.Path(), self.Corners(), self.CornerKinds(), 0.0, shapes.CornerKind.Round)
+    }
+
+    fn Outline(self) shapes.PathData {
+        return self.RenderPath()
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        return shapes.PathOpsTightBounds(self.RenderPath())
+    }
+
+    fn ModeAt(self, index i32) HandleMode {
+        return HandleModeOf(values.ValueOr<i32>(self.Modes().Get(index), 0)) if self.Modes().Has(index) else HandleMode.Auto
+    }
+
+    fn RebuildLive(self) void {
+        if !self.Live().IsNull() {
+            self.SetPath(self.Live().Build())
+        }
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        const before = self.GeometricBounds()
+        if !self.Live().IsNull() && !self.Live().TransformLive(m) {
+            self.SetLive(NoLiveShape())
+        }
+        if !self.Live().IsNull() {
+            self.RebuildLive()
+        } else {
+            self.Path().Transform(m)
+        }
+        TransformsAfterTransform(self.base, before, m, scaleStrokes, true)
+    }
+
+    fn Closed(self) bool {
+        return shapes.PathOpsAllClosed(self.Path())
+    }
+}
+
+fn NoPathNode() PathNode { PathNode { base = NoVectorNode() cell = cells.NullCell<pathNodeData>() } }
+
+fn pathNodeFields() pathNodeData {
+
+    pathNodeData {
+        path = shapes.NewPathData()
+        evenOdd = false
+        live = NoLiveShape()
+        modes = cells.IntMap<i32>(fn(value i32) i32 { value })
+        corners = cells.IntMap<f64>(fn(value f64) f64 { value })
+        cornerKinds = cells.IntMap<i32>(fn(value i32) i32 { value })
+        guide = false
+    }
+}
+
+fn freshPathNode() PathNode {
+    const cell0 = cells.NewCell(pathNodeFields())
+    PathNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .PathNode(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewPathNode() PathNode {
+    const made = freshPathNode()
+    made
+}
+
+fn NewPathNodeWithPath(path shapes.PathData) PathNode {
+    const made = freshPathNode()
+    made.SetPath(path.Clone())
+    made
+}
+
+struct weakGroupNode {
+    base weakVectorNode
+    cell cells.Weak<groupNodeData>
+
+    fn Clone(self) weakGroupNode { weakGroupNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Get(self) GroupNode { GroupNode { base = self.base.Get() cell = self.cell.Get() } }
+}
+
+struct groupNodeData {
+    children cells.List<VectorNode>
+    isLayer bool
+    clip bool
+    color String
+    printable bool
+    template bool
+}
+
+struct GroupNode implements cells.Handle<GroupNode> {
+    base VectorNode
+    cell cells.Cell<groupNodeData>
+
+    fn Clone(self) GroupNode { GroupNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other GroupNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Weak(self) weakGroupNode { weakGroupNode { base = self.base.Weak() cell = self.cell.Weak() } }
+
+    fn Children(self) cells.List<VectorNode> { cells.Read(self.cell, fn(data groupNodeData) cells.List<VectorNode> { data.children.Clone() }) }
+
+    fn SetChildren(self, value cells.List<VectorNode>) void { self.cell.Edit(fn(&data groupNodeData) void capture(value) { data.children = value.Clone() }) }
+
+    fn IsLayer(self) bool { cells.Read(self.cell, fn(data groupNodeData) bool { data.isLayer }) }
+
+    fn SetIsLayer(self, value bool) void { self.cell.Edit(fn(&data groupNodeData) void capture(value) { data.isLayer = value }) }
+
+    fn Clip(self) bool { cells.Read(self.cell, fn(data groupNodeData) bool { data.clip }) }
+
+    fn SetClip(self, value bool) void { self.cell.Edit(fn(&data groupNodeData) void capture(value) { data.clip = value }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data groupNodeData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data groupNodeData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Printable(self) bool { cells.Read(self.cell, fn(data groupNodeData) bool { data.printable }) }
+
+    fn SetPrintable(self, value bool) void { self.cell.Edit(fn(&data groupNodeData) void capture(value) { data.printable = value }) }
+
+    fn Template(self) bool { cells.Read(self.cell, fn(data groupNodeData) bool { data.template }) }
+
+    fn SetTemplate(self, value bool) void { self.cell.Edit(fn(&data groupNodeData) void capture(value) { data.template = value }) }
+
+    fn KindName(self) String {
+        if self.base.IsLivePaintNode() return self.base.AsLivePaintNode().KindName()
+        if self.base.IsEnvelopeNode() return self.base.AsEnvelopeNode().KindName()
+        if self.base.IsRepeatNode() return self.base.AsRepeatNode().KindName()
+        if self.base.IsBlendNode() return self.base.AsBlendNode().KindName()
+        if self.base.IsShape3DNode() return self.base.AsShape3DNode().KindName()
+        if self.base.IsChartNode() return self.base.AsChartNode().KindName()
+        self.ownKindName()
+    }
+
+    fn ownKindName(self) String {
+        return "layer" if self.IsLayer() else "group"
+    }
+
+    fn KindLabel(self) String {
+        if self.base.IsLivePaintNode() return self.base.AsLivePaintNode().KindLabel()
+        if self.base.IsEnvelopeNode() return self.base.AsEnvelopeNode().KindLabel()
+        if self.base.IsRepeatNode() return self.base.AsRepeatNode().KindLabel()
+        if self.base.IsBlendNode() return self.base.AsBlendNode().KindLabel()
+        if self.base.IsShape3DNode() return self.base.AsShape3DNode().KindLabel()
+        if self.base.IsChartNode() return self.base.AsChartNode().KindLabel()
+        self.ownKindLabel()
+    }
+
+    fn ownKindLabel(self) String {
+        if self.IsLayer() return i18n.Tr("Layer")
+        return i18n.Tr("Clip Group") if self.Clip() else i18n.Tr("Group")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        if self.base.IsLivePaintNode() return self.base.AsLivePaintNode().MakeEmpty()
+        if self.base.IsEnvelopeNode() return self.base.AsEnvelopeNode().MakeEmpty()
+        if self.base.IsRepeatNode() return self.base.AsRepeatNode().MakeEmpty()
+        if self.base.IsBlendNode() return self.base.AsBlendNode().MakeEmpty()
+        if self.base.IsShape3DNode() return self.base.AsShape3DNode().MakeEmpty()
+        if self.base.IsChartNode() return self.base.AsChartNode().MakeEmpty()
+        self.ownMakeEmpty()
+    }
+
+    fn ownMakeEmpty(self) VectorNode {
+        return NewGroupNode().base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        if self.base.IsLivePaintNode() {
+            self.base.AsLivePaintNode().CopyInto(target)
+            return
+        }
+        if self.base.IsEnvelopeNode() {
+            self.base.AsEnvelopeNode().CopyInto(target)
+            return
+        }
+        if self.base.IsRepeatNode() {
+            self.base.AsRepeatNode().CopyInto(target)
+            return
+        }
+        if self.base.IsBlendNode() {
+            self.base.AsBlendNode().CopyInto(target)
+            return
+        }
+        if self.base.IsShape3DNode() {
+            self.base.AsShape3DNode().CopyInto(target)
+            return
+        }
+        if self.base.IsChartNode() {
+            self.base.AsChartNode().CopyInto(target)
+            return
+        }
+        self.ownCopyInto(target)
+    }
+
+    fn ownCopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsGroupNode()
+        t.Children().Clear()
+        for c in self.Children().Items() {
+            const cc = c.Duplicate()
+            cc.SetParent(t.Clone())
+            t.Children().Add(cc.Clone())
+        }
+        t.SetIsLayer(self.IsLayer())
+        t.SetClip(self.Clip())
+        t.SetColor(self.Color())
+        t.SetPrintable(self.Printable())
+        t.SetTemplate(self.Template())
+    }
+
+    fn Add(self, n VectorNode, index i32) void {
+        if !n.Parent().IsNull() {
+            discard n.Parent().Children().Remove(n)
+        }
+        n.SetParent(self.Clone())
+        if index < 0 || index > self.Children().Size() {
+            self.Children().Add(n.Clone())
+        } else {
+            self.Children().Insert(index, n.Clone())
+        }
+    }
+
+    fn Remove(self, n VectorNode) void {
+        discard self.Children().Remove(n)
+        if n.Parent().Same(self) {
+            n.SetParent(NoGroupNode())
+        }
+    }
+
+    fn ClipPath(self) VectorNode {
+        if !self.Clip() || self.Children().Size() == 0 return NoVectorNode()
+        return self.Children().At(0)
+    }
+
+    fn Generated(self, doc VectorDocument) GroupNode {
+        if self.base.IsLivePaintNode() return self.base.AsLivePaintNode().Generated(doc)
+        if self.base.IsEnvelopeNode() return self.base.AsEnvelopeNode().Generated(doc)
+        if self.base.IsRepeatNode() return self.base.AsRepeatNode().Generated(doc)
+        if self.base.IsBlendNode() return self.base.AsBlendNode().Generated(doc)
+        if self.base.IsShape3DNode() return self.base.AsShape3DNode().Generated(doc)
+        if self.base.IsChartNode() return self.base.AsChartNode().Generated(doc)
+        self.ownGenerated(doc)
+    }
+
+    fn ownGenerated(self, doc VectorDocument) GroupNode {
+        return NoGroupNode()
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        if self.base.IsRepeatNode() return self.base.AsRepeatNode().GeometricBounds()
+        if self.base.IsShape3DNode() return self.base.AsShape3DNode().GeometricBounds()
+        if self.base.IsChartNode() return self.base.AsChartNode().GeometricBounds()
+        self.ownGeometricBounds()
+    }
+
+    fn ownGeometricBounds(self) shapes.Rect {
+        const cp = self.ClipPath()
+        if !cp.IsNull() return cp.GeometricBounds()
+        const gen = self.Generated(NoVectorDocument())
+        const list = gen.Children() if !gen.IsNull() else self.Children()
+        var box = shapes.NewRectEmpty()
+        var first = true
+        for c in list.Items() {
+            if c.Hidden() continue
+            const b = c.GeometricBounds()
+            if b.W < 0.0 continue
+            box = b if first else box.Union(b)
+            first = false
+        }
+        if first return shapes.NewRect(0.0, 0.0, -1.0, -1.0)
+        return box
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        if self.base.IsLivePaintNode() {
+            self.base.AsLivePaintNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.base.IsEnvelopeNode() {
+            self.base.AsEnvelopeNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.base.IsBlendNode() {
+            self.base.AsBlendNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.base.IsShape3DNode() {
+            self.base.AsShape3DNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        if self.base.IsChartNode() {
+            self.base.AsChartNode().ApplyTransform(m, scaleStrokes)
+            return
+        }
+        self.ownApplyTransform(m, scaleStrokes)
+    }
+
+    fn ownApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        for c in self.Children().Items() {
+            c.ApplyTransform(m, scaleStrokes)
+        }
+        if !self.base.Mask().IsNull() {
+            self.base.Mask().ApplyTransform(m, scaleStrokes)
+        }
+        TransformsAfterTransform(self.base, shapes.NewRect(0.0, 0.0, -1.0, -1.0), m, scaleStrokes, false)
+    }
+
+    fn Outline(self) shapes.PathData {
+        const cp = self.ClipPath()
+        if !cp.IsNull() return cp.Outline()
+        const all = shapes.NewPathData()
+        for c in self.Children().Items() {
+            const o = c.Outline()
+            if !o.IsNull() {
+                all.Append(o)
+            }
+        }
+        return all
+    }
+
+    fn Walk(self, f WalkFunc) void {
+        for c in self.Children().Items() {
+            if !f.Call(c) continue
+            const g = c.AsGroupNode()
+            if !g.IsNull() {
+                g.Walk(f)
+            }
+        }
+    }
+}
+
+fn NoGroupNode() GroupNode { GroupNode { base = NoVectorNode() cell = cells.NullCell<groupNodeData>() } }
+
+fn groupNodeFields() groupNodeData {
+
+    groupNodeData {
+        children = cells.Handles<VectorNode>()
+        isLayer = false
+        clip = false
+        color = "#4a90d9"
+        printable = true
+        template = false
+    }
+}
+
+fn freshGroupNode() GroupNode {
+    const cell0 = cells.NewCell(groupNodeFields())
+    GroupNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .GroupNode(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewGroupNode() GroupNode {
+    const made = freshGroupNode()
+    made
+}
+
+struct charStyleData {
+    family String
+    size f64
+    weight i32
+    italic bool
+    tracking f64
+    leading f64
+    baseline f64
+    hscale f64
+    vscale f64
+    underline bool
+    strike bool
+    caps String
+    features String
+    language String
+    color Ink
+}
+
+struct CharStyle implements cells.Handle<CharStyle> {
+    cell cells.Cell<charStyleData>
+
+    fn Clone(self) CharStyle { CharStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other CharStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Family(self) String { cells.Read(self.cell, fn(data charStyleData) String { strings.Copy(data.family) }) }
+
+    fn SetFamily(self, value String) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.family = strings.Copy(value) }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data charStyleData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.size = value }) }
+
+    fn Weight(self) i32 { cells.Read(self.cell, fn(data charStyleData) i32 { data.weight }) }
+
+    fn SetWeight(self, value i32) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.weight = value }) }
+
+    fn Italic(self) bool { cells.Read(self.cell, fn(data charStyleData) bool { data.italic }) }
+
+    fn SetItalic(self, value bool) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.italic = value }) }
+
+    fn Tracking(self) f64 { cells.Read(self.cell, fn(data charStyleData) f64 { data.tracking }) }
+
+    fn SetTracking(self, value f64) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.tracking = value }) }
+
+    fn Leading(self) f64 { cells.Read(self.cell, fn(data charStyleData) f64 { data.leading }) }
+
+    fn SetLeading(self, value f64) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.leading = value }) }
+
+    fn Baseline(self) f64 { cells.Read(self.cell, fn(data charStyleData) f64 { data.baseline }) }
+
+    fn SetBaseline(self, value f64) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.baseline = value }) }
+
+    fn Hscale(self) f64 { cells.Read(self.cell, fn(data charStyleData) f64 { data.hscale }) }
+
+    fn SetHscale(self, value f64) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.hscale = value }) }
+
+    fn Vscale(self) f64 { cells.Read(self.cell, fn(data charStyleData) f64 { data.vscale }) }
+
+    fn SetVscale(self, value f64) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.vscale = value }) }
+
+    fn Underline(self) bool { cells.Read(self.cell, fn(data charStyleData) bool { data.underline }) }
+
+    fn SetUnderline(self, value bool) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.underline = value }) }
+
+    fn Strike(self) bool { cells.Read(self.cell, fn(data charStyleData) bool { data.strike }) }
+
+    fn SetStrike(self, value bool) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.strike = value }) }
+
+    fn Caps(self) String { cells.Read(self.cell, fn(data charStyleData) String { strings.Copy(data.caps) }) }
+
+    fn SetCaps(self, value String) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.caps = strings.Copy(value) }) }
+
+    fn Features(self) String { cells.Read(self.cell, fn(data charStyleData) String { strings.Copy(data.features) }) }
+
+    fn SetFeatures(self, value String) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.features = strings.Copy(value) }) }
+
+    fn Language(self) String { cells.Read(self.cell, fn(data charStyleData) String { strings.Copy(data.language) }) }
+
+    fn SetLanguage(self, value String) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.language = strings.Copy(value) }) }
+
+    fn Color(self) Ink { cells.Read(self.cell, fn(data charStyleData) Ink { data.color.Clone() }) }
+
+    fn SetColor(self, value Ink) void { self.cell.Edit(fn(&data charStyleData) void capture(value) { data.color = value.Clone() }) }
+
+    fn Copy(self) CharStyle {
+        const o = NewCharStyle()
+        o.SetFamily(self.Family())
+        o.SetSize(self.Size())
+        o.SetWeight(self.Weight())
+        o.SetItalic(self.Italic())
+        o.SetTracking(self.Tracking())
+        o.SetLeading(self.Leading())
+        o.SetBaseline(self.Baseline())
+        o.SetHscale(self.Hscale())
+        o.SetVscale(self.Vscale())
+        o.SetUnderline(self.Underline())
+        o.SetStrike(self.Strike())
+        o.SetCaps(self.Caps())
+        o.SetFeatures(self.Features())
+        o.SetLanguage(self.Language())
+        o.SetColor(self.Color().Copy() if !self.Color().IsNull() else NoInk())
+        return o
+    }
+}
+
+fn NoCharStyle() CharStyle { CharStyle { cell = cells.NullCell<charStyleData>() } }
+
+fn charStyleFields() charStyleData {
+
+    charStyleData {
+        family = "Sans"
+        size = 24.0
+        weight = 400
+        italic = false
+        tracking = 0.0
+        leading = 0.0
+        baseline = 0.0
+        hscale = 1.0
+        vscale = 1.0
+        underline = false
+        strike = false
+        caps = "none"
+        features = ""
+        language = ""
+        color = NoInk()
+    }
+}
+
+fn freshCharStyle() CharStyle {
+
+    CharStyle { cell = cells.NewCell(charStyleFields()) }
+}
+
+fn NewCharStyle() CharStyle {
+    const made = freshCharStyle()
+    made
+}
+
+struct paraStyleData {
+    align String
+    indentFirst f64
+    indentLeft f64
+    indentRight f64
+    spaceBefore f64
+    spaceAfter f64
+    hyphenate bool
+}
+
+struct ParaStyle implements cells.Handle<ParaStyle> {
+    cell cells.Cell<paraStyleData>
+
+    fn Clone(self) ParaStyle { ParaStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other ParaStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Align(self) String { cells.Read(self.cell, fn(data paraStyleData) String { strings.Copy(data.align) }) }
+
+    fn SetAlign(self, value String) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.align = strings.Copy(value) }) }
+
+    fn IndentFirst(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.indentFirst }) }
+
+    fn SetIndentFirst(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.indentFirst = value }) }
+
+    fn IndentLeft(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.indentLeft }) }
+
+    fn SetIndentLeft(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.indentLeft = value }) }
+
+    fn IndentRight(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.indentRight }) }
+
+    fn SetIndentRight(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.indentRight = value }) }
+
+    fn SpaceBefore(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.spaceBefore }) }
+
+    fn SetSpaceBefore(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.spaceBefore = value }) }
+
+    fn SpaceAfter(self) f64 { cells.Read(self.cell, fn(data paraStyleData) f64 { data.spaceAfter }) }
+
+    fn SetSpaceAfter(self, value f64) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.spaceAfter = value }) }
+
+    fn Hyphenate(self) bool { cells.Read(self.cell, fn(data paraStyleData) bool { data.hyphenate }) }
+
+    fn SetHyphenate(self, value bool) void { self.cell.Edit(fn(&data paraStyleData) void capture(value) { data.hyphenate = value }) }
+
+    fn Copy(self) ParaStyle {
+        const o = NewParaStyle()
+        o.SetAlign(self.Align())
+        o.SetIndentFirst(self.IndentFirst())
+        o.SetIndentLeft(self.IndentLeft())
+        o.SetIndentRight(self.IndentRight())
+        o.SetSpaceBefore(self.SpaceBefore())
+        o.SetSpaceAfter(self.SpaceAfter())
+        o.SetHyphenate(self.Hyphenate())
+        return o
+    }
+}
+
+fn NoParaStyle() ParaStyle { ParaStyle { cell = cells.NullCell<paraStyleData>() } }
+
+fn paraStyleFields() paraStyleData {
+
+    paraStyleData {
+        align = "left"
+        indentFirst = 0.0
+        indentLeft = 0.0
+        indentRight = 0.0
+        spaceBefore = 0.0
+        spaceAfter = 0.0
+        hyphenate = false
+    }
+}
+
+fn freshParaStyle() ParaStyle {
+
+    ParaStyle { cell = cells.NewCell(paraStyleFields()) }
+}
+
+fn NewParaStyle() ParaStyle {
+    const made = freshParaStyle()
+    made
+}
+
+struct textRunData {
+    start i32
+    end i32
+    style CharStyle
+}
+
+struct TextRun implements cells.Handle<TextRun> {
+    cell cells.Cell<textRunData>
+
+    fn Clone(self) TextRun { TextRun { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextRun) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Start(self) i32 { cells.Read(self.cell, fn(data textRunData) i32 { data.start }) }
+
+    fn SetStart(self, value i32) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.start = value }) }
+
+    fn End(self) i32 { cells.Read(self.cell, fn(data textRunData) i32 { data.end }) }
+
+    fn SetEnd(self, value i32) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.end = value }) }
+
+    fn Style(self) CharStyle { cells.Read(self.cell, fn(data textRunData) CharStyle { data.style.Clone() }) }
+
+    fn SetStyle(self, value CharStyle) void { self.cell.Edit(fn(&data textRunData) void capture(value) { data.style = value.Clone() }) }
+
+    fn Copy(self) TextRun {
+        return NewTextRun(self.Start(), self.End(), self.Style().Copy())
+    }
+}
+
+fn NoTextRun() TextRun { TextRun { cell = cells.NullCell<textRunData>() } }
+
+fn textRunFields() textRunData {
+
+    textRunData {
+        start = 0
+        end = 0
+        style = NoCharStyle()
+    }
+}
+
+fn freshTextRun() TextRun {
+
+    TextRun { cell = cells.NewCell(textRunFields()) }
+}
+
+fn NewTextRun(start i32, end i32, style CharStyle) TextRun {
+    const made = freshTextRun()
+    made.SetStart(start)
+    made.SetEnd(end)
+    made.SetStyle(style.Clone())
+    made
+}
+
+struct textNodeData {
+    text String
+    mode String
+    matrix sit.Matrix
+    style CharStyle
+    para ParaStyle
+    runs cells.List<TextRun>
+    area shapes.PathData
+    onPath shapes.PathData
+    pathOffset f64
+    pathFlip bool
+    threadNext String
+    columns i32
+    gutter f64
+    inset f64
+}
+
+struct TextNode implements cells.Handle<TextNode> {
+    base VectorNode
+    cell cells.Cell<textNodeData>
+
+    fn Clone(self) TextNode { TextNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other TextNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Text(self) String { cells.Read(self.cell, fn(data textNodeData) String { strings.Copy(data.text) }) }
+
+    fn SetText(self, value String) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.text = strings.Copy(value) }) }
+
+    fn Mode(self) String { cells.Read(self.cell, fn(data textNodeData) String { strings.Copy(data.mode) }) }
+
+    fn SetMode(self, value String) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.mode = strings.Copy(value) }) }
+
+    fn Matrix(self) sit.Matrix { cells.Read(self.cell, fn(data textNodeData) sit.Matrix { data.matrix }) }
+
+    fn SetMatrix(self, value sit.Matrix) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.matrix = value }) }
+
+    fn Style(self) CharStyle { cells.Read(self.cell, fn(data textNodeData) CharStyle { data.style.Clone() }) }
+
+    fn SetStyle(self, value CharStyle) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.style = value.Clone() }) }
+
+    fn Para(self) ParaStyle { cells.Read(self.cell, fn(data textNodeData) ParaStyle { data.para.Clone() }) }
+
+    fn SetPara(self, value ParaStyle) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.para = value.Clone() }) }
+
+    fn Runs(self) cells.List<TextRun> { cells.Read(self.cell, fn(data textNodeData) cells.List<TextRun> { data.runs.Clone() }) }
+
+    fn SetRuns(self, value cells.List<TextRun>) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.runs = value.Clone() }) }
+
+    fn Area(self) shapes.PathData { cells.Read(self.cell, fn(data textNodeData) shapes.PathData { data.area.Clone() }) }
+
+    fn SetArea(self, value shapes.PathData) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.area = value.Clone() }) }
+
+    fn OnPath(self) shapes.PathData { cells.Read(self.cell, fn(data textNodeData) shapes.PathData { data.onPath.Clone() }) }
+
+    fn SetOnPath(self, value shapes.PathData) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.onPath = value.Clone() }) }
+
+    fn PathOffset(self) f64 { cells.Read(self.cell, fn(data textNodeData) f64 { data.pathOffset }) }
+
+    fn SetPathOffset(self, value f64) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.pathOffset = value }) }
+
+    fn PathFlip(self) bool { cells.Read(self.cell, fn(data textNodeData) bool { data.pathFlip }) }
+
+    fn SetPathFlip(self, value bool) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.pathFlip = value }) }
+
+    fn ThreadNext(self) String { cells.Read(self.cell, fn(data textNodeData) String { strings.Copy(data.threadNext) }) }
+
+    fn SetThreadNext(self, value String) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.threadNext = strings.Copy(value) }) }
+
+    fn Columns(self) i32 { cells.Read(self.cell, fn(data textNodeData) i32 { data.columns }) }
+
+    fn SetColumns(self, value i32) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.columns = value }) }
+
+    fn Gutter(self) f64 { cells.Read(self.cell, fn(data textNodeData) f64 { data.gutter }) }
+
+    fn SetGutter(self, value f64) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.gutter = value }) }
+
+    fn Inset(self) f64 { cells.Read(self.cell, fn(data textNodeData) f64 { data.inset }) }
+
+    fn SetInset(self, value f64) void { self.cell.Edit(fn(&data textNodeData) void capture(value) { data.inset = value }) }
+
+    fn KindName(self) String {
+        return "text"
+    }
+
+    fn KindLabel(self) String {
+        const subject = self.Mode()
+        if subject == "area" return i18n.Tr("Area Text")
+        if subject == "path" return i18n.Tr("Text on Path")
+        return i18n.Tr("Text")
+    }
+
+    fn DisplayName(self) String {
+        if self.base.Name() != "" return self.base.Name()
+        var t = cells.Strip(values.Replaced(self.Text(), "\n", " "))
+        if cells.CharCount(t) > 24 {
+            t = cells.Substring(t, 0, cells.CharOffset(t, 24)) + "..."
+        }
+        return strings.Copy(t) if t != "" else self.KindLabel()
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewTextNode().base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsTextNode()
+        t.SetText(self.Text())
+        t.SetMode(self.Mode())
+        t.SetMatrix(self.Matrix())
+        t.SetStyle(self.Style().Copy())
+        t.SetPara(self.Para().Copy())
+        t.Runs().Clear()
+        for r in self.Runs().Items() {
+            t.Runs().Add(r.Copy())
+        }
+        t.SetArea(self.Area().Copy() if !self.Area().IsNull() else shapes.NoPathData())
+        t.SetOnPath(self.OnPath().Copy() if !self.OnPath().IsNull() else shapes.NoPathData())
+        t.SetPathOffset(self.PathOffset())
+        t.SetPathFlip(self.PathFlip())
+        t.SetThreadNext(self.ThreadNext())
+        t.SetColumns(self.Columns())
+        t.SetGutter(self.Gutter())
+        t.SetInset(self.Inset())
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        return TextLayoutBounds(self)
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        if self.Mode() == "area" && !self.Area().IsNull() {
+            self.Area().Transform(m)
+        } else {
+            if self.Mode() == "path" && !self.OnPath().IsNull() {
+                self.OnPath().Transform(m)
+            } else {
+                var r = sit.IdentityMatrix()
+                r = TransformsMultiply(self.Matrix(), m)
+                self.SetMatrix(r)
+            }
+        }
+        TransformsAfterTransform(self.base, shapes.NewRect(0.0, 0.0, -1.0, -1.0), m, scaleStrokes, false)
+    }
+
+    fn Outline(self) shapes.PathData {
+        return TextLayoutToPath(self)
+    }
+}
+
+fn NoTextNode() TextNode { TextNode { base = NoVectorNode() cell = cells.NullCell<textNodeData>() } }
+
+fn textNodeFields() textNodeData {
+
+    textNodeData {
+        text = ""
+        mode = "point"
+        matrix = sit.IdentityMatrix()
+        style = NewCharStyle()
+        para = NewParaStyle()
+        runs = cells.Handles<TextRun>()
+        area = shapes.NoPathData()
+        onPath = shapes.NoPathData()
+        pathOffset = 0.0
+        pathFlip = false
+        threadNext = ""
+        columns = 1
+        gutter = 12.0
+        inset = 0.0
+    }
+}
+
+fn freshTextNode() TextNode {
+    const cell0 = cells.NewCell(textNodeFields())
+    TextNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .TextNode(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewTextNode() TextNode {
+    const made = freshTextNode()
+    made.SetMatrix(sit.IdentityMatrix())
+    made
+}
+
+struct imageNodeData {
+    asset String
+    link String
+    mime String
+    pixelWidth i32
+    pixelHeight i32
+    matrix sit.Matrix
+    missing bool
+}
+
+struct ImageNode implements cells.Handle<ImageNode> {
+    base VectorNode
+    cell cells.Cell<imageNodeData>
+
+    fn Clone(self) ImageNode { ImageNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ImageNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Asset(self) String { cells.Read(self.cell, fn(data imageNodeData) String { strings.Copy(data.asset) }) }
+
+    fn SetAsset(self, value String) void { self.cell.Edit(fn(&data imageNodeData) void capture(value) { data.asset = strings.Copy(value) }) }
+
+    fn Link(self) String { cells.Read(self.cell, fn(data imageNodeData) String { strings.Copy(data.link) }) }
+
+    fn SetLink(self, value String) void { self.cell.Edit(fn(&data imageNodeData) void capture(value) { data.link = strings.Copy(value) }) }
+
+    fn Mime(self) String { cells.Read(self.cell, fn(data imageNodeData) String { strings.Copy(data.mime) }) }
+
+    fn SetMime(self, value String) void { self.cell.Edit(fn(&data imageNodeData) void capture(value) { data.mime = strings.Copy(value) }) }
+
+    fn PixelWidth(self) i32 { cells.Read(self.cell, fn(data imageNodeData) i32 { data.pixelWidth }) }
+
+    fn SetPixelWidth(self, value i32) void { self.cell.Edit(fn(&data imageNodeData) void capture(value) { data.pixelWidth = value }) }
+
+    fn PixelHeight(self) i32 { cells.Read(self.cell, fn(data imageNodeData) i32 { data.pixelHeight }) }
+
+    fn SetPixelHeight(self, value i32) void { self.cell.Edit(fn(&data imageNodeData) void capture(value) { data.pixelHeight = value }) }
+
+    fn Matrix(self) sit.Matrix { cells.Read(self.cell, fn(data imageNodeData) sit.Matrix { data.matrix }) }
+
+    fn SetMatrix(self, value sit.Matrix) void { self.cell.Edit(fn(&data imageNodeData) void capture(value) { data.matrix = value }) }
+
+    fn Missing(self) bool { cells.Read(self.cell, fn(data imageNodeData) bool { data.missing }) }
+
+    fn SetMissing(self, value bool) void { self.cell.Edit(fn(&data imageNodeData) void capture(value) { data.missing = value }) }
+
+    fn KindName(self) String {
+        return "image"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("Linked Image") if self.Link() != "" else i18n.Tr("Image")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewImageNode().base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsImageNode()
+        t.SetAsset(self.Asset())
+        t.SetLink(self.Link())
+        t.SetMime(self.Mime())
+        t.SetPixelWidth(self.PixelWidth())
+        t.SetPixelHeight(self.PixelHeight())
+        t.SetMatrix(self.Matrix())
+        t.SetMissing(self.Missing())
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        return TransformsRectBounds(shapes.NewRect(0.0, 0.0, f64.From(self.PixelWidth()), f64.From(self.PixelHeight())), self.Matrix())
+    }
+
+    fn Outline(self) shapes.PathData {
+        const p = shapes.NewPathDataRect(0.0, 0.0, f64.From(self.PixelWidth()), f64.From(self.PixelHeight()))
+        p.Transform(self.Matrix())
+        return p
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        self.SetMatrix(TransformsMultiply(self.Matrix(), m))
+        TransformsAfterTransform(self.base, shapes.NewRect(0.0, 0.0, -1.0, -1.0), m, scaleStrokes, false)
+    }
+}
+
+fn NoImageNode() ImageNode { ImageNode { base = NoVectorNode() cell = cells.NullCell<imageNodeData>() } }
+
+fn imageNodeFields() imageNodeData {
+
+    imageNodeData {
+        asset = ""
+        link = ""
+        mime = "image/png"
+        pixelWidth = 1
+        pixelHeight = 1
+        matrix = sit.IdentityMatrix()
+        missing = false
+    }
+}
+
+fn freshImageNode() ImageNode {
+    const cell0 = cells.NewCell(imageNodeFields())
+    ImageNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .ImageNode(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewImageNode() ImageNode {
+    const made = freshImageNode()
+    made.SetMatrix(sit.IdentityMatrix())
+    made
+}
+
+struct symbolNodeData {
+    symbol String
+    matrix sit.Matrix
+    overrides cells.Map<String, String>
+}
+
+struct SymbolNode implements cells.Handle<SymbolNode> {
+    base VectorNode
+    cell cells.Cell<symbolNodeData>
+
+    fn Clone(self) SymbolNode { SymbolNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other SymbolNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Symbol(self) String { cells.Read(self.cell, fn(data symbolNodeData) String { strings.Copy(data.symbol) }) }
+
+    fn SetSymbol(self, value String) void { self.cell.Edit(fn(&data symbolNodeData) void capture(value) { data.symbol = strings.Copy(value) }) }
+
+    fn Matrix(self) sit.Matrix { cells.Read(self.cell, fn(data symbolNodeData) sit.Matrix { data.matrix }) }
+
+    fn SetMatrix(self, value sit.Matrix) void { self.cell.Edit(fn(&data symbolNodeData) void capture(value) { data.matrix = value }) }
+
+    fn Overrides(self) cells.Map<String, String> { cells.Read(self.cell, fn(data symbolNodeData) cells.Map<String, String> { data.overrides.Clone() }) }
+
+    fn SetOverrides(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data symbolNodeData) void capture(value) { data.overrides = value.Clone() }) }
+
+    fn Doc(self) VectorDocument {
+        return self.base.Document()
+    }
+
+    fn SetDoc(self, valueValue VectorDocument) void {
+        self.base.SetDocument(valueValue)
+    }
+
+    fn KindName(self) String {
+        return "symbol"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("Symbol Instance")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewSymbolNode().base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsSymbolNode()
+        t.SetSymbol(self.Symbol())
+        t.SetMatrix(self.Matrix())
+        t.base.SetDocument(self.base.Document())
+        t.Overrides().Clear()
+        const table = self.Overrides()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            t.Overrides().Set(strings.Copy(key), strings.Copy(entry))
+        }
+    }
+
+    fn Resolve(self, d VectorDocument) GroupNode {
+        const found = d.Clone()
+        const document = found.Clone() if !found.IsNull() else self.Doc()
+        if document.IsNull() return NoGroupNode()
+        const def = document.FindSymbol(self.Symbol())
+        if def.IsNull() return NoGroupNode()
+        const art = def.Art().base.Duplicate().AsGroupNode()
+        if self.Overrides().Size() > 0 {
+            const owner = self.Clone()
+            art.Walk(NewWalkFunc(fn(n VectorNode) bool capture($owner) {
+                if owner.Overrides().Has(n.IdValue()) {
+                    const f = n.FirstFill()
+                    if !f.IsNull() {
+                        f.SetPaint(NewPaintHex(cells.OrEmpty(owner.Overrides().Get(n.IdValue()))))
+                    }
+                }
+                return true
+            }))
+        }
+        art.ApplyTransform(self.Matrix(), true)
+        return art
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        const art = self.Resolve(NoVectorDocument())
+        if art.IsNull() return TransformsRectBounds(shapes.NewRect(0.0, 0.0, 10.0, 10.0), self.Matrix())
+        return art.GeometricBounds()
+    }
+
+    fn Outline(self) shapes.PathData {
+        const art = self.Resolve(NoVectorDocument())
+        return art.Outline() if !art.IsNull() else shapes.NoPathData()
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        self.SetMatrix(TransformsMultiply(self.Matrix(), m))
+        TransformsAfterTransform(self.base, shapes.NewRect(0.0, 0.0, -1.0, -1.0), m, scaleStrokes, false)
+    }
+}
+
+fn NoSymbolNode() SymbolNode { SymbolNode { base = NoVectorNode() cell = cells.NullCell<symbolNodeData>() } }
+
+fn symbolNodeFields() symbolNodeData {
+
+    symbolNodeData {
+        symbol = ""
+        matrix = sit.IdentityMatrix()
+        overrides = cells.TextTable()
+    }
+}
+
+fn freshSymbolNode() SymbolNode {
+    const cell0 = cells.NewCell(symbolNodeFields())
+    SymbolNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .SymbolNode(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewSymbolNode() SymbolNode {
+    const made = freshSymbolNode()
+    made.SetMatrix(sit.IdentityMatrix())
+    made
+}
+
+struct meshVertexData {
+    x f64
+    y f64
+    color Ink
+    opacity f64
+}
+
+struct MeshVertex implements cells.Handle<MeshVertex> {
+    cell cells.Cell<meshVertexData>
+
+    fn Clone(self) MeshVertex { MeshVertex { cell = self.cell.Clone() } }
+
+    fn Same(self, other MeshVertex) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data meshVertexData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data meshVertexData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data meshVertexData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data meshVertexData) void capture(value) { data.y = value }) }
+
+    fn Color(self) Ink { cells.Read(self.cell, fn(data meshVertexData) Ink { data.color.Clone() }) }
+
+    fn SetColor(self, value Ink) void { self.cell.Edit(fn(&data meshVertexData) void capture(value) { data.color = value.Clone() }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data meshVertexData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data meshVertexData) void capture(value) { data.opacity = value }) }
+
+    fn Copy(self) MeshVertex {
+        const v = NewMeshVertex(self.X(), self.Y(), self.Color().Copy())
+        v.SetOpacity(self.Opacity())
+        return v
+    }
+}
+
+fn NoMeshVertex() MeshVertex { MeshVertex { cell = cells.NullCell<meshVertexData>() } }
+
+fn meshVertexFields() meshVertexData {
+
+    meshVertexData {
+        x = 0.0
+        y = 0.0
+        color = NoInk()
+        opacity = 1.0
+    }
+}
+
+fn freshMeshVertex() MeshVertex {
+
+    MeshVertex { cell = cells.NewCell(meshVertexFields()) }
+}
+
+fn NewMeshVertex(x f64, y f64, color Ink) MeshVertex {
+    const made = freshMeshVertex()
+    made.SetX(x)
+    made.SetY(y)
+    made.SetColor(color.Clone())
+    made
+}
+
+struct meshNodeData {
+    rows i32
+    cols i32
+    vertices cells.List<MeshVertex>
+    hcontrols cells.List<f64>
+    vcontrols cells.List<f64>
+}
+
+struct MeshNode implements cells.Handle<MeshNode> {
+    base VectorNode
+    cell cells.Cell<meshNodeData>
+
+    fn Clone(self) MeshNode { MeshNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other MeshNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Rows(self) i32 { cells.Read(self.cell, fn(data meshNodeData) i32 { data.rows }) }
+
+    fn SetRows(self, value i32) void { self.cell.Edit(fn(&data meshNodeData) void capture(value) { data.rows = value }) }
+
+    fn Cols(self) i32 { cells.Read(self.cell, fn(data meshNodeData) i32 { data.cols }) }
+
+    fn SetCols(self, value i32) void { self.cell.Edit(fn(&data meshNodeData) void capture(value) { data.cols = value }) }
+
+    fn Vertices(self) cells.List<MeshVertex> { cells.Read(self.cell, fn(data meshNodeData) cells.List<MeshVertex> { data.vertices.Clone() }) }
+
+    fn SetVertices(self, value cells.List<MeshVertex>) void { self.cell.Edit(fn(&data meshNodeData) void capture(value) { data.vertices = value.Clone() }) }
+
+    fn Hcontrols(self) cells.List<f64> { cells.Read(self.cell, fn(data meshNodeData) cells.List<f64> { data.hcontrols.Clone() }) }
+
+    fn SetHcontrols(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshNodeData) void capture(value) { data.hcontrols = value.Clone() }) }
+
+    fn Vcontrols(self) cells.List<f64> { cells.Read(self.cell, fn(data meshNodeData) cells.List<f64> { data.vcontrols.Clone() }) }
+
+    fn SetVcontrols(self, value cells.List<f64>) void { self.cell.Edit(fn(&data meshNodeData) void capture(value) { data.vcontrols = value.Clone() }) }
+
+    fn KindName(self) String {
+        return "mesh"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("Gradient Mesh")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewMeshNode().base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsMeshNode()
+        t.SetRows(self.Rows())
+        t.SetCols(self.Cols())
+        t.Vertices().Clear()
+        for v in self.Vertices().Items() {
+            t.Vertices().Add(v.Copy())
+        }
+        t.SetHcontrols(self.Hcontrols().Copy())
+        t.SetVcontrols(self.Vcontrols().Copy())
+    }
+
+    fn At(self, r i32, c i32) MeshVertex {
+        return self.Vertices().At(r * (self.Cols() + 1) + c)
+    }
+
+    fn InitGrid(self, box shapes.Rect, rows i32, cols i32, baseColor Ink) void {
+        self.SetRows(rows)
+        self.SetCols(cols)
+        self.Vertices().Clear()
+        for r in range(0, rows + 1, 1) {
+            for c in range(0, cols + 1, 1) {
+                self.Vertices().Add(NewMeshVertex(box.X + box.W * f64.From(c) / f64.From(cols), box.Y + box.H * f64.From(r) / f64.From(rows), baseColor.Copy()))
+            }
+        }
+        self.ResetControls()
+    }
+
+    fn ResetControls(self) void {
+        self.SetHcontrols(values.RealsFilled(self.Rows() * 0 + (self.Rows() + 1) * self.Cols() * 4, 0.0))
+        self.SetVcontrols(values.RealsFilled((self.Cols() + 1) * self.Rows() * 4, 0.0))
+        var r = 0
+        while r <= self.Rows() {
+            var c = 0
+            while c < self.Cols() {
+                const a = self.At(r, c)
+                const b = self.At(r, c + 1)
+                const i = (r * self.Cols() + c) * 4
+                self.Hcontrols().Set(i, a.X() + (b.X() - a.X()) / 3.0)
+                self.Hcontrols().Set(i + 1, a.Y() + (b.Y() - a.Y()) / 3.0)
+                self.Hcontrols().Set(i + 2, a.X() + (b.X() - a.X()) * 2.0 / 3.0)
+                self.Hcontrols().Set(i + 3, a.Y() + (b.Y() - a.Y()) * 2.0 / 3.0)
+                c += 1
+            }
+            r += 1
+        }
+        var r2 = 0
+        while r2 < self.Rows() {
+            var c = 0
+            while c <= self.Cols() {
+                const a = self.At(r2, c)
+                const b = self.At(r2 + 1, c)
+                const i = (r2 * (self.Cols() + 1) + c) * 4
+                self.Vcontrols().Set(i, a.X() + (b.X() - a.X()) / 3.0)
+                self.Vcontrols().Set(i + 1, a.Y() + (b.Y() - a.Y()) / 3.0)
+                self.Vcontrols().Set(i + 2, a.X() + (b.X() - a.X()) * 2.0 / 3.0)
+                self.Vcontrols().Set(i + 3, a.Y() + (b.Y() - a.Y()) * 2.0 / 3.0)
+                c += 1
+            }
+            r2 += 1
+        }
+    }
+
+    fn MoveVertex(self, r i32, c i32, dx f64, dy f64) void {
+        const v = self.At(r, c)
+        v.SetX(v.X() + dx)
+        v.SetY(v.Y() + dy)
+        if c > 0 {
+            const i = (r * self.Cols() + c - 1) * 4
+            self.Hcontrols().Set(i + 2, self.Hcontrols().At(i + 2) + dx)
+            self.Hcontrols().Set(i + 3, self.Hcontrols().At(i + 3) + dy)
+        }
+        if c < self.Cols() {
+            const i = (r * self.Cols() + c) * 4
+            self.Hcontrols().Set(i, self.Hcontrols().At(i) + dx)
+            self.Hcontrols().Set(i + 1, self.Hcontrols().At(i + 1) + dy)
+        }
+        if r > 0 {
+            const i = ((r - 1) * (self.Cols() + 1) + c) * 4
+            self.Vcontrols().Set(i + 2, self.Vcontrols().At(i + 2) + dx)
+            self.Vcontrols().Set(i + 3, self.Vcontrols().At(i + 3) + dy)
+        }
+        if r < self.Rows() {
+            const i = (r * (self.Cols() + 1) + c) * 4
+            self.Vcontrols().Set(i, self.Vcontrols().At(i) + dx)
+            self.Vcontrols().Set(i + 1, self.Vcontrols().At(i + 1) + dy)
+        }
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        var box = shapes.NewRectEmpty()
+        var first = true
+        for v in self.Vertices().Items() {
+            box = shapes.NewRect(v.X(), v.Y(), 0.0, 0.0) if first else box.Include(v.X(), v.Y())
+            first = false
+        }
+        return box
+    }
+
+    fn Outline(self) shapes.PathData {
+        const p = shapes.NewPathData()
+        if self.Vertices().Size() == 0 return p
+        const a = self.At(0, 0)
+        p.MoveTo(a.X(), a.Y())
+        var c = 0
+        while c < self.Cols() {
+            const i = c * 4
+            const b = self.At(0, c + 1)
+            p.CurveTo(self.Hcontrols().At(i), self.Hcontrols().At(i + 1), self.Hcontrols().At(i + 2), self.Hcontrols().At(i + 3), b.X(), b.Y())
+            c += 1
+        }
+        var r = 0
+        while r < self.Rows() {
+            const i = (r * (self.Cols() + 1) + self.Cols()) * 4
+            const b = self.At(r + 1, self.Cols())
+            p.CurveTo(self.Vcontrols().At(i), self.Vcontrols().At(i + 1), self.Vcontrols().At(i + 2), self.Vcontrols().At(i + 3), b.X(), b.Y())
+            r += 1
+        }
+        for c2 in range(self.Cols() - 1, 0 - 1, -1) {
+            const i = (self.Rows() * self.Cols() + c2) * 4
+            const b = self.At(self.Rows(), c2)
+            p.CurveTo(self.Hcontrols().At(i + 2), self.Hcontrols().At(i + 3), self.Hcontrols().At(i), self.Hcontrols().At(i + 1), b.X(), b.Y())
+        }
+        for r2 in range(self.Rows() - 1, 0 - 1, -1) {
+            const i = r2 * (self.Cols() + 1) * 4
+            const b = self.At(r2, 0)
+            p.CurveTo(self.Vcontrols().At(i + 2), self.Vcontrols().At(i + 3), self.Vcontrols().At(i), self.Vcontrols().At(i + 1), b.X(), b.Y())
+        }
+        p.Close()
+        return p
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        for v in self.Vertices().Items() {
+            const moved = m.TransformPoint(v.X(), v.Y())
+            v.SetX(moved[0])
+            v.SetY(moved[1])
+        }
+        var i = 0
+        while i + 1 < self.Hcontrols().Size() {
+            const moved = m.TransformPoint(self.Hcontrols().At(i), self.Hcontrols().At(i + 1))
+            self.Hcontrols().Set(i, moved[0])
+            self.Hcontrols().Set(i + 1, moved[1])
+            i += 2
+        }
+        var i2 = 0
+        while i2 + 1 < self.Vcontrols().Size() {
+            const moved = m.TransformPoint(self.Vcontrols().At(i2), self.Vcontrols().At(i2 + 1))
+            self.Vcontrols().Set(i2, moved[0])
+            self.Vcontrols().Set(i2 + 1, moved[1])
+            i2 += 2
+        }
+    }
+}
+
+fn NoMeshNode() MeshNode { MeshNode { base = NoVectorNode() cell = cells.NullCell<meshNodeData>() } }
+
+fn meshNodeFields() meshNodeData {
+
+    meshNodeData {
+        rows = 2
+        cols = 2
+        vertices = cells.Handles<MeshVertex>()
+        hcontrols = cells.Reals()
+        vcontrols = cells.Reals()
+    }
+}
+
+fn freshMeshNode() MeshNode {
+    const cell0 = cells.NewCell(meshNodeFields())
+    MeshNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .MeshNode(cell0.Clone()) } cell = cell0 }
+}
+
+fn NewMeshNode() MeshNode {
+    const made = freshMeshNode()
+    made
+}

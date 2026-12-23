@@ -1,0 +1,283 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+
+struct textEditorCharEditData {
+    run fn(CharStyle) void
+}
+
+struct TextEditorCharEdit implements cells.Handle<TextEditorCharEdit> {
+    cell cells.Cell<textEditorCharEditData>
+
+    fn Clone(self) TextEditorCharEdit { TextEditorCharEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other TextEditorCharEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, s CharStyle) void { self.cell.With(fn(data textEditorCharEditData) void capture(s) { runTextEditorCharEdit(data.run, s) }) }
+}
+
+fn NoTextEditorCharEdit() TextEditorCharEdit { TextEditorCharEdit { cell = cells.NullCell<textEditorCharEditData>() } }
+
+fn NewTextEditorCharEdit($run fn(CharStyle) void) TextEditorCharEdit { TextEditorCharEdit { cell = cells.NewCell<textEditorCharEditData>(textEditorCharEditData { run = run }) } }
+
+fn runTextEditorCharEdit(call fn(CharStyle) void, s CharStyle) void { call(s) }
+
+struct textEditorData {
+    win weakVectorWindow
+    node TextNode
+    viewValue Option<sit.TextView>
+    fresh bool
+    done bool
+    finishedEvent cells.Signal<bool>
+}
+
+struct TextEditor implements cells.Handle<TextEditor> {
+    native Option<sit.Box>
+    cell cells.Cell<textEditorData>
+
+    fn Clone(self) TextEditor { TextEditor { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other TextEditor) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) VectorWindow { cells.Read(self.cell, fn(data textEditorData) VectorWindow { data.win.Get() }) }
+
+    fn SetWin(self, value VectorWindow) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.win = value.Weak() }) }
+
+    fn Node(self) TextNode { cells.Read(self.cell, fn(data textEditorData) TextNode { data.node.Clone() }) }
+
+    fn SetNode(self, value TextNode) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.node = value.Clone() }) }
+
+    fn View(self) sit.TextView { cells.Read(self.cell, fn(data textEditorData) sit.TextView { values.Must(data.viewValue) }) }
+
+    fn SetView(self, value sit.TextView) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.viewValue = .Some(value) }) }
+
+    fn Fresh(self) bool { cells.Read(self.cell, fn(data textEditorData) bool { data.fresh }) }
+
+    fn SetFresh(self, value bool) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.fresh = value }) }
+
+    fn Done(self) bool { cells.Read(self.cell, fn(data textEditorData) bool { data.done }) }
+
+    fn SetDone(self, value bool) void { self.cell.Edit(fn(&data textEditorData) void capture(value) { data.done = value }) }
+
+    fn OnFinished(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.finishedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitFinished(self) void { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.finishedEvent.Clone() }).Emit(true) }
+
+    fn ForgetFinished(self, id u64) void { cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.finishedEvent.Clone() }).Disconnect(id) }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data textEditorData) cells.Signal<bool> { data.finishedEvent.Clone() }).Disconnect(id)
+    }
+
+    fn ShiftRuns(self, before String, after String) void {
+        if self.Node().Runs().Size() == 0 return
+        var prefix = 0
+        const max = numeric.MinInt(cells.Length(before), cells.Length(after))
+        while prefix < max && cells.ByteAt(before, prefix) == cells.ByteAt(after, prefix) {
+            prefix += 1
+        }
+        const delta = cells.Length(after) - cells.Length(before)
+        for r in self.Node().Runs().Items() {
+            if r.Start() >= prefix {
+                r.SetStart(numeric.MaxInt(prefix, r.Start() + delta))
+            }
+            if r.End() > prefix {
+                r.SetEnd(numeric.MaxInt(prefix, r.End() + delta))
+            }
+        }
+        for i in range(self.Node().Runs().Size() - 1, 0 - 1, -1) {
+            if self.Node().Runs().At(i).End() <= self.Node().Runs().At(i).Start() {
+                discard self.Node().Runs().RemoveAt(i)
+            }
+        }
+    }
+
+    fn Place(self) void {
+        const c = self.Win().Canvas()
+        const b = self.Node().GeometricBounds()
+        const s = c.ToScreen(shapes.NewPoint(b.X, b.Y + b.H))
+        self.base().SetMarginStart(values.IntOfF64(numeric.Max(64.0, s.X)))
+        self.base().SetMarginTop(values.IntOfF64(numeric.Max(30.0, s.Y + 10.0)))
+        if self.base().GetMarginTop() > c.base().GetHeight() - 200 {
+            self.base().SetMarginTop(values.IntOfF64(numeric.Max(30.0, c.ToScreen(shapes.NewPoint(b.X, b.Y)).Y - 200.0)))
+        }
+    }
+
+    fn FocusEditor(self) void {
+        discard self.View().GrabFocus()
+        if self.Fresh() {
+            var start = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            var end = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+            start = sit.TextBufferIterAtOffset(self.View().GetBuffer(), 0)
+            end = sit.TextBufferIterAtOffset(self.View().GetBuffer(), -1)
+            sit.TextBufferSelectRange(self.View().GetBuffer(), start, end)
+        }
+    }
+
+    fn HasRange(self) bool {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(self.View().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        return selection.Any
+    }
+
+    fn ApplyRun(self, editValue TextEditorCharEdit) void {
+        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
+        const selection = sinty.TextSelection(self.View().GetBuffer())
+        a = selection.Start
+        b = selection.End
+        if !selection.Any return
+        const text = self.Node().Text()
+        const start = cells.CharOffset(text, sit.TextIterOffset(a))
+        const end = cells.CharOffset(text, sit.TextIterOffset(b))
+        if end <= start return
+        var baseStyle = self.Node().Style().Copy()
+        for r in self.Node().Runs().Items() {
+            if start >= r.Start() && start < r.End() {
+                baseStyle = r.Style().Copy()
+            }
+        }
+        const kept = cells.Handles<TextRun>()
+        for r2 in self.Node().Runs().Items() {
+            if r2.End() <= start || r2.Start() >= end {
+                kept.Add(r2.Clone())
+                continue
+            }
+            if r2.Start() < start {
+                kept.Add(NewTextRun(r2.Start(), start, r2.Style().Copy()))
+            }
+            if r2.End() > end {
+                kept.Add(NewTextRun(end, r2.End(), r2.Style().Copy()))
+            }
+        }
+        editValue.Call(baseStyle)
+        kept.Add(NewTextRun(start, end, baseStyle))
+        kept.Sort(fn(x TextRun, y TextRun) i32 {
+            x.Start() - y.Start()
+        })
+        self.Node().Runs().Clear()
+        self.Node().Runs().AddAll(kept)
+        TextLayoutInvalidate()
+        self.Win().Doc().EmitChanged()
+    }
+
+    fn Finish(self) void {
+        if self.Done() return
+        self.SetDone(true)
+        if cells.Strip(self.Node().Text()) == "" && self.Node().ThreadNext() == "" && TextLayoutChainHead(self.Node()).Same(self.Node()) {
+            if !self.Node().base.Parent().IsNull() {
+                self.Node().base.Parent().Remove(self.Node().base)
+            }
+            self.Win().Canvas().ClearSelection()
+        }
+        if self.Fresh() || self.Node().base.Parent().IsNull() {
+            self.Win().Doc().Commit()
+        } else {
+            self.Win().Doc().Commit()
+        }
+        TextLayoutInvalidate()
+        self.EmitFinished()
+    }
+}
+
+fn NoTextEditor() TextEditor { TextEditor { native = .None cell = cells.NullCell<textEditorData>() } }
+
+fn textEditorFields() textEditorData {
+
+    textEditorData {
+        win = NoVectorWindow().Weak()
+        node = NoTextNode()
+        viewValue = .None
+        fresh = false
+        done = false
+        finishedEvent = cells.NewSignal<bool>()
+    }
+}
+
+fn freshTextEditor() TextEditor {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    TextEditor { native = .Some(base) cell = cells.NewCell(textEditorFields()) }
+}
+
+fn NewTextEditor(win VectorWindow, node TextNode, fresh bool) TextEditor {
+    const made = freshTextEditor()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(4)
+    made.SetWin(win.Clone())
+    made.SetNode(node.Clone())
+    made.SetFresh(fresh)
+    made.base().AddCssClass("vector-floating-panel")
+    made.base().SetHalign(sit.Align.Start)
+    made.base().SetValign(sit.Align.Start)
+    const head = sit.NewBox(sit.Orientation.Horizontal, 6)
+    const title = sit.NewLabel(i18n.Tr("Edit Text"))
+    title.AddCssClass("heading")
+    title.SetHexpand(true)
+    title.SetXalign(0.0)
+    head.Append(title)
+    const ok = sit.NewButtonWithLabel(i18n.Tr("Done"))
+    ok.AddCssClass("suggested-action")
+    const owner = made.Clone()
+    discard ok.OnClicked(fn() void capture($owner) {
+        owner.Finish()
+    })
+    head.Append(ok)
+    made.base().Append(head)
+    made.SetView(sit.NewTextView())
+    made.View().SetWrapMode(sit.WrapMode.WordChar)
+    made.View().SetSizeRequest(300, 90)
+    made.View().GetBuffer().SetText(node.Text(), -1)
+    made.View().SetTopMargin(6)
+    made.View().SetBottomMargin(6)
+    made.View().SetLeftMargin(6)
+    made.View().SetRightMargin(6)
+    const scroll = sit.NewScrolledWindow()
+    scroll.SetChild(made.View())
+    scroll.SetMinContentHeight(90)
+    scroll.SetMaxContentHeight(260)
+    scroll.SetPropagateNaturalHeight(true)
+    made.base().Append(scroll)
+    made.base().Append(FormsHint(i18n.Tr("Select characters here to style them in the Character group. Escape or Done finishes.")))
+    win.Doc().Begin(i18n.Tr("Edit Text"))
+    const node2 = node.Clone()
+    const owner2 = made.Clone()
+    const win2 = win.Clone()
+    discard made.View().GetBuffer().OnChanged(fn() void capture($node2, $owner2, $win2) {
+        const oldText = node2.Text()
+        node2.SetText(sit.TextBufferGetText(owner2.View().GetBuffer(), sit.TextBufferIterAtOffset(owner2.View().GetBuffer(), 0), sit.TextBufferIterAtOffset(owner2.View().GetBuffer(), -1), false))
+        owner2.ShiftRuns(oldText, node2.Text())
+        TextLayoutInvalidate()
+        win2.Doc().EmitChanged()
+    })
+    const keys = sit.NewEventControllerKey()
+    const owner3 = made.Clone()
+    discard keys.OnKeyPressed(fn(keyval u32, code u32, stateValue u32) bool capture($owner3) {
+        if keyval == sit.KeyEscape() {
+            owner3.Finish()
+            return true
+        }
+        return false
+    })
+    made.View().AddController(keys)
+    made.Place()
+    made
+}

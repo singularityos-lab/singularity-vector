@@ -1,0 +1,440 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import sit.gio
+import std.text as strings
+
+@threadlocal
+var vectorIntentsShapesKept cells.List<String> = cells.TextsOf(["rectangle", "rounded", "ellipse", "polygon", "star", "line", "text"])
+
+fn VectorIntentsShapes() cells.List<String> { vectorIntentsShapesKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn VectorIntentsText(args jsondoc.Object, key String) String {
+    return args.GetStringMember(key) if args.HasMember(key) else ""
+}
+
+fn VectorIntentsNum(args jsondoc.Object, key String, fallback f64) f64 {
+    return args.GetDoubleMember(key) if args.HasMember(key) else fallback
+}
+
+fn VectorIntentsObj(o jsondoc.Object) jsondoc.Node {
+    const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+    node.SetObject(o)
+    return node
+}
+
+fn VectorIntentsWindow(app VectorApp) VectorWindow {
+    var found = app.ActiveWindow()
+    if found.IsNull() || found.Doc().IsNull() {
+        for vw in openVectorWindows().Items() {
+            if !vw.Doc().IsNull() {
+                found = vw.Clone()
+                break
+            }
+        }
+    }
+    if found.IsNull() { found = app.Activate() }
+    if found.Doc().IsNull() { found.NewDocument() }
+    found.base().Present()
+    found
+}
+
+fn VectorIntentsPaintHex(l PaintLayer) String {
+    if l.IsNull() || l.Paint().Kind() == PaintKind.None return "none"
+    return l.Paint().Color().ToHex()
+}
+
+fn VectorIntentsDescribe(n VectorNode) jsondoc.Object {
+    const o = jsondoc.NewObject()
+    const b = n.GeometricBounds()
+    o.SetStringMember("id", n.IdValue())
+    o.SetStringMember("kind", n.KindName())
+    o.SetStringMember("name", n.DisplayName())
+    o.SetDoubleMember("x", numeric.Round(b.X * 100.0) / 100.0)
+    o.SetDoubleMember("y", numeric.Round(b.Y * 100.0) / 100.0)
+    o.SetDoubleMember("w", numeric.Round(b.W * 100.0) / 100.0)
+    o.SetDoubleMember("h", numeric.Round(b.H * 100.0) / 100.0)
+    o.SetStringMember("fill", VectorIntentsPaintHex(n.FirstFill()))
+    const st = n.FirstStroke()
+    o.SetStringMember("stroke", VectorIntentsPaintHex(st))
+    if !st.IsNull() {
+        o.SetDoubleMember("stroke_width", st.Width())
+    }
+    if n.Opacity() < 1.0 {
+        o.SetDoubleMember("opacity", n.Opacity())
+    }
+    if n.Hidden() {
+        o.SetBooleanMember("hidden", true)
+    }
+    const t = n.AsTextNode()
+    if !t.IsNull() {
+        o.SetStringMember("text", t.Text())
+        o.SetStringMember("font", t.Style().Family())
+        o.SetDoubleMember("size", t.Style().Size())
+    }
+    const g = n.AsGroupNode()
+    if !g.IsNull() && g.Children().Size() > 0 {
+        const kids = jsondoc.NewArray()
+        for c in g.Children().Items() {
+            kids.AddObjectElement(VectorIntentsDescribe(c))
+        }
+        o.SetArrayMember("children", kids)
+    }
+    return o
+}
+
+fn VectorIntentsContext(w VectorWindow) jsondoc.Node {
+    const doc = w.Doc()
+    const o = jsondoc.NewObject()
+    o.SetStringMember("title", doc.Title())
+    o.SetStringMember("file", cells.Or(doc.Path(), ""))
+    const boards = jsondoc.NewArray()
+    for a in doc.Artboards().Items() {
+        const r = a.Rect()
+        const ao = jsondoc.NewObject()
+        ao.SetStringMember("name", a.Name())
+        ao.SetDoubleMember("x", r.X)
+        ao.SetDoubleMember("y", r.Y)
+        ao.SetDoubleMember("w", r.W)
+        ao.SetDoubleMember("h", r.H)
+        boards.AddObjectElement(ao)
+    }
+    o.SetArrayMember("artboards", boards)
+    const layers = jsondoc.NewArray()
+    for l in doc.Layers().Items() {
+        const lo = jsondoc.NewObject()
+        lo.SetStringMember("id", l.base.IdValue())
+        lo.SetStringMember("name", l.base.DisplayName())
+        const items = jsondoc.NewArray()
+        for c in l.Children().Items() {
+            items.AddObjectElement(VectorIntentsDescribe(c))
+        }
+        lo.SetArrayMember("objects", items)
+        layers.AddObjectElement(lo)
+    }
+    o.SetArrayMember("layers", layers)
+    const sel = jsondoc.NewArray()
+    for n in w.Canvas().Selection().Items() {
+        sel.AddStringElement(n.IdValue())
+    }
+    o.SetArrayMember("selection", sel)
+    return VectorIntentsObj(o)
+}
+
+fn VectorIntentsLayer(w VectorWindow, name String) GroupNode {
+    const doc = w.Doc()
+    if name != "" {
+        for l in doc.Layers().Items() {
+            if l.base.Name() == name || l.base.IdValue() == name return l
+        }
+        const fresh = doc.NewLayer(name)
+        doc.Layers().Add(fresh.Clone())
+        return fresh
+    }
+    if !doc.ActiveLayer().IsNull() && doc.HasLayer(doc.ActiveLayer()) return doc.ActiveLayer()
+    if doc.Layers().Size() == 0 {
+        doc.Layers().Add(doc.NewLayer(i18n.Tr("Layer 1")))
+    }
+    doc.SetActiveLayer(doc.Layers().At(doc.Layers().Size() - 1))
+    return doc.ActiveLayer()
+}
+
+fn VectorIntentsFind(w VectorWindow, args jsondoc.Object) Result<VectorNode, values.Fault> {
+    const id = VectorIntentsText(args, "id")
+    const n = w.Doc().Find(id)
+    if n.IsNull() {
+        for m in w.Doc().AllNodes().Items() {
+            if m.Name() == id return .Ok(m)
+        }
+        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", "no object " + id + "; call vector_context for the ids"))
+    }
+    return .Ok(n)
+}
+
+fn VectorIntentsPaint(hex String) Result<Paint, values.Fault> {
+    if hex == "none" return .Ok(NewPaint())
+    const rgba = sit.ParseRgba(hex) else { return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", hex + " is not a colour")) }
+    return .Ok(NewPaintHex("#" + values.Hex(u64.From(values.UintOfF64(rgba.Red * 255.0)), 2) + values.Hex(u64.From(values.UintOfF64(rgba.Green * 255.0)), 2) + values.Hex(u64.From(values.UintOfF64(rgba.Blue * 255.0)), 2)))
+}
+
+fn VectorIntentsStyle(n VectorNode, args jsondoc.Object) Result<bool, values.Fault> {
+    if args.HasMember("fill") {
+        const got = VectorIntentsPaint(VectorIntentsText(args, "fill")) else fault { return .Err(fault) }
+        CommandsApplyPaintNode(n, got, false)
+    }
+    if args.HasMember("stroke") {
+        const got = VectorIntentsPaint(VectorIntentsText(args, "stroke")) else fault { return .Err(fault) }
+        CommandsApplyPaintNode(n, got, true)
+    }
+    if args.HasMember("stroke_width") {
+        n.EnsureStroke().SetWidth(numeric.Clamp(VectorIntentsNum(args, "stroke_width", 1.0), 0.0, 1000.0))
+    }
+    if args.HasMember("opacity") {
+        n.SetOpacity(numeric.Clamp(VectorIntentsNum(args, "opacity", 1.0), 0.0, 1.0))
+    }
+    if args.HasMember("name") {
+        n.SetName(VectorIntentsText(args, "name"))
+    }
+    if args.HasMember("hidden") {
+        n.SetHidden(args.GetBooleanMember("hidden"))
+    }
+    const t = n.AsTextNode()
+    if !t.IsNull() {
+        if args.HasMember("text") {
+            t.SetText(VectorIntentsText(args, "text"))
+        }
+        if args.HasMember("font") {
+            t.Style().SetFamily(VectorIntentsText(args, "font"))
+        }
+        if args.HasMember("size") {
+            t.Style().SetSize(numeric.Clamp(VectorIntentsNum(args, "size", 24.0), 1.0, 2000.0))
+        }
+        TextLayoutInvalidate()
+    }
+    .Ok(true)
+}
+
+fn VectorIntentsBuild(w VectorWindow, args jsondoc.Object) Result<VectorNode, values.Fault> {
+    const shape = VectorIntentsText(args, "shape")
+    if !VectorIntentsShapes().Contains(shape) {
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "unknown shape " + shape + ", use one of " + cells.Join(", ", VectorIntentsShapes())))
+    }
+    const x = VectorIntentsNum(args, "x", 100.0)
+    const y = VectorIntentsNum(args, "y", 100.0)
+    const wd = VectorIntentsNum(args, "w", 200.0)
+    const ht = VectorIntentsNum(args, "h", 0.0 if shape == "line" else 200.0)
+    const c = w.Canvas()
+    if shape == "text" {
+        const t = NewTextNode()
+        t.Style().SetFamily(c.Style().Text().Family())
+        t.Style().SetSize(VectorIntentsNum(args, "size", c.Style().Text().Size()))
+        t.SetText(VectorIntentsText(args, "text") if VectorIntentsText(args, "text") != "" else i18n.Tr("Text"))
+        t.SetMatrix(TransformsTranslate(x, y))
+        c.Style().Apply(t.base, true)
+        if !args.HasMember("stroke") {
+            CommandsApplyPaintNode(t.base, NewPaint(), true)
+        }
+        return .Ok(t.base.Clone())
+    }
+    if wd <= 0.0 || ht <= 0.0 && shape != "line" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "w and h must be positive"))
+    }
+    const n = NewPathNode()
+    n.SetLive(NewLiveShape())
+    n.Live().SetKind("rectangle" if shape == "rounded" else strings.Copy(shape))
+    n.Live().SetRadius(VectorIntentsNum(args, "radius", 16.0) if shape == "rounded" else VectorIntentsNum(args, "radius", 0.0))
+    n.Live().SetSides(values.IntOfF64(VectorIntentsNum(args, "sides", 5.0 if shape == "star" else 6.0)))
+    n.Live().SetInner(VectorIntentsNum(args, "inner", 0.5))
+    if shape == "line" {
+        n.Live().SetCx(x)
+        n.Live().SetCy(y)
+        n.Live().SetX2(x + wd)
+        n.Live().SetY2(y + ht)
+    } else {
+        n.Live().SetCx(x + wd / 2.0)
+        n.Live().SetCy(y + ht / 2.0)
+        n.Live().SetW(wd)
+        n.Live().SetH(ht)
+    }
+    n.RebuildLive()
+    c.Style().Apply(n.base, shape != "line")
+    return .Ok(n.base.Clone())
+}
+
+fn VectorIntentsRefresh(w VectorWindow, selectValue VectorNode) void {
+    if !selectValue.IsNull() {
+        w.Canvas().SelectOnly(selectValue)
+    }
+    w.Canvas().base().QueueDraw()
+    w.UpdateTitle()
+}
+
+fn VectorIntentsAddObject(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const n = VectorIntentsBuild(w, args) else fault { return .Err(fault) }
+    const doc = w.Doc()
+    doc.Begin(i18n.Tr("Add Object"))
+    match VectorIntentsStyle(n, args) {
+        Ok(done): { discard done }
+        Err(fault): {
+            doc.Commit()
+            doc.Undo()
+            return .Err(fault)
+        }
+    }
+    VectorIntentsLayer(w, VectorIntentsText(args, "layer")).Add(n)
+    doc.EnsureIds()
+    doc.Commit()
+    VectorIntentsRefresh(w, n)
+    .Ok(VectorIntentsObj(VectorIntentsDescribe(n)))
+}
+
+fn vectorIntentsChange(n VectorNode, args jsondoc.Object) Result<bool, values.Fault> {
+    const styled = VectorIntentsStyle(n, args) else fault { return .Err(fault) }
+    discard styled
+    var b = n.GeometricBounds()
+    if args.HasMember("w") || args.HasMember("h") {
+        const sx = VectorIntentsNum(args, "w", b.W) / b.W if args.HasMember("w") && b.W > 0.0 else 1.0
+        const sy = VectorIntentsNum(args, "h", b.H) / b.H if args.HasMember("h") && b.H > 0.0 else 1.0
+        if sx <= 0.0 || sy <= 0.0 return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "w and h must be positive"))
+        n.ApplyTransform(TransformsScale(sx, sy, shapes.NewPoint(b.X, b.Y)), false)
+        b = n.GeometricBounds()
+    }
+    if args.HasMember("rotate") {
+        n.ApplyTransform(TransformsRotate(VectorIntentsNum(args, "rotate", 0.0) * numeric.Pi() / 180.0, shapes.NewPoint(b.X + b.W / 2.0, b.Y + b.H / 2.0)), true)
+        b = n.GeometricBounds()
+    }
+    if args.HasMember("x") || args.HasMember("y") {
+        n.ApplyTransform(TransformsTranslate(VectorIntentsNum(args, "x", b.X) - b.X, VectorIntentsNum(args, "y", b.Y) - b.Y), true)
+    }
+    .Ok(true)
+}
+
+fn VectorIntentsUpdate(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const n = VectorIntentsFind(w, args) else fault { return .Err(fault) }
+    if n.Locked() return .Err(values.NewFault("GLib.IOError.PERMISSION_DENIED", n.DisplayName() + " is locked"))
+    const doc = w.Doc()
+    doc.Begin(i18n.Tr("Edit Object"))
+    match vectorIntentsChange(n, args) {
+        Ok(done): { discard done }
+        Err(fault): {
+            doc.Commit()
+            doc.Undo()
+            return .Err(fault)
+        }
+    }
+    doc.Commit()
+    VectorIntentsRefresh(w, n)
+    .Ok(VectorIntentsObj(VectorIntentsDescribe(n)))
+}
+
+fn VectorIntentsDelete(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const doomed = NewVectorNodeList()
+    for id in args.GetArrayMember("ids").GetElements().Items() {
+        const o = jsondoc.NewObject()
+        o.SetStringMember("id", id.GetString())
+        const n = VectorIntentsFind(w, o) else fault { return .Err(fault) }
+        doomed.Add(n)
+    }
+    w.Canvas().ClearSelection()
+    w.Doc().Begin(i18n.Tr("Delete"))
+    for n in doomed.Items() {
+        if !n.Parent().IsNull() { n.Parent().Remove(n) }
+    }
+    w.Doc().Commit()
+    VectorIntentsRefresh(w, NoVectorNode())
+    .Ok(VectorIntentsContext(w))
+}
+
+fn vectorIntentsSaved(path String) jsondoc.Node {
+    const o = jsondoc.NewObject()
+    o.SetStringMember("file", path)
+    o.SetBooleanMember("verified", values.FileExists(path))
+    VectorIntentsObj(o)
+}
+
+fn VectorIntentsExport(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const doc = w.Doc()
+    const path = VectorIntentsText(args, "path")
+    const low = strings.ToLowerAscii(path)
+    const fallback = doc.ActiveArtboard() if doc.Artboards().Size() > 0 else -1
+    const board = values.IntOfI64(args.GetIntMember("artboard")) if args.HasMember("artboard") else fallback
+    if strings.EndsWith(low, ".svg") || strings.EndsWith(low, ".svgz") {
+        const done = FormatsExportSvg(doc, path, NewSvgOptions()) else fault { return .Err(fault) }
+        discard done
+        return .Ok(vectorIntentsSaved(path))
+    }
+    if strings.EndsWith(low, ".pdf") {
+        const opts = NewPdfOptions()
+        opts.SetAllArtboards(!args.HasMember("artboard"))
+        opts.SetArtboard(numeric.MaxInt(board, 0))
+        const done = ExportSavePdf(doc, path, opts) else fault { return .Err(fault) }
+        discard done
+        return .Ok(vectorIntentsSaved(path))
+    }
+    if strings.EndsWith(low, ".png") || strings.EndsWith(low, ".jpg") || strings.EndsWith(low, ".jpeg") {
+        const area = ExportAreaFor(doc, board, noVectorNodes())
+        if area.W <= 0.0 || area.H <= 0.0 return .Err(values.NewFault("GLib.IOError.FAILED", "there is nothing to export"))
+        const clear = args.HasMember("transparent") && args.GetBooleanMember("transparent")
+        const done = ExportSaveRaster(doc, path, area, numeric.Clamp(VectorIntentsNum(args, "scale", 1.0), 0.05, 16.0), "png" if strings.EndsWith(low, ".png") else "jpeg", clear, noVectorNodes(), 92, false, true) else fault { return .Err(fault) }
+        discard done
+        return .Ok(vectorIntentsSaved(path))
+    }
+    .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "use a .png, .jpg, .svg or .pdf path"))
+}
+
+fn vectorIntentsPictures() String {
+    match gio.GetUserSpecialDir(.Pictures) {
+        Some(found): found
+        None: gio.HomeDirectory()
+    }
+}
+
+fn VectorIntentsSave(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const doc = w.Doc()
+    var target = VectorIntentsText(args, "path")
+    if target == "" { target = cells.Or(doc.Path(), "") }
+    if target == "" { target = vectorIntentsPictures() + "/" + w.BaseName() + ".svg" }
+    const low = strings.ToLowerAscii(target)
+    if !strings.EndsWith(low, ".svg") && !strings.EndsWith(low, ".svgz") { target = target + ".svg" }
+    const done = FormatsSaveNative(doc, target, 4) else fault { return .Err(fault) }
+    discard done
+    doc.SetPath(.Some(strings.Copy(target)))
+    doc.SetTitle(values.PathBasename(target))
+    doc.SetModified(false)
+    w.UpdateTitle()
+    .Ok(vectorIntentsSaved(target))
+}
+
+fn vectorIntentsHandle(app VectorApp, name String, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
+    const w = VectorIntentsWindow(app)
+    if name == "vector_context" return .Ok(VectorIntentsContext(w))
+    if name == "vector_add" return VectorIntentsAddObject(w, args)
+    if name == "vector_update" return VectorIntentsUpdate(w, args)
+    if name == "vector_delete" return VectorIntentsDelete(w, args)
+    if name == "vector_export" return VectorIntentsExport(w, args)
+    VectorIntentsSave(w, args)
+}
+
+fn vectorIntentsArguments(call sinty.AgentCall) jsondoc.Object {
+    const node = jsondoc.Parse(call.Arguments) else problem {
+        discard problem
+        return jsondoc.NewObject()
+    }
+    const found = node.GetObject()
+    if found.IsNull() return jsondoc.NewObject()
+    found
+}
+
+fn vectorIntentsFailure(fault values.Fault) sinty.IntentFailure {
+    if fault.Matches("GLib.IOError.NOT_FOUND") return .NotFound
+    if fault.Matches("GLib.IOError.INVALID_ARGUMENT") return .InvalidArgument
+    if fault.Matches("GLib.IOError.PERMISSION_DENIED") return .PermissionDenied
+    .Failed
+}
+
+fn vectorIntentsAdd(app VectorApp, name String, description String, schema String, $risk sinty.IntentRisk) void {
+    const owner = app.Clone()
+    const wanted = strings.Copy(name)
+    app.Host().AddIntent(name, description, schema, risk, fn(call sinty.AgentCall) void capture($owner, $wanted) {
+        match vectorIntentsHandle(owner, wanted, vectorIntentsArguments(call)) {
+            Ok(result): sinty.ReplyIntent(call, jsondoc.ToString(result, false))
+            Err(fault): sinty.FailIntent(call, vectorIntentsFailure(fault), fault.Message)
+        }
+    })
+}
+
+fn VectorIntentsInstall(app VectorApp) void {
+    vectorIntentsAdd(app, "vector_context", "Describe the illustration: artboards, layers and every object with id, kind, bounds, fill, stroke and text, plus the selection.", "{\"type\":\"object\",\"properties\":{}}", .Read)
+    vectorIntentsAdd(app, "vector_add", "Add a shape (rectangle, rounded, ellipse, polygon, star, line) or a text at x, y with size w, h, colours as #rrggbb or none, stroke width, opacity, sides for polygons and stars, radius for rounded corners, font and size for text, and an optional layer name.", "{\"type\":\"object\",\"properties\":{\"shape\":{\"type\":\"string\",\"enum\":[\"rectangle\",\"rounded\",\"ellipse\",\"polygon\",\"star\",\"line\",\"text\"]},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"w\":{\"type\":\"number\"},\"h\":{\"type\":\"number\"},\"fill\":{\"type\":\"string\"},\"stroke\":{\"type\":\"string\"},\"stroke_width\":{\"type\":\"number\"},\"opacity\":{\"type\":\"number\"},\"sides\":{\"type\":\"integer\"},\"radius\":{\"type\":\"number\"},\"text\":{\"type\":\"string\"},\"font\":{\"type\":\"string\"},\"size\":{\"type\":\"number\"},\"name\":{\"type\":\"string\"},\"layer\":{\"type\":\"string\"}},\"required\":[\"shape\"]}", .Undoable)
+    vectorIntentsAdd(app, "vector_update", "Change an object by id or name: move it so its top-left is at x, y, resize it to w, h, rotate by degrees, change fill, stroke, stroke width, opacity, name, hidden, text, font or size.", "{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"x\":{\"type\":\"number\"},\"y\":{\"type\":\"number\"},\"w\":{\"type\":\"number\"},\"h\":{\"type\":\"number\"},\"rotate\":{\"type\":\"number\"},\"fill\":{\"type\":\"string\"},\"stroke\":{\"type\":\"string\"},\"stroke_width\":{\"type\":\"number\"},\"opacity\":{\"type\":\"number\"},\"name\":{\"type\":\"string\"},\"hidden\":{\"type\":\"boolean\"},\"text\":{\"type\":\"string\"},\"font\":{\"type\":\"string\"},\"size\":{\"type\":\"number\"}},\"required\":[\"id\"]}", .Undoable)
+    vectorIntentsAdd(app, "vector_delete", "Delete objects by id or name.", "{\"type\":\"object\",\"properties\":{\"ids\":{\"type\":\"array\",\"items\":{\"type\":\"string\"}}},\"required\":[\"ids\"]}", .Undoable)
+    vectorIntentsAdd(app, "vector_export", "Export the illustration or one artboard (0-based) to PNG, JPEG, SVG or PDF; the format follows the file extension.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"},\"artboard\":{\"type\":\"integer\"},\"scale\":{\"type\":\"number\"},\"transparent\":{\"type\":\"boolean\"}},\"required\":[\"path\"]}", .Irreversible)
+    vectorIntentsAdd(app, "vector_save", "Save the illustration as Singularity SVG, to its file, a given path, or the Pictures folder.", "{\"type\":\"object\",\"properties\":{\"path\":{\"type\":\"string\"}}}", .Irreversible)
+}

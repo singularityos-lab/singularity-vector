@@ -1,0 +1,344 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct formatsData {
+    made bool
+}
+
+struct Formats implements cells.Handle<Formats> {
+    cell cells.Cell<formatsData>
+
+    fn Clone(self) Formats { Formats { cell = self.cell.Clone() } }
+
+    fn Same(self, other Formats) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoFormats() Formats { Formats { cell = cells.NullCell<formatsData>() } }
+
+fn formatsFields() formatsData {
+
+    formatsData {
+        made = true
+    }
+}
+
+fn freshFormats() Formats {
+
+    Formats { cell = cells.NewCell(formatsFields()) }
+}
+
+fn NewFormats() Formats {
+    const made = freshFormats()
+    made
+}
+
+fn FormatsOpenSuffixes() cells.List<String> {
+    return cells.TextsOf(["svg", "svgz", "pdf", "ai", "eps", "ps", "dxf", "odg", "fodg", "sdraw", "vsdx", "png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff"])
+}
+
+fn FormatsOpenFilter() sit.FileFilter {
+    const f = sit.NewFileFilter()
+    f.SetName(i18n.Tr("Supported Files"))
+    for s in FormatsOpenSuffixes().Items() {
+        f.AddSuffix(s)
+    }
+    return f
+}
+
+fn FormatsIsNative(path String) bool {
+    const l = values.Down(path)
+    return strings.EndsWith(l, ".svg") || strings.EndsWith(l, ".svgz")
+}
+
+fn FormatsMimeFor(path String) String {
+    const l = values.Down(path)
+    if strings.EndsWith(l, ".jpg") || strings.EndsWith(l, ".jpeg") return "image/jpeg"
+    if strings.EndsWith(l, ".webp") return "image/webp"
+    if strings.EndsWith(l, ".gif") return "image/gif"
+    if strings.EndsWith(l, ".bmp") return "image/bmp"
+    if strings.EndsWith(l, ".tif") || strings.EndsWith(l, ".tiff") return "image/tiff"
+    return "image/png"
+}
+
+fn FormatsOpen(path String) Result<VectorDocument, values.Fault> {
+    const l = values.Down(path)
+    const dir = values.DirectoryName(path)
+    if strings.EndsWith(l, ".svg") {
+        var text Option<String> = .None
+        const got = values.ReadFile(path) else fault { return .Err(fault) }
+        text = .Some(got.Text())
+        const got2 = SvgReaderParse(cells.OrEmpty(text), .Some(strings.Copy(dir))) else fault { return .Err(fault) }
+        return .Ok(got2.Clone())
+    }
+    if strings.EndsWith(l, ".svgz") {
+        var data = values.NoOctets()
+        const got = values.ReadFile(path) else fault { return .Err(fault) }
+        data = got.Clone()
+        const got2 = GzipDecompress(data) else fault { return .Err(fault) }
+        const raw = got2.Clone()
+        const got3 = SvgReaderParse(cells.Substring(raw.Text(), 0, raw.Size()), .Some(strings.Copy(dir))) else fault { return .Err(fault) }
+        return .Ok(got3.Clone())
+    }
+    if strings.EndsWith(l, ".pdf") {
+        const got = PdfImportLoad(path) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if strings.EndsWith(l, ".ai") {
+        const got = PdfImportLoadAi(path) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if strings.EndsWith(l, ".eps") || strings.EndsWith(l, ".ps") {
+        const got = PdfImportLoadPostscript(path) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if strings.EndsWith(l, ".dxf") {
+        const got = DxfRead(path) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if strings.EndsWith(l, ".odg") || strings.EndsWith(l, ".fodg") || strings.EndsWith(l, ".sdraw") || strings.EndsWith(l, ".vsdx") {
+        const got = DrawExchangeOpen(path) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    const got = FormatsImageDocument(path) else fault { return .Err(fault) }
+    return .Ok(got.Clone())
+}
+
+fn FormatsImageDocument(path String) Result<VectorDocument, values.Fault> {
+    var data = values.NoOctets()
+    const got = values.ReadFile(path) else fault { return .Err(fault) }
+    data = got.Clone()
+    const got2 = drawing.OpenPicture(path) else fault { return .Err(fault) }
+    const pix = got2.Clone()
+    const d = VectorDocumentBlank(f64.From(pix.Width()), f64.From(pix.Height()))
+    const im = NewImageNode()
+    var mime = FormatsMimeFor(path)
+    if mime == "image/tiff" || mime == "image/bmp" || mime == "image/gif" {
+        var png = values.NoOctets()
+        png = pix.Png()
+        data = png.Copy()
+        mime = "image/png"
+    }
+    im.SetAsset(d.StoreAsset(data.Copy(), mime))
+    im.SetMime(strings.Copy(mime))
+    im.SetPixelWidth(pix.Width())
+    im.SetPixelHeight(pix.Height())
+    d.ActiveLayer().Add(im.base, -1)
+    d.EnsureIds()
+    d.SetTitle(values.BaseName(path))
+    d.SetModified(false)
+    return .Ok(d)
+}
+
+fn FormatsSaveNative(d VectorDocument, path String, decimals i32) Result<bool, values.Fault> {
+    const o = NewSvgOptions()
+    o.SetDecimals(numeric.MaxInt(decimals, 3))
+    o.SetNative(true)
+    const svg = SvgWriterWrite(d, o)
+    if strings.EndsWith(values.Down(path), ".svgz") {
+        const done = values.WriteFile(path, GzipCompress(values.OctetsOfText(svg))) else fault { return .Err(fault) }
+        discard done
+    } else {
+        const done = values.WriteFile(path, values.OctetsOfText(svg)) else fault { return .Err(fault) }
+        discard done
+    }
+    .Ok(true)
+}
+
+fn FormatsExportSvg(d VectorDocument, path String, o SvgOptions) Result<bool, values.Fault> {
+    const svg = SvgWriterWrite(d, o)
+    if strings.EndsWith(values.Down(path), ".svgz") {
+        const done = values.WriteFile(path, GzipCompress(values.OctetsOfText(svg))) else fault { return .Err(fault) }
+        discard done
+    } else {
+        const done = values.WriteFile(path, values.OctetsOfText(svg)) else fault { return .Err(fault) }
+        discard done
+    }
+    .Ok(true)
+}
+
+struct colorConvertData {
+    made bool
+}
+
+struct ColorConvert implements cells.Handle<ColorConvert> {
+    cell cells.Cell<colorConvertData>
+
+    fn Clone(self) ColorConvert { ColorConvert { cell = self.cell.Clone() } }
+
+    fn Same(self, other ColorConvert) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoColorConvert() ColorConvert { ColorConvert { cell = cells.NullCell<colorConvertData>() } }
+
+fn colorConvertFields() colorConvertData {
+
+    colorConvertData {
+        made = true
+    }
+}
+
+fn freshColorConvert() ColorConvert {
+
+    ColorConvert { cell = cells.NewCell(colorConvertFields()) }
+}
+
+fn NewColorConvert() ColorConvert {
+    const made = freshColorConvert()
+    made
+}
+
+fn ColorConvertDocumentToCmyk(d VectorDocument) void {
+    for s in d.Swatches().Items() {
+        ColorConvertConvertPaint(s.Paint())
+    }
+    for n in d.AllNodes().Items() {
+        ColorConvertConvertNode(n)
+    }
+    for s2 in d.Symbols().Items() {
+        s2.Art().Walk(NewWalkFunc(fn(n2 VectorNode) bool {
+            ColorConvertConvertNode(n2)
+            return true
+        }))
+    }
+}
+
+fn ColorConvertConvertNode(n VectorNode) void {
+    for l in n.Appearance().Items() {
+        ColorConvertConvertPaint(l.Paint())
+    }
+    const me = n.AsMeshNode()
+    if !me.IsNull() {
+        for v in me.Vertices().Items() {
+            ColorConvertCmyk(v.Color())
+        }
+    }
+}
+
+fn ColorConvertConvertPaint(p Paint) void {
+    ColorConvertCmyk(p.Color())
+    for s in p.Gradient().Stops().Items() {
+        ColorConvertCmyk(s.Color())
+    }
+    for f in p.Freeform().Items() {
+        ColorConvertCmyk(f.Color())
+    }
+}
+
+fn ColorConvertCmyk(ink Ink) void {
+    if ink.HasCmyk() return
+    ink.EnsureCmyk()
+    const r = NewInkCmyk(ink.C(), ink.M(), ink.Y(), ink.K())
+    ink.SetHasCmyk(true)
+    ink.SetR(r.R())
+    ink.SetG(r.G())
+    ink.SetB(r.B())
+}
+
+struct imageTraceData {
+    made bool
+}
+
+struct ImageTrace implements cells.Handle<ImageTrace> {
+    cell cells.Cell<imageTraceData>
+
+    fn Clone(self) ImageTrace { ImageTrace { cell = self.cell.Clone() } }
+
+    fn Same(self, other ImageTrace) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoImageTrace() ImageTrace { ImageTrace { cell = cells.NullCell<imageTraceData>() } }
+
+fn imageTraceFields() imageTraceData {
+
+    imageTraceData {
+        made = true
+    }
+}
+
+fn freshImageTrace() ImageTrace {
+
+    ImageTrace { cell = cells.NewCell(imageTraceFields()) }
+}
+
+fn NewImageTrace() ImageTrace {
+    const made = freshImageTrace()
+    made
+}
+
+fn ImageTraceTraceNode(doc VectorDocument, im ImageNode, opts shapes.TraceOptions) VectorNode {
+    const rawSurface = RendererImageSurface(im, doc)
+    if rawSurface.IsNull() return NoVectorNode()
+    const surface = rawSurface.Clone()
+    const w = surface.Width()
+    const h = surface.Height()
+    var scale = 1.0
+    if w * h > 1600 * 1600 {
+        scale = numeric.Sqrt(1600.0 * 1600.0 / f64.From(w * h))
+    }
+    const sw = numeric.MaxInt(1, values.IntOfF64(f64.From(w) * scale))
+    const sh = numeric.MaxInt(1, values.IntOfF64(f64.From(h) * scale))
+    const small = drawing.NewPicture(sw, sh)
+    const cr = small.Canvas()
+    cr.Scale(scale, scale)
+    cr.SetSourceSurface(surface.Surface(), 0.0, 0.0)
+    cr.Paint()
+    const stride = small.Width() * 4
+    const raw = small.Load().Octets()
+    const rgba = values.NewOctets(sw * sh * 4)
+    for y in range(0, sh, 1) {
+        for x in range(0, sw, 1) {
+            const o = y * stride + x * 4
+            const t = (y * sw + x) * 4
+            const a = i32.From(raw.At(o + 3))
+            rgba.Set(t, values.ByteOfI32(numeric.ClampInt(i32.From(raw.At(o + 2)) * 255 / a, 0, 255) if a > 0 else 0))
+            rgba.Set(t + 1, values.ByteOfI32(numeric.ClampInt(i32.From(raw.At(o + 1)) * 255 / a, 0, 255) if a > 0 else 0))
+            rgba.Set(t + 2, values.ByteOfI32(numeric.ClampInt(i32.From(raw.At(o)) * 255 / a, 0, 255) if a > 0 else 0))
+            rgba.Set(t + 3, values.ByteOfI32(a))
+        }
+    }
+    const layers = shapes.BitmapTraceTrace(rgba, sw, sh, sw * 4, opts)
+    const g = NewGroupNode()
+    g.base.SetName(i18n.Tr("Image Tracing"))
+    var toDoc = sit.NewMatrix(1.0 / scale * f64.From(im.PixelWidth()) / f64.From(w), 0.0, 0.0, 1.0 / scale * f64.From(im.PixelHeight()) / f64.From(h), 0.0, 0.0)
+    toDoc = TransformsMultiply(toDoc, im.Matrix())
+    for l in layers.Items() {
+        const pn = NewPathNodeWithPath(l.Path())
+        pn.Path().Transform(toDoc)
+        pn.base.Appearance().Add(NewPaintLayerFill(NewPaintSolid(NewInkRgb(l.R(), l.G(), l.B()))))
+        g.Add(pn.base, -1)
+    }
+    return g.base.Clone()
+}
+
+fn ImageTraceRun(c VectorCanvas, im ImageNode, opts shapes.TraceOptions) void {
+    const node = ImageTraceTraceNode(c.Doc(), im, opts)
+    if node.IsNull() return
+    c.Doc().Begin(i18n.Tr("Image Trace"))
+    const parent = im.base.Parent()
+    const index = parent.Children().IndexOf(im.base)
+    parent.Remove(im.base)
+    parent.Add(node, index)
+    c.Doc().EnsureIds()
+    c.Doc().Commit()
+    c.SelectOnly(node)
+}

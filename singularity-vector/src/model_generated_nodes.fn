@@ -1,0 +1,744 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.jsondoc
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+struct chartNodeData {
+    chart String
+    x f64
+    y f64
+    w f64
+    h f64
+    rows cells.List<String>
+    legend bool
+    palette cells.List<String>
+}
+
+struct ChartNode implements cells.Handle<ChartNode> {
+    base GroupNode
+    cell cells.Cell<chartNodeData>
+
+    fn Clone(self) ChartNode { ChartNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other ChartNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Chart(self) String { cells.Read(self.cell, fn(data chartNodeData) String { strings.Copy(data.chart) }) }
+
+    fn SetChart(self, value String) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.chart = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data chartNodeData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data chartNodeData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.y = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data chartNodeData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data chartNodeData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.h = value }) }
+
+    fn Rows(self) cells.List<String> { cells.Read(self.cell, fn(data chartNodeData) cells.List<String> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.List<String>) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn Legend(self) bool { cells.Read(self.cell, fn(data chartNodeData) bool { data.legend }) }
+
+    fn SetLegend(self, value bool) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.legend = value }) }
+
+    fn Palette(self) cells.List<String> { cells.Read(self.cell, fn(data chartNodeData) cells.List<String> { data.palette.Clone() }) }
+
+    fn SetPalette(self, value cells.List<String>) void { self.cell.Edit(fn(&data chartNodeData) void capture(value) { data.palette = value.Clone() }) }
+
+    fn KindName(self) String {
+        return "chart"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("Graph")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewChartNode().base.base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsChartNode()
+        t.SetChart(self.Chart())
+        t.SetX(self.X())
+        t.SetY(self.Y())
+        t.SetW(self.W())
+        t.SetH(self.H())
+        t.Rows().Clear()
+        t.Rows().AddAll(self.Rows())
+        t.SetLegend(self.Legend())
+        t.SetPalette(self.Palette().Copy())
+    }
+
+    fn WriteJson(self, o jsondoc.Object) void {
+        o.SetStringMember("chart", self.Chart())
+        const r = jsondoc.NewArray()
+        for row in self.Rows().Items() {
+            r.AddStringElement(row)
+        }
+        o.SetArrayMember("rows", r)
+        const v = jsondoc.NewArray()
+        for d in cells.RealsOf([self.X(), self.Y(), self.W(), self.H(), 1.0 if self.Legend() else 0.0]).Items() {
+            v.AddDoubleElement(d)
+        }
+        o.SetArrayMember("box", v)
+        const p = jsondoc.NewArray()
+        for c in self.Palette().Items() {
+            p.AddStringElement(c)
+        }
+        o.SetArrayMember("palette", p)
+    }
+
+    fn ReadJson(self, o jsondoc.Object) void {
+        if o.HasMember("chart") {
+            self.SetChart(o.GetStringMember("chart"))
+        }
+        if o.HasMember("rows") {
+            self.Rows().Clear()
+            for e in o.GetArrayMember("rows").GetElements().Items() {
+                self.Rows().Add(cells.OrEmpty(e.GetString()))
+            }
+        }
+        if o.HasMember("box") {
+            const a = o.GetArrayMember("box")
+            if a.GetLength() >= 5 {
+                self.SetX(a.GetDoubleElement(0))
+                self.SetY(a.GetDoubleElement(1))
+                self.SetW(a.GetDoubleElement(2))
+                self.SetH(a.GetDoubleElement(3))
+                self.SetLegend(a.GetDoubleElement(4) != 0.0)
+            }
+        }
+        if o.HasMember("palette") {
+            var p = cells.Texts()
+            for e in o.GetArrayMember("palette").GetElements().Items() {
+                p.Add(cells.OrEmpty(e.GetString()))
+            }
+            if p.Size() > 0 {
+                self.SetPalette(p.Copy())
+            }
+        }
+    }
+
+    fn Series(self) cells.List<String> {
+        if self.Rows().Size() == 0 return cells.Texts()
+        const head = cells.Split(self.Rows().At(0), "\t", 0)
+        return head.Slice(1, head.Size()) if head.Size() > 1 else cells.Texts()
+    }
+
+    fn Categories(self) cells.List<String> {
+        var c = cells.Texts()
+        for i in range(1, self.Rows().Size(), 1) {
+            c.Add(cells.Split(self.Rows().At(i), "\t", 0).At(0))
+        }
+        return c.Copy()
+    }
+
+    fn Value(self, row i32, series i32) f64 {
+        if row + 1 >= self.Rows().Size() return 0.0
+        const cellsValue = cells.Split(self.Rows().At(row + 1), "\t", 0)
+        if series + 1 >= cellsValue.Size() return 0.0
+        return values.ParseReal(values.Replaced(cells.Strip(cellsValue.At(series + 1)), ",", "."))
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        return shapes.NewRect(self.X(), self.Y(), self.W(), self.H())
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        const r = TransformsRectBounds(shapes.NewRect(self.X(), self.Y(), self.W(), self.H()), m)
+        self.SetX(r.X)
+        self.SetY(r.Y)
+        self.SetW(numeric.Max(r.W, 10.0))
+        self.SetH(numeric.Max(r.H, 10.0))
+    }
+
+    fn BoxNode(self, r shapes.Rect, color String) PathNode {
+        const p = NewPathNodeWithPath(shapes.NewPathDataRect(r.X, r.Y, r.W, r.H))
+        p.base.Appearance().Add(NewPaintLayerFill(NewPaintHex(color)))
+        return p
+    }
+
+    fn LineNode(self, path shapes.PathData, color String, width f64) PathNode {
+        const p = NewPathNodeWithPath(path)
+        p.base.Appearance().Add(NewPaintLayerLine(NewPaintHex(color), width))
+        return p
+    }
+
+    fn Label(self, text String, lx f64, ly f64, size f64, align String) TextNode {
+        const t = NewTextNode()
+        t.SetText(strings.Copy(text))
+        t.Style().SetSize(size)
+        t.Para().SetAlign(strings.Copy(align))
+        t.SetMatrix(TransformsTranslate(lx, ly))
+        t.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#333333")))
+        return t
+    }
+
+    fn Generated(self, doc VectorDocument) GroupNode {
+        const g = NewGroupNode()
+        const ser = self.Series()
+        const cats = self.Categories()
+        const ns = ser.Size()
+        const nc = cats.Size()
+        const legendW = 110.0 if self.Legend() && ns > 0 else 0.0
+        const plot = shapes.NewRect(self.X() + 36.0, self.Y() + 10.0, self.W() - 46.0 - legendW, self.H() - 36.0)
+        if plot.W < 20.0 || plot.H < 20.0 || nc == 0 || ns == 0 return g
+        if self.Chart() == "pie" {
+            var total = 0.0
+            for r in range(0, nc, 1) {
+                total += numeric.Max(0.0, self.Value(r, 0))
+            }
+            const cx = plot.Cx()
+            const cy = plot.Cy()
+            const rad = numeric.Min(plot.W, plot.H) / 2.0
+            var a = -numeric.Pi() / 2.0
+            for r in range(0, nc, 1) {
+                const v = numeric.Max(0.0, self.Value(r, 0))
+                if total <= 0.0 break
+                const sweep = v / total * 2.0 * numeric.Pi()
+                const p = shapes.NewPathData()
+                p.MoveTo(cx, cy)
+                p.LineTo(cx + rad * numeric.Cos(a), cy + rad * numeric.Sin(a))
+                shapes.PathOpsArc(p, shapes.NewPoint(cx, cy), shapes.NewPoint(cx + rad * numeric.Cos(a), cy + rad * numeric.Sin(a)), shapes.NewPoint(cx + rad * numeric.Cos(a + sweep), cy + rad * numeric.Sin(a + sweep)), sweep)
+                p.Close()
+                const slice = NewPathNodeWithPath(p)
+                slice.base.Appearance().Add(NewPaintLayerFill(NewPaintHex(self.Palette().At(r % self.Palette().Size()))))
+                slice.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#ffffff"), 1.5))
+                g.Add(slice.base, -1)
+                a += sweep
+            }
+            if self.Legend() {
+                for r in range(0, nc, 1) {
+                    g.Add(self.BoxNode(shapes.NewRect(self.X() + self.W() - legendW + 8.0, self.Y() + 12.0 + f64.From(r * 20), 12.0, 12.0), self.Palette().At(r % self.Palette().Size())).base, -1)
+                    g.Add(self.Label(cats.At(r), self.X() + self.W() - legendW + 26.0, self.Y() + 22.0 + f64.From(r * 20), 11.0, "left").base, -1)
+                }
+            }
+            return g
+        }
+        var maxv = 0.0
+        var minv = 0.0
+        for r in range(0, nc, 1) {
+            var stack = 0.0
+            for s in range(0, ns, 1) {
+                const v = self.Value(r, s)
+                if self.Chart() == "stacked" {
+                    stack += v
+                } else {
+                    maxv = numeric.Max(maxv, v)
+                }
+                minv = numeric.Min(minv, v)
+            }
+            if self.Chart() == "stacked" {
+                maxv = numeric.Max(maxv, stack)
+            }
+        }
+        if maxv - minv <= 0.0 {
+            maxv = minv + 1.0
+        }
+        const step = ChartNodeNiceStep((maxv - minv) / 5.0)
+        const top = numeric.Ceil(maxv / step) * step
+        const bottom = numeric.Floor(minv / step) * step
+        var v = bottom
+        while v <= top + step * 0.01 {
+            const yy = plot.Y + plot.H - (v - bottom) / (top - bottom) * plot.H
+            const gl = shapes.NewPathData()
+            gl.MoveTo(plot.X, yy)
+            gl.LineTo(plot.X + plot.W, yy)
+            g.Add(self.LineNode(gl, "#d0d0d0", 0.75).base, -1)
+            g.Add(self.Label(ChartNodeFmt(v), self.X(), yy + 4.0, 10.0, "left").base, -1)
+            v += step
+        }
+        const axis = shapes.NewPathData()
+        axis.MoveTo(plot.X, plot.Y)
+        axis.LineTo(plot.X, plot.Y + plot.H)
+        axis.LineTo(plot.X + plot.W, plot.Y + plot.H)
+        g.Add(self.LineNode(axis, "#555555", 1.0).base, -1)
+        const band = plot.W / f64.From(nc)
+        for r in range(0, nc, 1) {
+            g.Add(self.Label(cats.At(r), plot.X + band * f64.From(r) + band / 2.0 - f64.From(cells.Length(cats.At(r)) * 3), plot.Y + plot.H + 16.0, 10.0, "left").base, -1)
+        }
+        const zero = plot.Y + plot.H - (0.0 - bottom) / (top - bottom) * plot.H
+        if self.Chart() == "line" || self.Chart() == "area" || self.Chart() == "scatter" {
+            for s in range(0, ns, 1) {
+                const p = shapes.NewPathData()
+                for r in range(0, nc, 1) {
+                    const px = plot.X + band * f64.From(r) + band / 2.0
+                    const py = plot.Y + plot.H - (self.Value(r, s) - bottom) / (top - bottom) * plot.H
+                    if r == 0 {
+                        p.MoveTo(px, py)
+                    } else {
+                        p.LineTo(px, py)
+                    }
+                    if self.Chart() != "area" {
+                        const dot = NewPathNodeWithPath(shapes.NewPathDataEllipse(px, py, 3.5, 3.5))
+                        dot.base.Appearance().Add(NewPaintLayerFill(NewPaintHex(self.Palette().At(s % self.Palette().Size()))))
+                        g.Add(dot.base, -1)
+                    }
+                }
+                if self.Chart() == "area" {
+                    p.LineTo(plot.X + band * f64.From(nc - 1) + band / 2.0, zero)
+                    p.LineTo(plot.X + band / 2.0, zero)
+                    p.Close()
+                    const area = NewPathNodeWithPath(p)
+                    const fl = NewPaintLayerFill(NewPaintHex(self.Palette().At(s % self.Palette().Size())))
+                    fl.SetOpacity(0.6)
+                    area.base.Appearance().Add(fl.Clone())
+                    g.Add(area.base, -1)
+                } else {
+                    if self.Chart() == "line" {
+                        g.Add(self.LineNode(p, self.Palette().At(s % self.Palette().Size()), 2.0).base, -1)
+                    }
+                }
+            }
+        } else {
+            for r in range(0, nc, 1) {
+                var stack = 0.0
+                for s in range(0, ns, 1) {
+                    const v2 = self.Value(r, s)
+                    var bar = shapes.ZeroRect()
+                    if self.Chart() == "stacked" {
+                        const y0 = plot.Y + plot.H - (stack - bottom) / (top - bottom) * plot.H
+                        const y1 = plot.Y + plot.H - (stack + v2 - bottom) / (top - bottom) * plot.H
+                        bar = shapes.NewRect(plot.X + band * f64.From(r) + band * 0.2, y1, band * 0.6, y0 - y1)
+                        stack += v2
+                    } else {
+                        const bw = band * 0.7 / f64.From(ns)
+                        const yv = plot.Y + plot.H - (v2 - bottom) / (top - bottom) * plot.H
+                        bar = shapes.NewRect(plot.X + band * f64.From(r) + band * 0.15 + bw * f64.From(s), numeric.Min(yv, zero), bw, numeric.Abs(zero - yv))
+                    }
+                    g.Add(self.BoxNode(bar, self.Palette().At(s % self.Palette().Size())).base, -1)
+                }
+            }
+        }
+        if self.Legend() {
+            for s in range(0, ns, 1) {
+                g.Add(self.BoxNode(shapes.NewRect(self.X() + self.W() - legendW + 8.0, self.Y() + 12.0 + f64.From(s * 20), 12.0, 12.0), self.Palette().At(s % self.Palette().Size())).base, -1)
+                g.Add(self.Label(ser.At(s), self.X() + self.W() - legendW + 26.0, self.Y() + 22.0 + f64.From(s * 20), 11.0, "left").base, -1)
+            }
+        }
+        return g
+    }
+}
+
+fn NoChartNode() ChartNode { ChartNode { base = NoGroupNode() cell = cells.NullCell<chartNodeData>() } }
+
+fn chartNodeFields() chartNodeData {
+
+    chartNodeData {
+        chart = "bar"
+        x = 0.0
+        y = 0.0
+        w = 360.0
+        h = 240.0
+        rows = cells.Texts()
+        legend = true
+        palette = cells.TextsOf(["#1d71b8", "#f39200", "#3aaa35", "#e5322d", "#951b81", "#009fa0", "#8b5a2b"])
+    }
+}
+
+fn freshChartNode() ChartNode {
+    const cell0 = cells.NewCell(groupNodeFields())
+    const cell1 = cells.NewCell(chartNodeFields())
+    ChartNode { base = GroupNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .ChartNode(chartNodeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewChartNode() ChartNode {
+    const made = freshChartNode()
+    made.Rows().Add("\t" + i18n.Tr("Series A") + "\t" + i18n.Tr("Series B"))
+    made.Rows().Add("2024\t12\t8")
+    made.Rows().Add("2025\t18\t11")
+    made.Rows().Add("2026\t24\t15")
+    made
+}
+
+fn ChartNodeNiceStep(raw f64) f64 {
+    if raw <= 0.0 return 1.0
+    const mag = numeric.Pow(10.0, numeric.Floor(numeric.Log10(raw)))
+    const f = raw / mag
+    if f < 1.5 return mag
+    if f < 3.0 return 2.0 * mag
+    if f < 7.0 return 5.0 * mag
+    return 10.0 * mag
+}
+
+fn ChartNodeFmt(v f64) String {
+    if numeric.Abs(v - numeric.Round(v)) < 1e-9 return values.Fixed(v, 0)
+    return values.Fixed(v, 1)
+}
+
+struct V3 {
+    X f64
+    Y f64
+    Z f64
+
+}
+
+fn ZeroV3() V3 {
+    V3 { X = 0.0 Y = 0.0 Z = 0.0 }
+}
+
+struct shape3DNodeData {
+    mode String
+    profile shapes.PathData
+    depth f64
+    rx f64
+    ry f64
+    rz f64
+    perspective f64
+    light f64
+    segments i32
+    revolveAngle f64
+}
+
+struct Shape3DNode implements cells.Handle<Shape3DNode> {
+    base GroupNode
+    cell cells.Cell<shape3DNodeData>
+
+    fn Clone(self) Shape3DNode { Shape3DNode { base = self.base.Clone() cell = self.cell.Clone() } }
+
+    fn Same(self, other Shape3DNode) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Mode(self) String { cells.Read(self.cell, fn(data shape3DNodeData) String { strings.Copy(data.mode) }) }
+
+    fn SetMode(self, value String) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.mode = strings.Copy(value) }) }
+
+    fn Profile(self) shapes.PathData { cells.Read(self.cell, fn(data shape3DNodeData) shapes.PathData { data.profile.Clone() }) }
+
+    fn SetProfile(self, value shapes.PathData) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.profile = value.Clone() }) }
+
+    fn Depth(self) f64 { cells.Read(self.cell, fn(data shape3DNodeData) f64 { data.depth }) }
+
+    fn SetDepth(self, value f64) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.depth = value }) }
+
+    fn Rx(self) f64 { cells.Read(self.cell, fn(data shape3DNodeData) f64 { data.rx }) }
+
+    fn SetRx(self, value f64) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.rx = value }) }
+
+    fn Ry(self) f64 { cells.Read(self.cell, fn(data shape3DNodeData) f64 { data.ry }) }
+
+    fn SetRy(self, value f64) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.ry = value }) }
+
+    fn Rz(self) f64 { cells.Read(self.cell, fn(data shape3DNodeData) f64 { data.rz }) }
+
+    fn SetRz(self, value f64) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.rz = value }) }
+
+    fn Perspective(self) f64 { cells.Read(self.cell, fn(data shape3DNodeData) f64 { data.perspective }) }
+
+    fn SetPerspective(self, value f64) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.perspective = value }) }
+
+    fn Light(self) f64 { cells.Read(self.cell, fn(data shape3DNodeData) f64 { data.light }) }
+
+    fn SetLight(self, value f64) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.light = value }) }
+
+    fn Segments(self) i32 { cells.Read(self.cell, fn(data shape3DNodeData) i32 { data.segments }) }
+
+    fn SetSegments(self, value i32) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.segments = value }) }
+
+    fn RevolveAngle(self) f64 { cells.Read(self.cell, fn(data shape3DNodeData) f64 { data.revolveAngle }) }
+
+    fn SetRevolveAngle(self, value f64) void { self.cell.Edit(fn(&data shape3DNodeData) void capture(value) { data.revolveAngle = value }) }
+
+    fn KindName(self) String {
+        return "shape3d"
+    }
+
+    fn KindLabel(self) String {
+        return i18n.Tr("3D Revolve") if self.Mode() == "revolve" else i18n.Tr("3D Extrude")
+    }
+
+    fn MakeEmpty(self) VectorNode {
+        return NewShape3DNode().base.base.Clone()
+    }
+
+    fn CopyInto(self, target VectorNode) void {
+        self.base.ownCopyInto(target)
+        const t = target.AsShape3DNode()
+        t.SetMode(self.Mode())
+        t.SetProfile(self.Profile().Copy())
+        t.SetDepth(self.Depth())
+        t.SetRx(self.Rx())
+        t.SetRy(self.Ry())
+        t.SetRz(self.Rz())
+        t.SetPerspective(self.Perspective())
+        t.SetLight(self.Light())
+        t.SetSegments(self.Segments())
+        t.SetRevolveAngle(self.RevolveAngle())
+    }
+
+    fn WriteJson(self, o jsondoc.Object) void {
+        o.SetStringMember("mode", self.Mode())
+        o.SetStringMember("profile", self.Profile().ToSvg(4))
+        const v = jsondoc.NewArray()
+        for d in cells.RealsOf([self.Depth(), self.Rx(), self.Ry(), self.Rz(), self.Perspective(), self.Light(), f64.From(self.Segments()), self.RevolveAngle()]).Items() {
+            v.AddDoubleElement(d)
+        }
+        o.SetArrayMember("v", v)
+    }
+
+    fn ReadJson(self, o jsondoc.Object) void {
+        if o.HasMember("mode") {
+            self.SetMode(o.GetStringMember("mode"))
+        }
+        if o.HasMember("profile") {
+            self.SetProfile(shapes.PathDataParseSvg(o.GetStringMember("profile")))
+        }
+        if o.HasMember("v") {
+            const a = o.GetArrayMember("v")
+            if a.GetLength() >= 8 {
+                self.SetDepth(a.GetDoubleElement(0))
+                self.SetRx(a.GetDoubleElement(1))
+                self.SetRy(a.GetDoubleElement(2))
+                self.SetRz(a.GetDoubleElement(3))
+                self.SetPerspective(a.GetDoubleElement(4))
+                self.SetLight(a.GetDoubleElement(5))
+                self.SetSegments(values.IntOfF64(a.GetDoubleElement(6)))
+                self.SetRevolveAngle(a.GetDoubleElement(7))
+            }
+        }
+    }
+
+    fn ApplyTransform(self, m sit.Matrix, scaleStrokes bool) void {
+        self.Profile().Transform(m)
+        TransformsAfterTransform(self.base.base, shapes.NewRect(0.0, 0.0, -1.0, -1.0), m, scaleStrokes, false)
+    }
+
+    fn GeometricBounds(self) shapes.Rect {
+        const g = self.Generated(NoVectorDocument())
+        return g.GeometricBounds()
+    }
+
+    fn Rotate(self, p V3) V3 {
+        const ax = self.Rx() * numeric.Pi() / 180.0
+        const ay = self.Ry() * numeric.Pi() / 180.0
+        const az = self.Rz() * numeric.Pi() / 180.0
+        const y1 = p.Y * numeric.Cos(ax) - p.Z * numeric.Sin(ax)
+        const z1 = p.Y * numeric.Sin(ax) + p.Z * numeric.Cos(ax)
+        const x2 = p.X * numeric.Cos(ay) + z1 * numeric.Sin(ay)
+        const z2 = -p.X * numeric.Sin(ay) + z1 * numeric.Cos(ay)
+        const x3 = x2 * numeric.Cos(az) - y1 * numeric.Sin(az)
+        const y3 = x2 * numeric.Sin(az) + y1 * numeric.Cos(az)
+        return V3 { X = x3 Y = y3 Z = z2 }
+    }
+
+    fn Project(self, p V3, center shapes.Point, focal f64) shapes.Point {
+        if focal <= 0.0 return shapes.NewPoint(center.X + p.X, center.Y + p.Y)
+        const s = focal / (focal + p.Z)
+        return shapes.NewPoint(center.X + p.X * s, center.Y + p.Y * s)
+    }
+
+    fn Generated(self, doc VectorDocument) GroupNode {
+        const g = NewGroupNode()
+        const box = self.Profile().Bounds()
+        const center = shapes.NewPoint(box.Cx(), box.Cy())
+        var baseColor = NewInkRgb(0.6, 0.6, 0.65)
+        const f = self.base.base.FirstFill()
+        if !f.IsNull() && f.Paint().Visible() {
+            baseColor = f.Paint().Representative()
+        }
+        const focal = 1000.0 / numeric.Tan(self.Perspective() * numeric.Pi() / 360.0) if self.Perspective() > 0.0 else 0.0
+        const faces = cells.Handles<cells.List<V3>>()
+        for poly in self.Profile().Flatten(1.0).Items() {
+            const pts = poly.Pts().Copy()
+            if pts.Size() < 2 continue
+            if self.Mode() == "revolve" {
+                const n = numeric.ClampInt(self.Segments(), 6, 96)
+                const sweep = self.RevolveAngle() * numeric.Pi() / 180.0
+                for s in range(0, n, 1) {
+                    const a0 = sweep * f64.From(s) / f64.From(n)
+                    const a1 = sweep * f64.From(s + 1) / f64.From(n)
+                    var i = 0
+                    while i + 1 < pts.Size() {
+                        const r0 = pts.At(i).X - box.X
+                        const r1 = pts.At(i + 1).X - box.X
+                        const q = cells.NewList<V3>(fn(value V3) V3 { value }, fn(left V3, right V3) bool { false })
+                        var made = ZeroV3()
+                        made.X = r0 * numeric.Cos(a0)
+                        made.Y = pts.At(i).Y - center.Y
+                        made.Z = r0 * numeric.Sin(a0)
+                        q.Add(made)
+                        var made2 = ZeroV3()
+                        made2.X = r1 * numeric.Cos(a0)
+                        made2.Y = pts.At(i + 1).Y - center.Y
+                        made2.Z = r1 * numeric.Sin(a0)
+                        q.Add(made2)
+                        var made3 = ZeroV3()
+                        made3.X = r1 * numeric.Cos(a1)
+                        made3.Y = pts.At(i + 1).Y - center.Y
+                        made3.Z = r1 * numeric.Sin(a1)
+                        q.Add(made3)
+                        var made4 = ZeroV3()
+                        made4.X = r0 * numeric.Cos(a1)
+                        made4.Y = pts.At(i).Y - center.Y
+                        made4.Z = r0 * numeric.Sin(a1)
+                        q.Add(made4)
+                        faces.Add(q.Clone())
+                        i += 1
+                    }
+                }
+            } else {
+                const hz = self.Depth() / 2.0
+                const front = cells.NewList<V3>(fn(value V3) V3 { value }, fn(left V3, right V3) bool { false })
+                const back = cells.NewList<V3>(fn(value V3) V3 { value }, fn(left V3, right V3) bool { false })
+                for p in pts.Items() {
+                    var made = ZeroV3()
+                    made.X = p.X - center.X
+                    made.Y = p.Y - center.Y
+                    made.Z = -hz
+                    front.Add(made)
+                    var made2 = ZeroV3()
+                    made2.X = p.X - center.X
+                    made2.Y = p.Y - center.Y
+                    made2.Z = hz
+                    back.Add(made2)
+                }
+                faces.Add(front.Clone())
+                faces.Add(back.Clone())
+                const m = pts.Size()
+                const count = m if poly.Closed() else m - 1
+                for i in range(0, count, 1) {
+                    const a = pts.At(i)
+                    const b = pts.At((i + 1) % m)
+                    const q = cells.NewList<V3>(fn(value V3) V3 { value }, fn(left V3, right V3) bool { false })
+                    var made = ZeroV3()
+                    made.X = a.X - center.X
+                    made.Y = a.Y - center.Y
+                    made.Z = -hz
+                    q.Add(made)
+                    var made2 = ZeroV3()
+                    made2.X = b.X - center.X
+                    made2.Y = b.Y - center.Y
+                    made2.Z = -hz
+                    q.Add(made2)
+                    var made3 = ZeroV3()
+                    made3.X = b.X - center.X
+                    made3.Y = b.Y - center.Y
+                    made3.Z = hz
+                    q.Add(made3)
+                    var made4 = ZeroV3()
+                    made4.X = a.X - center.X
+                    made4.Y = a.Y - center.Y
+                    made4.Z = hz
+                    q.Add(made4)
+                    faces.Add(q.Clone())
+                }
+            }
+        }
+        const shaded = cells.Handles<PathNode>()
+        const depths = cells.Reals()
+        for face in faces.Items() {
+            const rot = cells.NewList<V3>(fn(value V3) V3 { value }, fn(left V3, right V3) bool { false })
+            var zsum = 0.0
+            for p in face.Items() {
+                const r = self.Rotate(p)
+                rot.Add(r)
+                zsum += r.Z
+            }
+            if rot.Size() < 3 continue
+            const a Option<V3> = .Some(rot.At(0))
+            const b Option<V3> = .Some(rot.At(1))
+            const c Option<V3> = .Some(rot.At(rot.Size() - 1))
+            const ux = valueV3(b).X - valueV3(a).X
+            const uy = valueV3(b).Y - valueV3(a).Y
+            const uz = valueV3(b).Z - valueV3(a).Z
+            const vx = valueV3(c).X - valueV3(a).X
+            const vy = valueV3(c).Y - valueV3(a).Y
+            const vz = valueV3(c).Z - valueV3(a).Z
+            var nx = uy * vz - uz * vy
+            var ny = uz * vx - ux * vz
+            var nz = ux * vy - uy * vx
+            const nl = numeric.Sqrt(nx * nx + ny * ny + nz * nz)
+            if nl < 1e-9 continue
+            nx /= nl
+            ny /= nl
+            nz /= nl
+            const lx = -0.4
+            const ly = -0.6
+            const lz = -0.7
+            const ll = numeric.Sqrt(lx * lx + ly * ly + lz * lz)
+            const diffuse = numeric.Abs(nx * lx + ny * ly + nz * lz) / ll
+            const shade = (1.0 - self.Light()) * 0.35 + self.Light() * diffuse + 0.15
+            const path = shapes.NewPathData()
+            for i in range(0, rot.Size(), 1) {
+                const p = self.Project(rot.At(i), center, focal)
+                if i == 0 {
+                    path.MoveTo(p.X, p.Y)
+                } else {
+                    path.LineTo(p.X, p.Y)
+                }
+            }
+            path.Close()
+            const node = NewPathNodeWithPath(path)
+            const color = NewInkRgb(baseColor.R() * shade, baseColor.G() * shade, baseColor.B() * shade)
+            node.base.Appearance().Add(NewPaintLayerFill(NewPaintSolid(color)))
+            const edge = NewPaintLayerLine(NewPaintSolid(color), 0.5)
+            node.base.Appearance().Add(edge.Clone())
+            shaded.Add(node.Clone())
+            depths.Add(zsum / f64.From(rot.Size()))
+        }
+        const order = cells.Ints()
+        for i in range(0, shaded.Size(), 1) {
+            order.Add(i)
+        }
+        order.Sort(fn(i i32, j i32) i32 capture(depths) {
+            -1 if depths.At(i) > depths.At(j) else (1 if depths.At(i) < depths.At(j) else 0)
+        })
+        for i in order.Items() {
+            g.Add(shaded.At(i).base, -1)
+        }
+        return g
+    }
+}
+
+fn NoShape3DNode() Shape3DNode { Shape3DNode { base = NoGroupNode() cell = cells.NullCell<shape3DNodeData>() } }
+
+fn shape3DNodeFields() shape3DNodeData {
+
+    shape3DNodeData {
+        mode = "extrude"
+        profile = shapes.NewPathData()
+        depth = 50.0
+        rx = -18.0
+        ry = -26.0
+        rz = 8.0
+        perspective = 0.0
+        light = 0.75
+        segments = 32
+        revolveAngle = 360.0
+    }
+}
+
+fn freshShape3DNode() Shape3DNode {
+    const cell0 = cells.NewCell(groupNodeFields())
+    const cell1 = cells.NewCell(shape3DNodeFields())
+    Shape3DNode { base = GroupNode { base = VectorNode { cell = cells.NewCell(vectorNodeFields()) sort = .Shape3DNode(shape3DNodeCells { cell0 = cell0.Clone() cell1 = cell1.Clone() }) } cell = cell0 } cell = cell1 }
+}
+
+fn NewShape3DNode() Shape3DNode {
+    const made = freshShape3DNode()
+    made
+}

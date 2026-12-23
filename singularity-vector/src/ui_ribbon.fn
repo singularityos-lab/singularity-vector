@@ -1,0 +1,458 @@
+package main
+
+import gvariant
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.values
+import sit
+import std.text as strings
+
+struct Entry {
+    Label String
+    Action String
+
+    fn Clone(self) Entry {
+        Entry {
+            Label = strings.Copy(self.Label)
+            Action = strings.Copy(self.Action)
+        }
+    }
+}
+
+fn ZeroEntry() Entry {
+    Entry { Label = "" Action = "" }
+}
+
+fn entryList() cells.List<Entry> { cells.NewList<Entry>(fn(value Entry) Entry { value.Clone() }, fn(left Entry, right Entry) bool { left.Action == right.Action }) }
+
+struct vectorRibbonData {
+    win weakVectorWindow
+    syncing bool
+    viewToggles cells.Map<String, sinty.RibbonToggle>
+    undoItem Option<sinty.RibbonButton>
+    redoItem Option<sinty.RibbonButton>
+}
+
+struct VectorRibbon implements cells.Handle<VectorRibbon> {
+    native Option<sinty.ContextRibbon>
+    cell cells.Cell<vectorRibbonData>
+
+    fn Clone(self) VectorRibbon { VectorRibbon { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other VectorRibbon) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.ContextRibbon { values.Must(self.native) }
+
+    fn Win(self) VectorWindow { cells.Read(self.cell, fn(data vectorRibbonData) VectorWindow { data.win.Get() }) }
+
+    fn SetWin(self, value VectorWindow) void { self.cell.Edit(fn(&data vectorRibbonData) void capture(value) { data.win = value.Weak() }) }
+
+    fn Syncing(self) bool { cells.Read(self.cell, fn(data vectorRibbonData) bool { data.syncing }) }
+
+    fn SetSyncing(self, value bool) void { self.cell.Edit(fn(&data vectorRibbonData) void capture(value) { data.syncing = value }) }
+
+    fn ViewToggles(self) cells.Map<String, sinty.RibbonToggle> { cells.Read(self.cell, fn(data vectorRibbonData) cells.Map<String, sinty.RibbonToggle> { data.viewToggles.Clone() }) }
+
+    fn SetViewToggles(self, value cells.Map<String, sinty.RibbonToggle>) void { self.cell.Edit(fn(&data vectorRibbonData) void capture(value) { data.viewToggles = value.Clone() }) }
+
+    fn UndoItem(self) sinty.RibbonButton { cells.Read(self.cell, fn(data vectorRibbonData) sinty.RibbonButton { values.Must(data.undoItem) }) }
+
+    fn SetUndoItem(self, value sinty.RibbonButton) void { self.cell.Edit(fn(&data vectorRibbonData) void capture(value) { data.undoItem = .Some(value) }) }
+
+    fn RedoItem(self) sinty.RibbonButton { cells.Read(self.cell, fn(data vectorRibbonData) sinty.RibbonButton { values.Must(data.redoItem) }) }
+
+    fn SetRedoItem(self, value sinty.RibbonButton) void { self.cell.Edit(fn(&data vectorRibbonData) void capture(value) { data.redoItem = .Some(value) }) }
+
+    fn Button(self, c sinty.RibbonContext, icon Option<String>, label String, actionValue String, withLabel bool) sinty.RibbonButton {
+        const b = c.AddButton(cells.OrEmpty(icon), label, "", "win." + actionValue, .None)
+        b.Item.SetLabelInCompact(withLabel)
+        return b
+    }
+
+    fn Menu(self, c sinty.RibbonContext, icon Option<String>, label String, tip String, entries cells.List<Entry>, withLabel bool) sinty.RibbonMenu {
+        const m = c.AddMenu(cells.OrEmpty(icon), label, tip)
+        m.Item.SetLabelInCompact(withLabel)
+        const copy = entries.Copy()
+        const copy2 = copy.Clone()
+        const owner = self.Clone()
+        m.SetBuilder(fn(menu sinty.ContextMenu) void capture($copy2, $owner) {
+            for e in copy2.Items() {
+                if e.Action == "" {
+                    menu.AddSeparator()
+                    continue
+                }
+                const name = strings.Copy(e.Action)
+                const owner = owner.Clone()
+                const name2 = strings.Copy(name)
+                menu.AddItem(e.Label, "", fn() void capture($owner, $name2) {
+                    owner.Win().ActivateNamed(name2, appcore.NoVariant())
+                })
+            }
+        })
+        return m
+    }
+
+    fn BuildEdit(self, c sinty.RibbonContext) void {
+        self.SetUndoItem(self.Button(c, .Some("edit-undo-symbolic"), i18n.Tr("Undo"), "undo", false))
+        self.SetRedoItem(self.Button(c, .Some("edit-redo-symbolic"), i18n.Tr("Redo"), "redo", false))
+        discard c.AddSeparator()
+        discard self.Button(c, .Some("edit-cut-symbolic"), i18n.Tr("Cut"), "cut", false)
+        discard self.Button(c, .Some("edit-copy-symbolic"), i18n.Tr("Copy"), "copy", false)
+        discard self.Button(c, .Some("edit-paste-symbolic"), i18n.Tr("Paste"), "paste", false)
+        const items = entryList()
+        items.Add(Entry { Label = i18n.Tr("Paste in Front") Action = "paste-front" })
+        items.Add(Entry { Label = i18n.Tr("Paste in Back") Action = "paste-back" })
+        items.Add(Entry { Label = i18n.Tr("Paste in Place") Action = "paste-in-place" })
+        discard self.Menu(c, .None, i18n.Tr("Paste Special"), i18n.Tr("Paste in front, in back or in place"), items, true)
+        discard self.Button(c, .None, i18n.Tr("Duplicate"), "duplicate", false)
+        discard self.Button(c, .Some("edit-delete-symbolic"), i18n.Tr("Delete"), "delete", false)
+        discard c.AddSeparator()
+        discard self.Button(c, .Some("edit-select-all-symbolic"), i18n.Tr("Select All"), "select-all", false)
+        discard self.Button(c, .Some("edit-clear-symbolic"), i18n.Tr("Deselect"), "deselect", false)
+        const items2 = entryList()
+        items2.Add(Entry { Label = i18n.Tr("Inverse") Action = "select-inverse" })
+        items2.Add(ZeroEntry())
+        items2.Add(Entry { Label = i18n.Tr("Same Fill Color") Action = "select-same-fill" })
+        items2.Add(Entry { Label = i18n.Tr("Same Stroke Color") Action = "select-same-stroke" })
+        items2.Add(Entry { Label = i18n.Tr("Same Stroke Weight") Action = "select-same-width" })
+        items2.Add(Entry { Label = i18n.Tr("Same Opacity") Action = "select-same-opacity" })
+        items2.Add(Entry { Label = i18n.Tr("Same Blending Mode") Action = "select-same-blend" })
+        items2.Add(Entry { Label = i18n.Tr("Same Graphic Style") Action = "select-same-style" })
+        items2.Add(Entry { Label = i18n.Tr("Same Symbol Instance") Action = "select-same-symbol" })
+        items2.Add(Entry { Label = i18n.Tr("Same Object Type") Action = "select-same-kind" })
+        discard self.Menu(c, .Some("selection-mode-symbolic"), i18n.Tr("Select"), i18n.Tr("Select by attribute"), items2, true)
+        discard c.AddSeparator()
+        const items3 = entryList()
+        items3.Add(Entry { Label = i18n.Tr("Recolor Artwork…") Action = "recolor" })
+        items3.Add(Entry { Label = i18n.Tr("Swap Fill and Stroke") Action = "swap-fill-stroke" })
+        items3.Add(Entry { Label = i18n.Tr("Default Fill and Stroke") Action = "default-colors" })
+        items3.Add(ZeroEntry())
+        items3.Add(Entry { Label = i18n.Tr("No Fill") Action = "fill-none" })
+        items3.Add(Entry { Label = i18n.Tr("No Stroke") Action = "stroke-none" })
+        discard self.Menu(c, .Some("preferences-color-symbolic"), i18n.Tr("Color"), i18n.Tr("Fill and stroke colors"), items3, true)
+        discard self.Button(c, .Some("document-open-recent-symbolic"), i18n.Tr("History"), "history", false)
+        const items4 = entryList()
+        items4.Add(Entry { Label = i18n.Tr("Record Action") Action = "actions-record" })
+        items4.Add(Entry { Label = i18n.Tr("Stop Recording") Action = "actions-stop" })
+        items4.Add(Entry { Label = i18n.Tr("Actions…") Action = "actions-panel" })
+        discard self.Menu(c, .Some("media-record-symbolic"), i18n.Tr("Actions"), i18n.Tr("Record and replay actions"), items4, true)
+        discard self.Button(c, .Some("extension-symbolic"), i18n.Tr("Plugins"), "plugins", false)
+    }
+
+    fn BuildObject(self, c sinty.RibbonContext) void {
+        discard self.Button(c, .None, i18n.Tr("Group"), "group", false)
+        discard self.Button(c, .None, i18n.Tr("Ungroup"), "ungroup", false)
+        const items = entryList()
+        items.Add(Entry { Label = i18n.Tr("Bring to Front") Action = "arrange-front" })
+        items.Add(Entry { Label = i18n.Tr("Bring Forward") Action = "arrange-forward" })
+        items.Add(Entry { Label = i18n.Tr("Send Backward") Action = "arrange-backward" })
+        items.Add(Entry { Label = i18n.Tr("Send to Back") Action = "arrange-back" })
+        discard self.Menu(c, .None, i18n.Tr("Arrange"), i18n.Tr("Stacking order"), items, true)
+        discard c.AddSeparator()
+        discard self.Button(c, .Some("vector-align-left-symbolic"), i18n.Tr("Align Left"), "align-left", false)
+        discard self.Button(c, .Some("vector-align-center-symbolic"), i18n.Tr("Align Horizontal Centers"), "align-hcenter", false)
+        discard self.Button(c, .Some("vector-align-right-symbolic"), i18n.Tr("Align Right"), "align-right", false)
+        discard self.Button(c, .Some("vector-align-top-symbolic"), i18n.Tr("Align Top"), "align-top", false)
+        discard self.Button(c, .Some("vector-align-middle-symbolic"), i18n.Tr("Align Vertical Centers"), "align-vcenter", false)
+        discard self.Button(c, .Some("vector-align-bottom-symbolic"), i18n.Tr("Align Bottom"), "align-bottom", false)
+        discard self.Button(c, .Some("vector-distribute-h-symbolic"), i18n.Tr("Distribute Horizontally"), "distribute-h", false)
+        discard self.Button(c, .Some("vector-distribute-v-symbolic"), i18n.Tr("Distribute Vertically"), "distribute-v", false)
+        discard c.AddSeparator()
+        const items2 = entryList()
+        items2.Add(Entry { Label = i18n.Tr("Transform Again") Action = "transform-again" })
+        items2.Add(ZeroEntry())
+        items2.Add(Entry { Label = i18n.Tr("Move…") Action = "transform-move" })
+        items2.Add(Entry { Label = i18n.Tr("Rotate…") Action = "transform-rotate" })
+        items2.Add(Entry { Label = i18n.Tr("Reflect…") Action = "transform-reflect" })
+        items2.Add(Entry { Label = i18n.Tr("Scale…") Action = "transform-scale" })
+        items2.Add(Entry { Label = i18n.Tr("Shear…") Action = "transform-shear" })
+        items2.Add(Entry { Label = i18n.Tr("Transform Each…") Action = "transform-each" })
+        discard self.Menu(c, .Some("vector-rotate-symbolic"), i18n.Tr("Transform"), i18n.Tr("Move, rotate, reflect, scale or shear"), items2, true)
+        discard self.Button(c, .Some("vector-reflect-symbolic"), i18n.Tr("Flip Horizontal"), "flip-horizontal", false)
+        discard self.Button(c, .Some("vector-reflect-vertical-symbolic"), i18n.Tr("Flip Vertical"), "flip-vertical", false)
+        discard self.Button(c, .Some("object-rotate-right-symbolic"), i18n.Tr("Rotate 90 Degrees"), "rotate-90", false)
+        discard c.AddSeparator()
+        discard self.Button(c, .Some("changes-prevent-symbolic"), i18n.Tr("Lock Selection"), "lock", false)
+        discard self.Button(c, .Some("changes-allow-symbolic"), i18n.Tr("Unlock All"), "unlock-all", false)
+        discard self.Button(c, .Some("view-conceal-symbolic"), i18n.Tr("Hide Selection"), "hide", false)
+        discard self.Button(c, .Some("view-reveal-symbolic"), i18n.Tr("Show All"), "show-all", false)
+        discard c.AddSeparator()
+        const items3 = entryList()
+        items3.Add(Entry { Label = i18n.Tr("Expand") Action = "expand" })
+        items3.Add(Entry { Label = i18n.Tr("Expand Appearance") Action = "expand-appearance" })
+        discard self.Menu(c, .None, i18n.Tr("Expand"), i18n.Tr("Turn live objects and appearance into plain paths"), items3, true)
+        const items4 = entryList()
+        items4.Add(Entry { Label = i18n.Tr("New Artboard") Action = "artboard-new" })
+        items4.Add(Entry { Label = i18n.Tr("Duplicate Artboard") Action = "artboard-duplicate" })
+        items4.Add(Entry { Label = i18n.Tr("Delete Artboard") Action = "artboard-delete" })
+        items4.Add(Entry { Label = i18n.Tr("Fit to Artwork Bounds") Action = "artboard-fit" })
+        discard self.Menu(c, .Some("vector-artboard-symbolic"), i18n.Tr("Artboards"), i18n.Tr("Artboards"), items4, true)
+    }
+
+    fn BuildPath(self, c sinty.RibbonContext) void {
+        const items = entryList()
+        items.Add(Entry { Label = i18n.Tr("Unite") Action = "pf-unite" })
+        items.Add(Entry { Label = i18n.Tr("Minus Front") Action = "pf-minus-front" })
+        items.Add(Entry { Label = i18n.Tr("Intersect") Action = "pf-intersect" })
+        items.Add(Entry { Label = i18n.Tr("Exclude") Action = "pf-exclude" })
+        items.Add(ZeroEntry())
+        items.Add(Entry { Label = i18n.Tr("Divide") Action = "pf-divide" })
+        items.Add(Entry { Label = i18n.Tr("Trim") Action = "pf-trim" })
+        items.Add(Entry { Label = i18n.Tr("Merge") Action = "pf-merge" })
+        items.Add(Entry { Label = i18n.Tr("Crop") Action = "pf-crop" })
+        items.Add(Entry { Label = i18n.Tr("Outline") Action = "pf-outline" })
+        items.Add(Entry { Label = i18n.Tr("Minus Back") Action = "pf-minus-back" })
+        discard self.Menu(c, .Some("vector-shape-builder-symbolic"), i18n.Tr("Pathfinder"), i18n.Tr("Combine shapes"), items, true)
+        discard c.AddSeparator()
+        discard self.Button(c, .None, i18n.Tr("Join"), "path-join", false)
+        discard self.Button(c, .None, i18n.Tr("Average"), "path-average", false)
+        discard self.Button(c, .None, i18n.Tr("Outline Stroke"), "path-outline-stroke", false)
+        discard self.Button(c, .None, i18n.Tr("Offset Path…"), "path-offset", false)
+        discard self.Button(c, .None, i18n.Tr("Simplify…"), "path-simplify", false)
+        const items2 = entryList()
+        items2.Add(Entry { Label = i18n.Tr("Add Anchor Points") Action = "path-add-anchors" })
+        items2.Add(Entry { Label = i18n.Tr("Convert Anchor Points") Action = "path-convert-anchor" })
+        items2.Add(Entry { Label = i18n.Tr("Reverse Path Direction") Action = "path-reverse" })
+        items2.Add(ZeroEntry())
+        items2.Add(Entry { Label = i18n.Tr("Even-Odd Fill Rule") Action = "fill-evenodd" })
+        items2.Add(Entry { Label = i18n.Tr("Non-Zero Fill Rule") Action = "fill-nonzero" })
+        discard self.Menu(c, .Some("vector-pen-symbolic"), i18n.Tr("Anchors"), i18n.Tr("Anchor points and fill rule"), items2, true)
+        discard c.AddSeparator()
+        const items3 = entryList()
+        items3.Add(Entry { Label = i18n.Tr("Make Clipping Mask") Action = "clip-make" })
+        items3.Add(Entry { Label = i18n.Tr("Release Clipping Mask") Action = "clip-release" })
+        items3.Add(Entry { Label = i18n.Tr("Make Opacity Mask") Action = "mask-make" })
+        items3.Add(Entry { Label = i18n.Tr("Release Opacity Mask") Action = "mask-release" })
+        items3.Add(ZeroEntry())
+        items3.Add(Entry { Label = i18n.Tr("Make Compound Path") Action = "compound-make" })
+        items3.Add(Entry { Label = i18n.Tr("Release Compound Path") Action = "compound-release" })
+        discard self.Menu(c, .None, i18n.Tr("Masks"), i18n.Tr("Clipping masks, opacity masks and compound paths"), items3, true)
+        const items4 = entryList()
+        items4.Add(Entry { Label = i18n.Tr("Make Blend") Action = "blend-make" })
+        items4.Add(Entry { Label = i18n.Tr("Release Blend") Action = "blend-release" })
+        items4.Add(Entry { Label = i18n.Tr("Replace Spine") Action = "blend-spine" })
+        discard self.Menu(c, .Some("vector-blend-symbolic"), i18n.Tr("Blend"), i18n.Tr("Blends between objects"), items4, true)
+        const items5 = entryList()
+        items5.Add(Entry { Label = i18n.Tr("Envelope with Warp…") Action = "envelope-warp" })
+        items5.Add(Entry { Label = i18n.Tr("Envelope with Mesh…") Action = "envelope-mesh" })
+        items5.Add(Entry { Label = i18n.Tr("Envelope with Top Object") Action = "envelope-top" })
+        items5.Add(Entry { Label = i18n.Tr("Free Distort Envelope") Action = "envelope-distort" })
+        items5.Add(Entry { Label = i18n.Tr("Release Envelope") Action = "envelope-release" })
+        discard self.Menu(c, .Some("vector-envelope-symbolic"), i18n.Tr("Envelope"), i18n.Tr("Distort with an envelope"), items5, true)
+        const items6 = entryList()
+        items6.Add(Entry { Label = i18n.Tr("Radial Repeat") Action = "repeat-radial" })
+        items6.Add(Entry { Label = i18n.Tr("Grid Repeat") Action = "repeat-grid" })
+        items6.Add(Entry { Label = i18n.Tr("Mirror Repeat") Action = "repeat-mirror" })
+        discard self.Menu(c, .Some("vector-repeat-symbolic"), i18n.Tr("Repeat"), i18n.Tr("Repeat objects"), items6, true)
+        const items7 = entryList()
+        items7.Add(Entry { Label = i18n.Tr("3D Extrude") Action = "3d-extrude" })
+        items7.Add(Entry { Label = i18n.Tr("3D Revolve") Action = "3d-revolve" })
+        discard self.Menu(c, .Some("vector-3d-symbolic"), i18n.Tr("3D"), i18n.Tr("Extrude or revolve in 3D"), items7, true)
+        discard self.Button(c, .Some("vector-live-paint-symbolic"), i18n.Tr("Make Live Paint"), "live-paint-make", false)
+    }
+
+    fn BuildInsert(self, c sinty.RibbonContext) void {
+        discard self.Button(c, .Some("image-x-generic-symbolic"), i18n.Tr("Image"), "place-image", true)
+        discard self.Button(c, .Some("insert-link-symbolic"), i18n.Tr("Linked Image"), "place-linked-image", false)
+        const items = entryList()
+        items.Add(Entry { Label = i18n.Tr("Image Trace…") Action = "image-trace" })
+        items.Add(Entry { Label = i18n.Tr("Vectorize Image") Action = "vectorize" })
+        items.Add(Entry { Label = i18n.Tr("Embed Image") Action = "image-embed" })
+        discard self.Menu(c, .None, i18n.Tr("Trace"), i18n.Tr("Turn images into paths"), items, true)
+        discard c.AddSeparator()
+        const items2 = entryList()
+        items2.Add(Entry { Label = i18n.Tr("Create Outlines") Action = "text-outlines" })
+        items2.Add(Entry { Label = i18n.Tr("Thread Selected Text Areas") Action = "text-thread" })
+        items2.Add(Entry { Label = i18n.Tr("Remove Threading") Action = "text-unthread" })
+        discard self.Menu(c, .Some("vector-text-symbolic"), i18n.Tr("Text"), i18n.Tr("Text areas and outlines"), items2, true)
+        const items3 = entryList()
+        items3.Add(Entry { Label = i18n.Tr("New Symbol") Action = "symbol-new" })
+        items3.Add(Entry { Label = i18n.Tr("Break Symbol Link") Action = "symbol-break" })
+        items3.Add(Entry { Label = i18n.Tr("Make Pattern") Action = "pattern-make" })
+        discard self.Menu(c, .None, i18n.Tr("Symbols"), i18n.Tr("Symbols and patterns"), items3, true)
+        discard self.Button(c, .Some("vector-mesh-symbolic"), i18n.Tr("Gradient Mesh…"), "mesh-create", false)
+        discard self.Button(c, .Some("vector-graph-symbolic"), i18n.Tr("Graph…"), "graph-create", false)
+        discard c.AddSeparator()
+        discard self.Button(c, .Some("list-add-symbolic"), i18n.Tr("Layer"), "layer-new", true)
+        discard self.Button(c, .None, i18n.Tr("Sublayer"), "layer-sublayer", false)
+        discard self.Button(c, .Some("vector-artboard-symbolic"), i18n.Tr("Artboard"), "artboard-new", true)
+    }
+
+    fn BuildView(self, c sinty.RibbonContext) void {
+        discard self.Button(c, .Some("zoom-out-symbolic"), i18n.Tr("Zoom Out"), "zoom-out", false)
+        discard self.Button(c, .Some("zoom-in-symbolic"), i18n.Tr("Zoom In"), "zoom-in", false)
+        discard self.Button(c, .Some("zoom-fit-best-symbolic"), i18n.Tr("Fit Artboard"), "zoom-fit", false)
+        discard self.Button(c, .Some("zoom-original-symbolic"), i18n.Tr("Actual Size"), "zoom-actual", false)
+        const items = entryList()
+        items.Add(Entry { Label = i18n.Tr("Fit All") Action = "zoom-all" })
+        items.Add(Entry { Label = i18n.Tr("Zoom to Selection") Action = "zoom-selection" })
+        discard self.Menu(c, .None, i18n.Tr("Zoom"), i18n.Tr("More zoom levels"), items, true)
+        discard c.AddSeparator()
+        self.Toggle(c, "view-outline", .None, i18n.Tr("Outline"))
+        self.Toggle(c, "view-proof", .None, i18n.Tr("Proof Colors"))
+        self.Toggle(c, "view-overprint", .None, i18n.Tr("Overprint"))
+        discard c.AddSeparator()
+        self.Toggle(c, "view-grid", .Some("view-grid-symbolic"), i18n.Tr("Grid"))
+        self.Toggle(c, "view-rulers", .None, i18n.Tr("Rulers"))
+        self.Toggle(c, "view-edges", .None, i18n.Tr("Edges"))
+        self.Toggle(c, "view-smart-guides", .None, i18n.Tr("Smart Guides"))
+        discard c.AddSeparator()
+        const snap = c.AddMenu("", i18n.Tr("Snap"), i18n.Tr("Snapping"))
+        snap.Item.SetLabelInCompact(true)
+        const owner = self.Clone()
+        snap.SetBuilder(fn(m sinty.ContextMenu) void capture($owner) {
+            owner.SnapItem(m, "view-snap-grid", i18n.Tr("Snap to Grid"))
+            owner.SnapItem(m, "view-snap-pixel", i18n.Tr("Snap to Pixel"))
+            owner.SnapItem(m, "view-snap-points", i18n.Tr("Snap to Point"))
+        })
+        discard c.AddSeparator()
+        self.Toggle(c, "view-perspective", .Some("vector-perspective-symbolic"), i18n.Tr("Perspective Grid"))
+        const items2 = entryList()
+        items2.Add(Entry { Label = i18n.Tr("Make Guides") Action = "guides-make" })
+        items2.Add(Entry { Label = i18n.Tr("Clear Guides") Action = "guides-clear" })
+        items2.Add(ZeroEntry())
+        items2.Add(Entry { Label = i18n.Tr("One Point Perspective") Action = "view-perspective-1" })
+        items2.Add(Entry { Label = i18n.Tr("Two Point Perspective") Action = "view-perspective-2" })
+        items2.Add(Entry { Label = i18n.Tr("Three Point Perspective") Action = "view-perspective-3" })
+        discard self.Menu(c, .None, i18n.Tr("Guides"), i18n.Tr("Guides and perspective presets"), items2, true)
+        discard c.AddSeparator()
+        discard self.Button(c, .Some("document-properties-symbolic"), i18n.Tr("Document Setup"), "document-setup", false)
+        discard self.Button(c, .Some("view-fullscreen-symbolic"), i18n.Tr("Fullscreen"), "fullscreen", false)
+    }
+
+    fn SnapItem(self, m sinty.ContextMenu, actionValue String, label String) void {
+        const on = self.State(actionValue)
+        const owner = self.Clone()
+        const actionValue2 = strings.Copy(actionValue)
+        m.AddStyledItem(label, "object-select-symbolic" if on else "", "checked" if on else "", fn() void capture($owner, $actionValue2) {
+            owner.Win().ActivateNamed(actionValue2, appcore.NoVariant())
+            if !owner.Win().Properties().IsNull() {
+                owner.Win().Properties().Refresh()
+            }
+        })
+    }
+
+    fn Toggle(self, c sinty.RibbonContext, actionValue String, icon Option<String>, label String) void {
+        const t = c.AddToggle(cells.OrEmpty(icon), label, "", "", .None)
+        t.Item.SetLabelInCompact(icon.IsNone())
+        t.Item.SetShortcut(cells.OrEmpty(self.ShortcutFor(actionValue)))
+        const owner = self.Clone()
+        const actionValue2 = strings.Copy(actionValue)
+        discard t.OnToggled(fn(active bool) void capture($owner, $actionValue2) {
+            if owner.Syncing() || owner.Win().Canvas().IsNull() return
+            if owner.State(actionValue2) != active {
+                owner.Win().ActivateNamed(actionValue2, appcore.NoVariant())
+                if !owner.Win().Properties().IsNull() {
+                    owner.Win().Properties().Refresh()
+                }
+            }
+            owner.Sync()
+        })
+        self.ViewToggles().Set(strings.Copy(actionValue), t)
+    }
+
+    fn ShortcutFor(self, actionValue String) Option<String> {
+        const app = sit.ApplicationGetDefault() else { return .None }
+        const accels = app.GetAccelsForAction("win." + actionValue)
+        if accels.Len() == 0 return .None
+        var key u32 = 0
+        var mods u32 = 0
+        const found = sit.AcceleratorParse(accels.At(0))
+        match found {
+            Some(place): {
+                key = place.AcceleratorKey
+                mods = place.AcceleratorMods
+            }
+            None: {}
+        }
+        if !(!found.IsNone()) return .None
+        return .Some(sit.AcceleratorGetLabel(key, mods))
+    }
+
+    fn WatchActions(self) void {
+        for name in self.ViewToggles().Keys().Items() {
+            if self.Win().Actions().Has(name) {
+                const a = self.Win().Actions().At(name)
+                const owner = self.Clone()
+                const chosen = fn(parameter appcore.Variant) void capture($owner) {
+                    owner.Sync()
+                }
+                discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+            }
+        }
+    }
+
+    fn State(self, actionValue String) bool {
+        const c = self.Win().Canvas()
+        const d = self.Win().Doc()
+        if c.IsNull() || d.IsNull() return false
+        if actionValue == "view-outline" return c.OutlineMode()
+        if actionValue == "view-proof" return d.Proof()
+        if actionValue == "view-overprint" return d.OverprintPreview()
+        if actionValue == "view-grid" return c.ShowGrid()
+        if actionValue == "view-rulers" return c.ShowRulers()
+        if actionValue == "view-edges" return c.ShowEdges()
+        if actionValue == "view-smart-guides" return c.SmartGuides()
+        if actionValue == "view-snap-grid" return c.SnapGrid()
+        if actionValue == "view-snap-pixel" return c.SnapPixel()
+        if actionValue == "view-snap-points" return c.SnapPoints()
+        if actionValue == "view-perspective" return d.Perspective().Visible()
+        return false
+    }
+
+    fn Sync(self) void {
+        self.SetSyncing(true)
+        const table = self.ViewToggles()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            entry.SetActive(self.State(key))
+        }
+        self.SetSyncing(false)
+    }
+}
+
+fn NoVectorRibbon() VectorRibbon { VectorRibbon { native = .None cell = cells.NullCell<vectorRibbonData>() } }
+
+fn vectorRibbonFields() vectorRibbonData {
+
+    vectorRibbonData {
+        win = NoVectorWindow().Weak()
+        syncing = false
+        viewToggles = cells.TextMap<sinty.RibbonToggle>(fn(value sinty.RibbonToggle) sinty.RibbonToggle { value })
+        undoItem = .None
+        redoItem = .None
+    }
+}
+
+fn freshVectorRibbon() VectorRibbon {
+    const base = sinty.NewContextRibbon("")
+    VectorRibbon { native = .Some(base) cell = cells.NewCell(vectorRibbonFields()) }
+}
+
+fn NewVectorRibbon(win VectorWindow) VectorRibbon {
+    const made = freshVectorRibbon()
+    made.base().Root.SetOrientation(sit.Orientation.Vertical)
+    made.base().Root.SetSpacing(0)
+    made.SetWin(win.Clone())
+    made.base().Root.AddCssClass("vector-ribbon")
+    made.BuildEdit(made.base().AddContext("edit", i18n.Tr("Edit"), "edit-symbolic"))
+    made.BuildObject(made.base().AddContext("object", i18n.Tr("Object"), "vector-select-symbolic"))
+    made.BuildPath(made.base().AddContext("path", i18n.Tr("Path"), "vector-pen-symbolic"))
+    made.BuildInsert(made.base().AddContext("insert", i18n.Tr("Insert"), "list-add-symbolic"))
+    made.BuildView(made.base().AddContext("view", i18n.Tr("View"), "view-reveal-symbolic"))
+    const owner = made.Clone()
+    discard made.base().OnContextChanged(fn(valueValue String) void capture($owner) {
+        owner.Sync()
+    })
+    const owner2 = made.Clone()
+    discard made.base().Root.OnMap(fn() void capture($owner2) {
+        owner2.Sync()
+    })
+    made
+}

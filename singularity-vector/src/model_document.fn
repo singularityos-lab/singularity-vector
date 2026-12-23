@@ -1,0 +1,1576 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.values
+import std.format
+import std.text as strings
+
+struct artboardData {
+    id String
+    name String
+    x f64
+    y f64
+    w f64
+    h f64
+    bleed f64
+    background String
+}
+
+struct Artboard implements cells.Handle<Artboard> {
+    cell cells.Cell<artboardData>
+
+    fn Clone(self) Artboard { Artboard { cell = self.cell.Clone() } }
+
+    fn Same(self, other Artboard) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data artboardData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data artboardData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data artboardData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data artboardData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.y = value }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data artboardData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data artboardData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.h = value }) }
+
+    fn Bleed(self) f64 { cells.Read(self.cell, fn(data artboardData) f64 { data.bleed }) }
+
+    fn SetBleed(self, value f64) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.bleed = value }) }
+
+    fn Background(self) String { cells.Read(self.cell, fn(data artboardData) String { strings.Copy(data.background) }) }
+
+    fn SetBackground(self, value String) void { self.cell.Edit(fn(&data artboardData) void capture(value) { data.background = strings.Copy(value) }) }
+
+    fn Rect(self) shapes.Rect {
+        return shapes.NewRect(self.X(), self.Y(), self.W(), self.H())
+    }
+
+    fn Copy(self) Artboard {
+        const a = NewArtboard(self.Name(), self.X(), self.Y(), self.W(), self.H())
+        a.SetIdValue(self.IdValue())
+        a.SetBleed(self.Bleed())
+        a.SetBackground(self.Background())
+        return a
+    }
+}
+
+fn NoArtboard() Artboard { Artboard { cell = cells.NullCell<artboardData>() } }
+
+fn artboardFields() artboardData {
+
+    artboardData {
+        id = ""
+        name = ""
+        x = 0.0
+        y = 0.0
+        w = 800.0
+        h = 600.0
+        bleed = 0.0
+        background = ""
+    }
+}
+
+fn freshArtboard() Artboard {
+
+    Artboard { cell = cells.NewCell(artboardFields()) }
+}
+
+fn NewArtboard(name String, x f64, y f64, w f64, h f64) Artboard {
+    const made = freshArtboard()
+    made.SetName(strings.Copy(name))
+    made.SetX(x)
+    made.SetY(y)
+    made.SetW(w)
+    made.SetH(h)
+    made
+}
+
+struct swatchData {
+    id String
+    name String
+    paint Paint
+    isGlobal bool
+    group String
+}
+
+struct Swatch implements cells.Handle<Swatch> {
+    cell cells.Cell<swatchData>
+
+    fn Clone(self) Swatch { Swatch { cell = self.cell.Clone() } }
+
+    fn Same(self, other Swatch) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data swatchData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data swatchData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data swatchData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data swatchData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Paint(self) Paint { cells.Read(self.cell, fn(data swatchData) Paint { data.paint.Clone() }) }
+
+    fn SetPaint(self, value Paint) void { self.cell.Edit(fn(&data swatchData) void capture(value) { data.paint = value.Clone() }) }
+
+    fn IsGlobal(self) bool { cells.Read(self.cell, fn(data swatchData) bool { data.isGlobal }) }
+
+    fn SetIsGlobal(self, value bool) void { self.cell.Edit(fn(&data swatchData) void capture(value) { data.isGlobal = value }) }
+
+    fn Group(self) String { cells.Read(self.cell, fn(data swatchData) String { strings.Copy(data.group) }) }
+
+    fn SetGroup(self, value String) void { self.cell.Edit(fn(&data swatchData) void capture(value) { data.group = strings.Copy(value) }) }
+
+    fn Copy(self) Swatch {
+        const s = NewSwatch(self.Name(), self.Paint().Copy())
+        s.SetIdValue(self.IdValue())
+        s.SetIsGlobal(self.IsGlobal())
+        s.SetGroup(self.Group())
+        return s
+    }
+}
+
+fn NoSwatch() Swatch { Swatch { cell = cells.NullCell<swatchData>() } }
+
+fn swatchFields() swatchData {
+
+    swatchData {
+        id = ""
+        name = ""
+        paint = NoPaint()
+        isGlobal = false
+        group = ""
+    }
+}
+
+fn freshSwatch() Swatch {
+
+    Swatch { cell = cells.NewCell(swatchFields()) }
+}
+
+fn NewSwatch(name String, paint Paint) Swatch {
+    const made = freshSwatch()
+    made.SetName(strings.Copy(name))
+    made.SetPaint(paint.Clone())
+    made
+}
+
+struct graphicStyleData {
+    id String
+    name String
+    appearance cells.List<PaintLayer>
+    effects cells.List<Effect>
+    opacity f64
+    blend BlendMode
+}
+
+struct GraphicStyle implements cells.Handle<GraphicStyle> {
+    cell cells.Cell<graphicStyleData>
+
+    fn Clone(self) GraphicStyle { GraphicStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other GraphicStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data graphicStyleData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data graphicStyleData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data graphicStyleData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data graphicStyleData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Appearance(self) cells.List<PaintLayer> { cells.Read(self.cell, fn(data graphicStyleData) cells.List<PaintLayer> { data.appearance.Clone() }) }
+
+    fn SetAppearance(self, value cells.List<PaintLayer>) void { self.cell.Edit(fn(&data graphicStyleData) void capture(value) { data.appearance = value.Clone() }) }
+
+    fn Effects(self) cells.List<Effect> { cells.Read(self.cell, fn(data graphicStyleData) cells.List<Effect> { data.effects.Clone() }) }
+
+    fn SetEffects(self, value cells.List<Effect>) void { self.cell.Edit(fn(&data graphicStyleData) void capture(value) { data.effects = value.Clone() }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data graphicStyleData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data graphicStyleData) void capture(value) { data.opacity = value }) }
+
+    fn Blend(self) BlendMode { cells.Read(self.cell, fn(data graphicStyleData) BlendMode { data.blend }) }
+
+    fn SetBlend(self, value BlendMode) void { self.cell.Edit(fn(&data graphicStyleData) void capture(value) { data.blend = value }) }
+
+    fn Copy(self) GraphicStyle {
+        const s = NewGraphicStyle()
+        s.SetIdValue(self.IdValue())
+        s.SetName(self.Name())
+        for l in self.Appearance().Items() {
+            s.Appearance().Add(l.Copy())
+        }
+        for e in self.Effects().Items() {
+            s.Effects().Add(e.Copy())
+        }
+        s.SetOpacity(self.Opacity())
+        s.SetBlend(self.Blend())
+        return s
+    }
+
+    fn Capture(self, n VectorNode) void {
+        self.Appearance().Clear()
+        for l in n.Appearance().Items() {
+            self.Appearance().Add(l.Copy())
+        }
+        self.Effects().Clear()
+        for e in n.Effects().Items() {
+            self.Effects().Add(e.Copy())
+        }
+        self.SetOpacity(n.Opacity())
+        self.SetBlend(n.Blend())
+    }
+
+    fn Apply(self, n VectorNode) void {
+        const box = n.GeometricBounds()
+        n.Appearance().Clear()
+        for l in self.Appearance().Items() {
+            const c = l.Copy()
+            if (c.Paint().Kind() == PaintKind.Linear || c.Paint().Kind() == PaintKind.Radial) && box.W >= 0.0 {
+                TransformsFitGradient(c.Paint(), box, 0.0)
+            }
+            n.Appearance().Add(c.Clone())
+        }
+        n.Effects().Clear()
+        for e in self.Effects().Items() {
+            n.Effects().Add(e.Copy())
+        }
+        n.SetOpacity(self.Opacity())
+        n.SetBlend(self.Blend())
+        n.SetStyleId(self.IdValue())
+    }
+}
+
+fn NoGraphicStyle() GraphicStyle { GraphicStyle { cell = cells.NullCell<graphicStyleData>() } }
+
+fn graphicStyleFields() graphicStyleData {
+
+    graphicStyleData {
+        id = ""
+        name = ""
+        appearance = cells.Handles<PaintLayer>()
+        effects = cells.Handles<Effect>()
+        opacity = 1.0
+        blend = BlendMode.Normal
+    }
+}
+
+fn freshGraphicStyle() GraphicStyle {
+
+    GraphicStyle { cell = cells.NewCell(graphicStyleFields()) }
+}
+
+fn NewGraphicStyle() GraphicStyle {
+    const made = freshGraphicStyle()
+    made
+}
+
+struct symbolDefData {
+    id String
+    name String
+    art GroupNode
+    isDynamic bool
+}
+
+struct SymbolDef implements cells.Handle<SymbolDef> {
+    cell cells.Cell<symbolDefData>
+
+    fn Clone(self) SymbolDef { SymbolDef { cell = self.cell.Clone() } }
+
+    fn Same(self, other SymbolDef) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data symbolDefData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data symbolDefData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data symbolDefData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data symbolDefData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Art(self) GroupNode { cells.Read(self.cell, fn(data symbolDefData) GroupNode { data.art.Clone() }) }
+
+    fn SetArt(self, value GroupNode) void { self.cell.Edit(fn(&data symbolDefData) void capture(value) { data.art = value.Clone() }) }
+
+    fn IsDynamic(self) bool { cells.Read(self.cell, fn(data symbolDefData) bool { data.isDynamic }) }
+
+    fn SetIsDynamic(self, value bool) void { self.cell.Edit(fn(&data symbolDefData) void capture(value) { data.isDynamic = value }) }
+
+    fn Copy(self) SymbolDef {
+        const s = NewSymbolDef()
+        s.SetIdValue(self.IdValue())
+        s.SetName(self.Name())
+        s.SetArt(self.Art().base.Duplicate().AsGroupNode())
+        s.SetIsDynamic(self.IsDynamic())
+        return s
+    }
+}
+
+fn NoSymbolDef() SymbolDef { SymbolDef { cell = cells.NullCell<symbolDefData>() } }
+
+fn symbolDefFields() symbolDefData {
+
+    symbolDefData {
+        id = ""
+        name = ""
+        art = NewGroupNode()
+        isDynamic = false
+    }
+}
+
+fn freshSymbolDef() SymbolDef {
+
+    SymbolDef { cell = cells.NewCell(symbolDefFields()) }
+}
+
+fn NewSymbolDef() SymbolDef {
+    const made = freshSymbolDef()
+    made
+}
+
+struct brushDefData {
+    id String
+    name String
+    kind String
+    angle f64
+    roundness f64
+    size f64
+    spacing f64
+    scatter f64
+    sizeJitter f64
+    rotationJitter f64
+    rotateWithPath bool
+    stretch bool
+    colorize String
+    art GroupNode
+}
+
+struct BrushDef implements cells.Handle<BrushDef> {
+    cell cells.Cell<brushDefData>
+
+    fn Clone(self) BrushDef { BrushDef { cell = self.cell.Clone() } }
+
+    fn Same(self, other BrushDef) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data brushDefData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data brushDefData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data brushDefData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Angle(self) f64 { cells.Read(self.cell, fn(data brushDefData) f64 { data.angle }) }
+
+    fn SetAngle(self, value f64) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.angle = value }) }
+
+    fn Roundness(self) f64 { cells.Read(self.cell, fn(data brushDefData) f64 { data.roundness }) }
+
+    fn SetRoundness(self, value f64) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.roundness = value }) }
+
+    fn Size(self) f64 { cells.Read(self.cell, fn(data brushDefData) f64 { data.size }) }
+
+    fn SetSize(self, value f64) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.size = value }) }
+
+    fn Spacing(self) f64 { cells.Read(self.cell, fn(data brushDefData) f64 { data.spacing }) }
+
+    fn SetSpacing(self, value f64) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.spacing = value }) }
+
+    fn Scatter(self) f64 { cells.Read(self.cell, fn(data brushDefData) f64 { data.scatter }) }
+
+    fn SetScatter(self, value f64) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.scatter = value }) }
+
+    fn SizeJitter(self) f64 { cells.Read(self.cell, fn(data brushDefData) f64 { data.sizeJitter }) }
+
+    fn SetSizeJitter(self, value f64) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.sizeJitter = value }) }
+
+    fn RotationJitter(self) f64 { cells.Read(self.cell, fn(data brushDefData) f64 { data.rotationJitter }) }
+
+    fn SetRotationJitter(self, value f64) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.rotationJitter = value }) }
+
+    fn RotateWithPath(self) bool { cells.Read(self.cell, fn(data brushDefData) bool { data.rotateWithPath }) }
+
+    fn SetRotateWithPath(self, value bool) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.rotateWithPath = value }) }
+
+    fn Stretch(self) bool { cells.Read(self.cell, fn(data brushDefData) bool { data.stretch }) }
+
+    fn SetStretch(self, value bool) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.stretch = value }) }
+
+    fn Colorize(self) String { cells.Read(self.cell, fn(data brushDefData) String { strings.Copy(data.colorize) }) }
+
+    fn SetColorize(self, value String) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.colorize = strings.Copy(value) }) }
+
+    fn Art(self) GroupNode { cells.Read(self.cell, fn(data brushDefData) GroupNode { data.art.Clone() }) }
+
+    fn SetArt(self, value GroupNode) void { self.cell.Edit(fn(&data brushDefData) void capture(value) { data.art = value.Clone() }) }
+
+    fn Copy(self) BrushDef {
+        const b = NewBrushDef()
+        b.SetIdValue(self.IdValue())
+        b.SetName(self.Name())
+        b.SetKind(self.Kind())
+        b.SetAngle(self.Angle())
+        b.SetRoundness(self.Roundness())
+        b.SetSize(self.Size())
+        b.SetSpacing(self.Spacing())
+        b.SetScatter(self.Scatter())
+        b.SetSizeJitter(self.SizeJitter())
+        b.SetRotationJitter(self.RotationJitter())
+        b.SetRotateWithPath(self.RotateWithPath())
+        b.SetStretch(self.Stretch())
+        b.SetColorize(self.Colorize())
+        b.SetArt(self.Art().base.Duplicate().AsGroupNode() if !self.Art().IsNull() else NoGroupNode())
+        return b
+    }
+}
+
+fn NoBrushDef() BrushDef { BrushDef { cell = cells.NullCell<brushDefData>() } }
+
+fn brushDefFields() brushDefData {
+
+    brushDefData {
+        id = ""
+        name = ""
+        kind = "calligraphic"
+        angle = 30.0
+        roundness = 0.4
+        size = 8.0
+        spacing = 1.0
+        scatter = 0.0
+        sizeJitter = 0.0
+        rotationJitter = 0.0
+        rotateWithPath = true
+        stretch = true
+        colorize = "none"
+        art = NoGroupNode()
+    }
+}
+
+fn freshBrushDef() BrushDef {
+
+    BrushDef { cell = cells.NewCell(brushDefFields()) }
+}
+
+fn NewBrushDef() BrushDef {
+    const made = freshBrushDef()
+    made
+}
+
+struct patternDefData {
+    id String
+    name String
+    tile GroupNode
+    w f64
+    h f64
+    tiling String
+    hspace f64
+    vspace f64
+    offset f64
+}
+
+struct PatternDef implements cells.Handle<PatternDef> {
+    cell cells.Cell<patternDefData>
+
+    fn Clone(self) PatternDef { PatternDef { cell = self.cell.Clone() } }
+
+    fn Same(self, other PatternDef) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data patternDefData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data patternDefData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Tile(self) GroupNode { cells.Read(self.cell, fn(data patternDefData) GroupNode { data.tile.Clone() }) }
+
+    fn SetTile(self, value GroupNode) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.tile = value.Clone() }) }
+
+    fn W(self) f64 { cells.Read(self.cell, fn(data patternDefData) f64 { data.w }) }
+
+    fn SetW(self, value f64) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.w = value }) }
+
+    fn H(self) f64 { cells.Read(self.cell, fn(data patternDefData) f64 { data.h }) }
+
+    fn SetH(self, value f64) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.h = value }) }
+
+    fn Tiling(self) String { cells.Read(self.cell, fn(data patternDefData) String { strings.Copy(data.tiling) }) }
+
+    fn SetTiling(self, value String) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.tiling = strings.Copy(value) }) }
+
+    fn Hspace(self) f64 { cells.Read(self.cell, fn(data patternDefData) f64 { data.hspace }) }
+
+    fn SetHspace(self, value f64) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.hspace = value }) }
+
+    fn Vspace(self) f64 { cells.Read(self.cell, fn(data patternDefData) f64 { data.vspace }) }
+
+    fn SetVspace(self, value f64) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.vspace = value }) }
+
+    fn Offset(self) f64 { cells.Read(self.cell, fn(data patternDefData) f64 { data.offset }) }
+
+    fn SetOffset(self, value f64) void { self.cell.Edit(fn(&data patternDefData) void capture(value) { data.offset = value }) }
+
+    fn Copy(self) PatternDef {
+        const p = NewPatternDef()
+        p.SetIdValue(self.IdValue())
+        p.SetName(self.Name())
+        p.SetTile(self.Tile().base.Duplicate().AsGroupNode())
+        p.SetW(self.W())
+        p.SetH(self.H())
+        p.SetTiling(self.Tiling())
+        p.SetHspace(self.Hspace())
+        p.SetVspace(self.Vspace())
+        p.SetOffset(self.Offset())
+        return p
+    }
+}
+
+fn NoPatternDef() PatternDef { PatternDef { cell = cells.NullCell<patternDefData>() } }
+
+fn patternDefFields() patternDefData {
+
+    patternDefData {
+        id = ""
+        name = ""
+        tile = NewGroupNode()
+        w = 40.0
+        h = 40.0
+        tiling = "grid"
+        hspace = 0.0
+        vspace = 0.0
+        offset = 0.5
+    }
+}
+
+fn freshPatternDef() PatternDef {
+
+    PatternDef { cell = cells.NewCell(patternDefFields()) }
+}
+
+fn NewPatternDef() PatternDef {
+    const made = freshPatternDef()
+    made
+}
+
+struct guideData {
+    vertical bool
+    pos f64
+}
+
+struct Guide implements cells.Handle<Guide> {
+    cell cells.Cell<guideData>
+
+    fn Clone(self) Guide { Guide { cell = self.cell.Clone() } }
+
+    fn Same(self, other Guide) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Vertical(self) bool { cells.Read(self.cell, fn(data guideData) bool { data.vertical }) }
+
+    fn SetVertical(self, value bool) void { self.cell.Edit(fn(&data guideData) void capture(value) { data.vertical = value }) }
+
+    fn Pos(self) f64 { cells.Read(self.cell, fn(data guideData) f64 { data.pos }) }
+
+    fn SetPos(self, value f64) void { self.cell.Edit(fn(&data guideData) void capture(value) { data.pos = value }) }
+}
+
+fn NoGuide() Guide { Guide { cell = cells.NullCell<guideData>() } }
+
+fn guideFields() guideData {
+
+    guideData {
+        vertical = false
+        pos = 0.0
+    }
+}
+
+fn freshGuide() Guide {
+
+    Guide { cell = cells.NewCell(guideFields()) }
+}
+
+fn NewGuide(vertical bool, pos f64) Guide {
+    const made = freshGuide()
+    made.SetVertical(vertical)
+    made.SetPos(pos)
+    made
+}
+
+struct perspectiveGridData {
+    visible bool
+    points i32
+    horizon f64
+    vp1x f64
+    vp2x f64
+    vp3y f64
+    centerX f64
+    ground f64
+    cell f64
+}
+
+struct PerspectiveGrid implements cells.Handle<PerspectiveGrid> {
+    cell cells.Cell<perspectiveGridData>
+
+    fn Clone(self) PerspectiveGrid { PerspectiveGrid { cell = self.cell.Clone() } }
+
+    fn Same(self, other PerspectiveGrid) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data perspectiveGridData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.visible = value }) }
+
+    fn Points(self) i32 { cells.Read(self.cell, fn(data perspectiveGridData) i32 { data.points }) }
+
+    fn SetPoints(self, value i32) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.points = value }) }
+
+    fn Horizon(self) f64 { cells.Read(self.cell, fn(data perspectiveGridData) f64 { data.horizon }) }
+
+    fn SetHorizon(self, value f64) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.horizon = value }) }
+
+    fn Vp1x(self) f64 { cells.Read(self.cell, fn(data perspectiveGridData) f64 { data.vp1x }) }
+
+    fn SetVp1x(self, value f64) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.vp1x = value }) }
+
+    fn Vp2x(self) f64 { cells.Read(self.cell, fn(data perspectiveGridData) f64 { data.vp2x }) }
+
+    fn SetVp2x(self, value f64) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.vp2x = value }) }
+
+    fn Vp3y(self) f64 { cells.Read(self.cell, fn(data perspectiveGridData) f64 { data.vp3y }) }
+
+    fn SetVp3y(self, value f64) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.vp3y = value }) }
+
+    fn CenterX(self) f64 { cells.Read(self.cell, fn(data perspectiveGridData) f64 { data.centerX }) }
+
+    fn SetCenterX(self, value f64) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.centerX = value }) }
+
+    fn Ground(self) f64 { cells.Read(self.cell, fn(data perspectiveGridData) f64 { data.ground }) }
+
+    fn SetGround(self, value f64) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.ground = value }) }
+
+    fn Cell(self) f64 { cells.Read(self.cell, fn(data perspectiveGridData) f64 { data.cell }) }
+
+    fn SetCell(self, value f64) void { self.cell.Edit(fn(&data perspectiveGridData) void capture(value) { data.cell = value }) }
+
+    fn Copy(self) PerspectiveGrid {
+        const p = NewPerspectiveGrid()
+        p.SetVisible(self.Visible())
+        p.SetPoints(self.Points())
+        p.SetHorizon(self.Horizon())
+        p.SetVp1x(self.Vp1x())
+        p.SetVp2x(self.Vp2x())
+        p.SetVp3y(self.Vp3y())
+        p.SetCenterX(self.CenterX())
+        p.SetGround(self.Ground())
+        p.SetCell(self.Cell())
+        return p
+    }
+}
+
+fn NoPerspectiveGrid() PerspectiveGrid { PerspectiveGrid { cell = cells.NullCell<perspectiveGridData>() } }
+
+fn perspectiveGridFields() perspectiveGridData {
+
+    perspectiveGridData {
+        visible = false
+        points = 2
+        horizon = 300.0
+        vp1x = -200.0
+        vp2x = 1400.0
+        vp3y = -1600.0
+        centerX = 600.0
+        ground = 700.0
+        cell = 40.0
+    }
+}
+
+fn freshPerspectiveGrid() PerspectiveGrid {
+
+    PerspectiveGrid { cell = cells.NewCell(perspectiveGridFields()) }
+}
+
+fn NewPerspectiveGrid() PerspectiveGrid {
+    const made = freshPerspectiveGrid()
+    made
+}
+
+struct assetData {
+    id String
+    mime String
+    data values.Octets
+}
+
+struct Asset implements cells.Handle<Asset> {
+    cell cells.Cell<assetData>
+
+    fn Clone(self) Asset { Asset { cell = self.cell.Clone() } }
+
+    fn Same(self, other Asset) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn IdValue(self) String { cells.Read(self.cell, fn(data assetData) String { strings.Copy(data.id) }) }
+
+    fn SetIdValue(self, value String) void { self.cell.Edit(fn(&data assetData) void capture(value) { data.id = strings.Copy(value) }) }
+
+    fn Mime(self) String { cells.Read(self.cell, fn(data assetData) String { strings.Copy(data.mime) }) }
+
+    fn SetMime(self, value String) void { self.cell.Edit(fn(&data assetData) void capture(value) { data.mime = strings.Copy(value) }) }
+
+    fn Data(self) values.Octets { cells.Read(self.cell, fn(data assetData) values.Octets { data.data.Clone() }) }
+
+    fn SetData(self, value values.Octets) void { self.cell.Edit(fn(&data assetData) void capture(value) { data.data = value.Clone() }) }
+}
+
+fn NoAsset() Asset { Asset { cell = cells.NullCell<assetData>() } }
+
+fn assetFields() assetData {
+
+    assetData {
+        id = ""
+        mime = ""
+        data = values.NoOctets()
+    }
+}
+
+fn freshAsset() Asset {
+
+    Asset { cell = cells.NewCell(assetFields()) }
+}
+
+fn NewAsset(id String, mime String, data values.Octets) Asset {
+    const made = freshAsset()
+    made.SetIdValue(strings.Copy(id))
+    made.SetMime(strings.Copy(mime))
+    made.SetData(data.Clone())
+    made
+}
+
+struct recordedActionData {
+    name String
+    steps cells.List<String>
+}
+
+struct RecordedAction implements cells.Handle<RecordedAction> {
+    cell cells.Cell<recordedActionData>
+
+    fn Clone(self) RecordedAction { RecordedAction { cell = self.cell.Clone() } }
+
+    fn Same(self, other RecordedAction) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Name(self) String { cells.Read(self.cell, fn(data recordedActionData) String { strings.Copy(data.name) }) }
+
+    fn SetName(self, value String) void { self.cell.Edit(fn(&data recordedActionData) void capture(value) { data.name = strings.Copy(value) }) }
+
+    fn Steps(self) cells.List<String> { cells.Read(self.cell, fn(data recordedActionData) cells.List<String> { data.steps.Clone() }) }
+
+    fn SetSteps(self, value cells.List<String>) void { self.cell.Edit(fn(&data recordedActionData) void capture(value) { data.steps = value.Clone() }) }
+}
+
+fn NoRecordedAction() RecordedAction { RecordedAction { cell = cells.NullCell<recordedActionData>() } }
+
+fn recordedActionFields() recordedActionData {
+
+    recordedActionData {
+        name = ""
+        steps = cells.Texts()
+    }
+}
+
+fn freshRecordedAction() RecordedAction {
+
+    RecordedAction { cell = cells.NewCell(recordedActionFields()) }
+}
+
+fn NewRecordedAction() RecordedAction {
+    const made = freshRecordedAction()
+    made
+}
+
+struct vectorDocumentData {
+    title String
+    path Option<String>
+    units String
+    colorMode String
+    proof bool
+    overprintPreview bool
+    gridSize f64
+    gridSub i32
+    pixelGrid bool
+    artboards cells.List<Artboard>
+    layers cells.List<GroupNode>
+    swatches cells.List<Swatch>
+    styles cells.List<GraphicStyle>
+    symbols cells.List<SymbolDef>
+    brushes cells.List<BrushDef>
+    patterns cells.List<PatternDef>
+    guides cells.List<Guide>
+    actions cells.List<RecordedAction>
+    perspective PerspectiveGrid
+    assets cells.Map<String, Asset>
+    activeArtboard i32
+    activeLayer GroupNode
+    nextId i32
+    undoStack cells.List<String>
+    undoLabels cells.List<String>
+    redoStack cells.List<String>
+    redoLabels cells.List<String>
+    pending Option<String>
+    pendingLabel String
+    depth i32
+    historyLimit i32
+    threads i32
+    modified bool
+    changedEvent cells.Signal<bool>
+    structureChangedEvent cells.Signal<bool>
+    historyChangedEvent cells.Signal<bool>
+    noticeEvent cells.Signal<String>
+}
+
+struct weakVectorDocument {
+    cell cells.Weak<vectorDocumentData>
+
+    fn Clone(self) weakVectorDocument { weakVectorDocument { cell = self.cell.Clone() } }
+
+    fn Get(self) VectorDocument { VectorDocument { cell = self.cell.Get() } }
+}
+
+struct VectorDocument implements cells.Handle<VectorDocument> {
+    cell cells.Cell<vectorDocumentData>
+
+    fn Clone(self) VectorDocument { VectorDocument { cell = self.cell.Clone() } }
+
+    fn Weak(self) weakVectorDocument { weakVectorDocument { cell = self.cell.Weak() } }
+
+    fn Same(self, other VectorDocument) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Title(self) String { cells.Read(self.cell, fn(data vectorDocumentData) String { strings.Copy(data.title) }) }
+
+    fn SetTitle(self, value String) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.title = strings.Copy(value) }) }
+
+    fn Path(self) Option<String> { cells.Read(self.cell, fn(data vectorDocumentData) Option<String> { cells.CopyOption(data.path) }) }
+
+    fn SetPath(self, value Option<String>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.path = cells.CopyOption(value) }) }
+
+    fn Units(self) String { cells.Read(self.cell, fn(data vectorDocumentData) String { strings.Copy(data.units) }) }
+
+    fn SetUnits(self, value String) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.units = strings.Copy(value) }) }
+
+    fn ColorMode(self) String { cells.Read(self.cell, fn(data vectorDocumentData) String { strings.Copy(data.colorMode) }) }
+
+    fn SetColorMode(self, value String) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.colorMode = strings.Copy(value) }) }
+
+    fn Proof(self) bool { cells.Read(self.cell, fn(data vectorDocumentData) bool { data.proof }) }
+
+    fn SetProof(self, value bool) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.proof = value }) }
+
+    fn OverprintPreview(self) bool { cells.Read(self.cell, fn(data vectorDocumentData) bool { data.overprintPreview }) }
+
+    fn SetOverprintPreview(self, value bool) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.overprintPreview = value }) }
+
+    fn GridSize(self) f64 { cells.Read(self.cell, fn(data vectorDocumentData) f64 { data.gridSize }) }
+
+    fn SetGridSize(self, value f64) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.gridSize = value }) }
+
+    fn GridSub(self) i32 { cells.Read(self.cell, fn(data vectorDocumentData) i32 { data.gridSub }) }
+
+    fn SetGridSub(self, value i32) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.gridSub = value }) }
+
+    fn PixelGrid(self) bool { cells.Read(self.cell, fn(data vectorDocumentData) bool { data.pixelGrid }) }
+
+    fn SetPixelGrid(self, value bool) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.pixelGrid = value }) }
+
+    fn Artboards(self) cells.List<Artboard> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<Artboard> { data.artboards.Clone() }) }
+
+    fn SetArtboards(self, value cells.List<Artboard>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.artboards = value.Clone() }) }
+
+    fn Layers(self) cells.List<GroupNode> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<GroupNode> { data.layers.Clone() }) }
+
+    fn SetLayers(self, value cells.List<GroupNode>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.layers = value.Clone() }) }
+
+    fn Swatches(self) cells.List<Swatch> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<Swatch> { data.swatches.Clone() }) }
+
+    fn SetSwatches(self, value cells.List<Swatch>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.swatches = value.Clone() }) }
+
+    fn Styles(self) cells.List<GraphicStyle> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<GraphicStyle> { data.styles.Clone() }) }
+
+    fn SetStyles(self, value cells.List<GraphicStyle>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.styles = value.Clone() }) }
+
+    fn Symbols(self) cells.List<SymbolDef> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<SymbolDef> { data.symbols.Clone() }) }
+
+    fn SetSymbols(self, value cells.List<SymbolDef>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.symbols = value.Clone() }) }
+
+    fn Brushes(self) cells.List<BrushDef> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<BrushDef> { data.brushes.Clone() }) }
+
+    fn SetBrushes(self, value cells.List<BrushDef>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.brushes = value.Clone() }) }
+
+    fn Patterns(self) cells.List<PatternDef> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<PatternDef> { data.patterns.Clone() }) }
+
+    fn SetPatterns(self, value cells.List<PatternDef>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.patterns = value.Clone() }) }
+
+    fn Guides(self) cells.List<Guide> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<Guide> { data.guides.Clone() }) }
+
+    fn SetGuides(self, value cells.List<Guide>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.guides = value.Clone() }) }
+
+    fn Actions(self) cells.List<RecordedAction> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<RecordedAction> { data.actions.Clone() }) }
+
+    fn SetActions(self, value cells.List<RecordedAction>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.actions = value.Clone() }) }
+
+    fn Perspective(self) PerspectiveGrid { cells.Read(self.cell, fn(data vectorDocumentData) PerspectiveGrid { data.perspective.Clone() }) }
+
+    fn SetPerspective(self, value PerspectiveGrid) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.perspective = value.Clone() }) }
+
+    fn Assets(self) cells.Map<String, Asset> { cells.Read(self.cell, fn(data vectorDocumentData) cells.Map<String, Asset> { data.assets.Clone() }) }
+
+    fn SetAssets(self, value cells.Map<String, Asset>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.assets = value.Clone() }) }
+
+    fn ActiveArtboard(self) i32 { cells.Read(self.cell, fn(data vectorDocumentData) i32 { data.activeArtboard }) }
+
+    fn SetActiveArtboard(self, value i32) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.activeArtboard = value }) }
+
+    fn ActiveLayer(self) GroupNode { cells.Read(self.cell, fn(data vectorDocumentData) GroupNode { data.activeLayer.Clone() }) }
+
+    fn SetActiveLayer(self, value GroupNode) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.activeLayer = value.Clone() }) }
+
+    fn NextId(self) i32 { cells.Read(self.cell, fn(data vectorDocumentData) i32 { data.nextId }) }
+
+    fn SetNextId(self, value i32) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.nextId = value }) }
+
+    fn UndoStack(self) cells.List<String> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<String> { data.undoStack.Clone() }) }
+
+    fn SetUndoStack(self, value cells.List<String>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.undoStack = value.Clone() }) }
+
+    fn UndoLabels(self) cells.List<String> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<String> { data.undoLabels.Clone() }) }
+
+    fn SetUndoLabels(self, value cells.List<String>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.undoLabels = value.Clone() }) }
+
+    fn RedoStack(self) cells.List<String> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<String> { data.redoStack.Clone() }) }
+
+    fn SetRedoStack(self, value cells.List<String>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.redoStack = value.Clone() }) }
+
+    fn RedoLabels(self) cells.List<String> { cells.Read(self.cell, fn(data vectorDocumentData) cells.List<String> { data.redoLabels.Clone() }) }
+
+    fn SetRedoLabels(self, value cells.List<String>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.redoLabels = value.Clone() }) }
+
+    fn Pending(self) Option<String> { cells.Read(self.cell, fn(data vectorDocumentData) Option<String> { cells.CopyOption(data.pending) }) }
+
+    fn SetPending(self, value Option<String>) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.pending = cells.CopyOption(value) }) }
+
+    fn PendingLabel(self) String { cells.Read(self.cell, fn(data vectorDocumentData) String { strings.Copy(data.pendingLabel) }) }
+
+    fn SetPendingLabel(self, value String) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.pendingLabel = strings.Copy(value) }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data vectorDocumentData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.depth = value }) }
+
+    fn HistoryLimit(self) i32 { cells.Read(self.cell, fn(data vectorDocumentData) i32 { data.historyLimit }) }
+
+    fn SetHistoryLimit(self, value i32) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.historyLimit = value }) }
+
+    fn Threads(self) i32 { cells.Read(self.cell, fn(data vectorDocumentData) i32 { data.threads }) }
+
+    fn SetThreads(self, value i32) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.threads = value }) }
+
+    fn Modified(self) bool { cells.Read(self.cell, fn(data vectorDocumentData) bool { data.modified }) }
+
+    fn SetModified(self, value bool) void {
+        if self.Modified() == value return
+        self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.modified = value })
+        self.EmitNotice("modified")
+    }
+
+    fn OnChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.changedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitChanged(self) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.changedEvent.Clone() }).Emit(true) }
+
+    fn ForgetChanged(self, id u64) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id) }
+
+    fn OnStructureChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.structureChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitStructureChanged(self) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.structureChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetStructureChanged(self, id u64) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.structureChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnHistoryChanged(self, $handler fn() void) u64 { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.historyChangedEvent.Clone() }).Connect(fn(_value bool) void capture($handler) { handler() }) }
+
+    fn EmitHistoryChanged(self) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.historyChangedEvent.Clone() }).Emit(true) }
+
+    fn ForgetHistoryChanged(self, id u64) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.historyChangedEvent.Clone() }).Disconnect(id) }
+
+    fn OnNotice(self, $handler fn(String) void) u64 { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<String> { data.noticeEvent.Clone() }).Connect($handler) }
+
+    fn EmitNotice(self, property String) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<String> { data.noticeEvent.Clone() }).Emit(property) }
+
+    fn ForgetNotice(self, id u64) void { cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id) }
+
+    /// Calls the handler each time this property is set.
+    fn OnNotify(self, name String, $handler fn() void) u64 {
+        const wanted = strings.Copy(name)
+        self.OnNotice(fn(property String) void capture($handler, $wanted) { if property == wanted { handler() } })
+    }
+
+    fn DisconnectHandler(self, id u64) void {
+        cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.changedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.structureChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<bool> { data.historyChangedEvent.Clone() }).Disconnect(id)
+        cells.Read(self.cell, fn(data vectorDocumentData) cells.Signal<String> { data.noticeEvent.Clone() }).Disconnect(id)
+    }
+
+    fn AddArtboard(self, a Artboard) void {
+        if a.IdValue() == "" {
+            a.SetIdValue(self.NewId("ab"))
+        }
+        self.Artboards().Add(a.Clone())
+    }
+
+    fn NewLayer(self, name String) GroupNode {
+        const l = NewGroupNode()
+        l.SetIsLayer(true)
+        l.base.SetName(strings.Copy(name))
+        l.base.SetIdValue(self.NewId("n"))
+        const colors = cells.TextsOf(["#4a90d9", "#d94a4a", "#4ad97a", "#d9a64a", "#9a4ad9", "#4ad9d0", "#d94ab8"])
+        l.SetColor(colors.At(self.Layers().Size() % colors.Size()))
+        return l
+    }
+
+    fn HasThreads(self) bool {
+        if self.Threads() >= 0 return self.Threads() == 1
+        self.SetThreads(0)
+        for n in self.AllNodes().Items() {
+            const t = n.AsTextNode()
+            if !t.IsNull() && t.ThreadNext() != "" {
+                self.SetThreads(1)
+            }
+        }
+        return self.Threads() == 1
+    }
+
+    fn NewId(self, prefix String) String {
+        const before = self.NextId()
+        self.SetNextId(self.NextId() + 1)
+        return prefix + format.I32(before)
+    }
+
+    fn EnsureIds(self) void {
+        const seen = cells.TextSet()
+        for l in self.Layers().Items() {
+            self.EnsureNodeIds(l.base, seen)
+        }
+        for s in self.Symbols().Items() {
+            self.EnsureNodeIds(s.Art().base, seen)
+        }
+        for a in self.Artboards().Items() {
+            if a.IdValue() == "" {
+                a.SetIdValue(self.NewId("ab"))
+            }
+        }
+    }
+
+    fn EnsureNodeIds(self, n VectorNode, seen cells.Set<String>) void {
+        if n.IdValue() == "" || seen.Has(n.IdValue()) {
+            n.SetIdValue(self.NewId("n"))
+        }
+        discard seen.Add(n.IdValue())
+        n.SetDocument(self)
+        const g = n.AsGroupNode()
+        if !g.IsNull() {
+            for c in g.Children().Items() {
+                c.SetParent(g.Clone())
+                self.EnsureNodeIds(c, seen)
+            }
+        }
+    }
+
+    fn Relink(self) void {
+        for l in self.Layers().Items() {
+            l.base.SetParent(NoGroupNode())
+            self.RelinkNode(l.base)
+        }
+        for s in self.Symbols().Items() {
+            self.RelinkNode(s.Art().base)
+        }
+        if self.ActiveLayer().IsNull() || !self.HasLayer(self.ActiveLayer()) {
+            self.SetActiveLayer(self.Layers().At(self.Layers().Size() - 1) if self.Layers().Size() > 0 else NoGroupNode())
+        }
+    }
+
+    fn HasLayer(self, g GroupNode) bool {
+        if !g.IsLayer() return false
+        var n = g.base.Clone()
+        while !n.Parent().IsNull() {
+            n = n.Parent().base.Clone()
+        }
+        const top = n.AsGroupNode()
+        return !top.IsNull() && self.Layers().Contains(top)
+    }
+
+    fn RelinkNode(self, n VectorNode) void {
+        n.SetDocument(self)
+        const g = n.AsGroupNode()
+        if !g.IsNull() {
+            for c in g.Children().Items() {
+                c.SetParent(g.Clone())
+                self.RelinkNode(c)
+            }
+        }
+    }
+
+    fn Find(self, id String) VectorNode {
+        const found = values.NewVar<VectorNode>(NoVectorNode(), fn(value VectorNode) VectorNode { value.Clone() })
+        for l in self.Layers().Items() {
+            if l.base.IdValue() == id return l.base.Clone()
+            const found2 = found.Clone()
+            const id2 = strings.Copy(id)
+            l.Walk(NewWalkFunc(fn(n VectorNode) bool capture($found2, $id2) {
+                if !found2.Get().IsNull() return false
+                if strings.Equal(n.IdValue(), id2) {
+                    found2.Set(n.Clone())
+                    return false
+                }
+                return true
+            }))
+            if !found.Get().IsNull() return found.Get()
+        }
+        return NoVectorNode()
+    }
+
+    fn FindSymbol(self, id String) SymbolDef {
+        for s in self.Symbols().Items() {
+            if s.IdValue() == id return s
+        }
+        return NoSymbolDef()
+    }
+
+    fn FindBrush(self, id String) BrushDef {
+        for b in self.Brushes().Items() {
+            if b.IdValue() == id return b
+        }
+        return NoBrushDef()
+    }
+
+    fn FindPattern(self, id String) PatternDef {
+        for p in self.Patterns().Items() {
+            if p.IdValue() == id return p
+        }
+        return NoPatternDef()
+    }
+
+    fn FindSwatch(self, id String) Swatch {
+        for s in self.Swatches().Items() {
+            if s.IdValue() == id return s
+        }
+        return NoSwatch()
+    }
+
+    fn FindStyle(self, id String) GraphicStyle {
+        for s in self.Styles().Items() {
+            if s.IdValue() == id return s
+        }
+        return NoGraphicStyle()
+    }
+
+    fn CurrentArtboard(self) Artboard {
+        if self.Artboards().Size() == 0 return NoArtboard()
+        return self.Artboards().At(numeric.ClampInt(self.ActiveArtboard(), 0, self.Artboards().Size() - 1))
+    }
+
+    fn AllNodes(self) cells.List<VectorNode> {
+        const list = cells.Handles<VectorNode>()
+        for l in self.Layers().Items() {
+            const list2 = list.Clone()
+            l.Walk(NewWalkFunc(fn(n VectorNode) bool capture($list2) {
+                list2.Add(n.Clone())
+                return true
+            }))
+        }
+        return list
+    }
+
+    fn ContentBounds(self) shapes.Rect {
+        var box = shapes.NewRectEmpty()
+        var first = true
+        for l in self.Layers().Items() {
+            if l.base.Hidden() continue
+            const b = l.base.VisualBounds()
+            if b.W < 0.0 continue
+            box = b if first else box.Union(b)
+            first = false
+        }
+        return shapes.NewRect(0.0, 0.0, -1.0, -1.0) if first else box
+    }
+
+    fn AddAsset(self, a Asset) void {
+        self.Assets().Set(a.IdValue(), a.Clone())
+    }
+
+    fn StoreAsset(self, data values.Octets, mime String) String {
+        const id = platform.ComputeForOctets(platform.ChecksumType.Sha1, data)
+        if !self.Assets().Has(id) {
+            self.Assets().Set(strings.Copy(id), NewAsset(id, mime, data))
+        }
+        return id
+    }
+
+    fn Begin(self, label String) void {
+        const before = self.Depth()
+        self.SetDepth(self.Depth() + 1)
+        if before > 0 return
+        self.SetPending(.Some(NativeFormatSnapshot(self)))
+        self.SetPendingLabel(strings.Copy(label))
+    }
+
+    fn Commit(self) void {
+        if self.Depth() == 0 return
+        self.SetDepth(self.Depth() - 1)
+        if self.Depth() > 0 return
+        if self.Pending().IsNone() return
+        self.UndoStack().Add(cells.OrEmpty(self.Pending()))
+        self.UndoLabels().Add(self.PendingLabel())
+        if self.HistoryLimit() > 0 && self.UndoStack().Size() > self.HistoryLimit() {
+            discard self.UndoStack().RemoveAt(0)
+            discard self.UndoLabels().RemoveAt(0)
+        }
+        self.RedoStack().Clear()
+        self.RedoLabels().Clear()
+        self.SetPending(.None)
+        self.SetModified(true)
+        self.EmitChanged()
+        self.EmitHistoryChanged()
+    }
+
+    fn Cancel(self) void {
+        if self.Depth() == 0 return
+        self.SetDepth(0)
+        if !self.Pending().IsNone() {
+            self.Restore(cells.OrEmpty(self.Pending()))
+        }
+        self.SetPending(.None)
+        self.EmitChanged()
+    }
+
+    fn InEdit(self) bool {
+        return self.Depth() > 0
+    }
+
+    fn CanUndo(self) bool {
+        return self.UndoStack().Size() > 0
+    }
+
+    fn CanRedo(self) bool {
+        return self.RedoStack().Size() > 0
+    }
+
+    fn UndoLabel(self) String {
+        return self.UndoLabels().At(self.UndoLabels().Size() - 1) if self.UndoLabels().Size() > 0 else ""
+    }
+
+    fn RedoLabel(self) String {
+        return self.RedoLabels().At(self.RedoLabels().Size() - 1) if self.RedoLabels().Size() > 0 else ""
+    }
+
+    fn HistoryLabels(self) cells.List<String> {
+        return self.UndoLabels().Copy()
+    }
+
+    fn HistorySize(self) i32 {
+        return self.UndoStack().Size()
+    }
+
+    fn Undo(self) bool {
+        if self.UndoStack().Size() == 0 return false
+        self.RedoStack().Add(NativeFormatSnapshot(self))
+        self.RedoLabels().Add(self.UndoLabels().At(self.UndoLabels().Size() - 1))
+        const stateValue = self.UndoStack().RemoveAt(self.UndoStack().Size() - 1)
+        discard self.UndoLabels().RemoveAt(self.UndoLabels().Size() - 1)
+        self.Restore(stateValue)
+        self.SetModified(true)
+        self.EmitStructureChanged()
+        self.EmitChanged()
+        self.EmitHistoryChanged()
+        return true
+    }
+
+    fn Redo(self) bool {
+        if self.RedoStack().Size() == 0 return false
+        self.UndoStack().Add(NativeFormatSnapshot(self))
+        self.UndoLabels().Add(self.RedoLabels().At(self.RedoLabels().Size() - 1))
+        const stateValue = self.RedoStack().RemoveAt(self.RedoStack().Size() - 1)
+        discard self.RedoLabels().RemoveAt(self.RedoLabels().Size() - 1)
+        self.Restore(stateValue)
+        self.SetModified(true)
+        self.EmitStructureChanged()
+        self.EmitChanged()
+        self.EmitHistoryChanged()
+        return true
+    }
+
+    fn ClearHistory(self) void {
+        self.UndoStack().Clear()
+        self.UndoLabels().Clear()
+        self.RedoStack().Clear()
+        self.RedoLabels().Clear()
+        self.EmitHistoryChanged()
+    }
+
+    fn Restore(self, stateValue String) void {
+        var failure Option<values.Fault> = .None
+        while true {
+            const layerId Option<String> = .Some(self.ActiveLayer().base.IdValue()) if !self.ActiveLayer().IsNull() else .None
+            const done = NativeFormatRestore(self, stateValue) else fault {
+                failure = .Some(fault)
+                break
+            }
+            discard done
+            self.Relink()
+            if !layerId.IsNone() {
+                const found = self.Find(cells.OrEmpty(layerId)).AsGroupNode()
+                if !found.IsNull() && found.IsLayer() {
+                    self.SetActiveLayer(found.Clone())
+                }
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                values.Warn("Vector: could not restore history state: " + e.Message)
+            }
+            None: {}
+        }
+    }
+
+    fn NotifyChanged(self) void {
+        self.SetModified(true)
+        self.EmitChanged()
+    }
+
+    fn DefaultSwatches(self) void {
+        const list = values.GridOf<String>(cells.TextsOf([i18n.Tr("White"), "#ffffff", i18n.Tr("Black"), "#000000", i18n.Tr("Graphite"), "#4d4d4d", i18n.Tr("Silver"), "#b3b3b3", i18n.Tr("Red"), "#e5322d", i18n.Tr("Orange"), "#f39200", i18n.Tr("Yellow"), "#ffed00", i18n.Tr("Green"), "#3aaa35", i18n.Tr("Teal"), "#009fa0", i18n.Tr("Blue"), "#1d71b8", i18n.Tr("Indigo"), "#3c3c8f", i18n.Tr("Purple"), "#951b81", i18n.Tr("Pink"), "#e6007e", i18n.Tr("Brown"), "#8b5a2b"]), 2)
+        var i = 0
+        while i < list.Rows() {
+            const s = NewSwatch(list.At(i, 0), NewPaintHex(list.At(i, 1)))
+            s.SetIdValue(self.NewId("sw"))
+            s.SetGroup(i18n.Tr("Basic"))
+            self.Swatches().Add(s.Clone())
+            i += 1
+        }
+        const grad = NewPaint()
+        grad.SetKind(PaintKind.Linear)
+        grad.SetGradient(NewGradientTwo(InkHex("#ffffff"), InkHex("#000000")))
+        const gs = NewSwatch(i18n.Tr("White, Black"), grad)
+        gs.SetIdValue(self.NewId("sw"))
+        gs.SetGroup(i18n.Tr("Gradients"))
+        self.Swatches().Add(gs.Clone())
+        const rad = NewPaint()
+        rad.SetKind(PaintKind.Radial)
+        rad.SetGradient(NewGradientTwo(InkHex("#ffed00"), InkHex("#e5322d")))
+        const rs = NewSwatch(i18n.Tr("Sunset Radial"), rad)
+        rs.SetIdValue(self.NewId("sw"))
+        rs.SetGroup(i18n.Tr("Gradients"))
+        self.Swatches().Add(rs.Clone())
+    }
+
+    fn DefaultBrushes(self) void {
+        const cal = NewBrushDef()
+        cal.SetIdValue(self.NewId("br"))
+        cal.SetName(i18n.Tr("Calligraphic 8 pt"))
+        cal.SetKind("calligraphic")
+        self.Brushes().Add(cal.Clone())
+        const art = NewBrushDef()
+        art.SetIdValue(self.NewId("br"))
+        art.SetName(i18n.Tr("Tapered Stroke"))
+        art.SetKind("art")
+        const shape = NewPathNode()
+        shape.SetPath(shapes.NewPathData())
+        shape.Path().MoveTo(0.0, 5.0)
+        shape.Path().CurveTo(30.0, 0.0, 70.0, 0.0, 100.0, 5.0)
+        shape.Path().CurveTo(70.0, 10.0, 30.0, 10.0, 0.0, 5.0)
+        shape.Path().Close()
+        shape.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#000000")))
+        art.SetArt(NewGroupNode())
+        art.Art().Add(shape.base, -1)
+        art.SetColorize("tints")
+        self.Brushes().Add(art.Clone())
+        const scatter = NewBrushDef()
+        scatter.SetIdValue(self.NewId("br"))
+        scatter.SetName(i18n.Tr("Dots Scatter"))
+        scatter.SetKind("scatter")
+        scatter.SetSpacing(1.5)
+        scatter.SetScatter(0.4)
+        scatter.SetSizeJitter(0.4)
+        const dot = NewPathNodeWithPath(shapes.NewPathDataEllipse(5.0, 5.0, 5.0, 5.0))
+        dot.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#000000")))
+        scatter.SetArt(NewGroupNode())
+        scatter.Art().Add(dot.base, -1)
+        scatter.SetColorize("tints")
+        self.Brushes().Add(scatter.Clone())
+        const pattern = NewBrushDef()
+        pattern.SetIdValue(self.NewId("br"))
+        pattern.SetName(i18n.Tr("Chain Pattern"))
+        pattern.SetKind("pattern")
+        const link = NewPathNodeWithPath(shapes.NewPathDataRoundRect(0.0, 0.0, 16.0, 8.0, 4.0))
+        link.base.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 1.5))
+        pattern.SetArt(NewGroupNode())
+        pattern.Art().Add(link.base, -1)
+        pattern.SetSpacing(0.1)
+        pattern.SetColorize("tints")
+        self.Brushes().Add(pattern.Clone())
+    }
+
+    fn DefaultStyles(self) void {
+        const s = NewGraphicStyle()
+        s.SetIdValue(self.NewId("gs"))
+        s.SetName(i18n.Tr("Soft Shadow"))
+        s.Appearance().Add(NewPaintLayerFill(NewPaintHex("#1d71b8")))
+        s.Effects().Add(NewEffect("drop-shadow").ApplyNum("dx", 4.0).ApplyNum("dy", 6.0).ApplyNum("blur", 6.0).ApplyNum("opacity", 0.35))
+        self.Styles().Add(s.Clone())
+        const o = NewGraphicStyle()
+        o.SetIdValue(self.NewId("gs"))
+        o.SetName(i18n.Tr("Double Outline"))
+        o.Appearance().Add(NewPaintLayerFill(NewPaintHex("#ffed00")))
+        o.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 8.0))
+        o.Appearance().Add(NewPaintLayerLine(NewPaintHex("#ffffff"), 3.0))
+        self.Styles().Add(o.Clone())
+    }
+}
+
+fn NoVectorDocument() VectorDocument { VectorDocument { cell = cells.NullCell<vectorDocumentData>() } }
+
+fn vectorDocumentFields() vectorDocumentData {
+
+    vectorDocumentData {
+        title = ""
+        path = .None
+        units = "px"
+        colorMode = "rgb"
+        proof = false
+        overprintPreview = false
+        gridSize = 20.0
+        gridSub = 4
+        pixelGrid = false
+        artboards = cells.Handles<Artboard>()
+        layers = cells.Handles<GroupNode>()
+        swatches = cells.Handles<Swatch>()
+        styles = cells.Handles<GraphicStyle>()
+        symbols = cells.Handles<SymbolDef>()
+        brushes = cells.Handles<BrushDef>()
+        patterns = cells.Handles<PatternDef>()
+        guides = cells.Handles<Guide>()
+        actions = cells.Handles<RecordedAction>()
+        perspective = NewPerspectiveGrid()
+        assets = cells.TextMap<Asset>(fn(value Asset) Asset { value.Clone() })
+        activeArtboard = 0
+        activeLayer = NoGroupNode()
+        nextId = 1
+        undoStack = cells.Texts()
+        undoLabels = cells.Texts()
+        redoStack = cells.Texts()
+        redoLabels = cells.Texts()
+        pending = .None
+        pendingLabel = ""
+        depth = 0
+        historyLimit = 0
+        threads = -1
+        modified = false
+        changedEvent = cells.NewSignal<bool>()
+        structureChangedEvent = cells.NewSignal<bool>()
+        historyChangedEvent = cells.NewSignal<bool>()
+        noticeEvent = cells.NewSignal<String>()
+    }
+}
+
+fn freshVectorDocument() VectorDocument {
+
+    VectorDocument { cell = cells.NewCell(vectorDocumentFields()) }
+}
+
+fn NewVectorDocument() VectorDocument {
+    const made = freshVectorDocument()
+    const owner = made.Clone()
+    discard made.OnChanged(fn() void capture($owner) {
+        owner.SetThreads(-1)
+    })
+    const owner2 = made.Clone()
+    discard made.OnStructureChanged(fn() void capture($owner2) {
+        owner2.SetThreads(-1)
+    })
+    made
+}
+
+fn VectorDocumentBlank(width f64, height f64) VectorDocument {
+    const d = NewVectorDocument()
+    d.SetTitle(i18n.Tr("Untitled Illustration"))
+    const a = NewArtboard(i18n.Tr("Artboard 1"), 0.0, 0.0, width, height)
+    d.AddArtboard(a)
+    const layer = d.NewLayer(i18n.Tr("Layer 1"))
+    d.Layers().Add(layer.Clone())
+    d.SetActiveLayer(layer.Clone())
+    d.DefaultSwatches()
+    d.DefaultBrushes()
+    d.DefaultStyles()
+    d.SetModified(false)
+    return d
+}

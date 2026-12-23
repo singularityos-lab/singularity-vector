@@ -1,0 +1,180 @@
+package main
+
+import sinty.cells
+import draw
+import sinty.i18n
+import sinty.values
+import std.format
+
+struct drawExchangeData {
+    made bool
+}
+
+struct DrawExchange implements cells.Handle<DrawExchange> {
+    cell cells.Cell<drawExchangeData>
+
+    fn Clone(self) DrawExchange { DrawExchange { cell = self.cell.Clone() } }
+
+    fn Same(self, other DrawExchange) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoDrawExchange() DrawExchange { DrawExchange { cell = cells.NullCell<drawExchangeData>() } }
+
+fn drawExchangeFields() drawExchangeData {
+
+    drawExchangeData {
+        made = true
+    }
+}
+
+fn freshDrawExchange() DrawExchange {
+
+    DrawExchange { cell = cells.NewCell(drawExchangeFields()) }
+}
+
+fn NewDrawExchange() DrawExchange {
+    const made = freshDrawExchange()
+    made
+}
+
+fn DrawExchangeDrawMime() String { "application/x-singularity-draw" }
+
+fn DrawExchangeOpen(path String) Result<VectorDocument, values.Fault> {
+    const got = draw.FormatsLoad(path) else fault { return .Err(fault) }
+    const drawValue = got.Clone()
+    var result = NoVectorDocument()
+    var offset = 0.0
+    for page in drawValue.Pages().Items() {
+        const area = draw.SvgWriterPageArea(page)
+        const svg = draw.SvgWriterWritePage(page, area, true, cells.NullList<draw.Item>(), -1)
+        const got2 = SvgReaderParse(svg, .Some(values.DirectoryName(path))) else fault { return .Err(fault) }
+        const part = got2.Clone()
+        if result.IsNull() {
+            result = part.Clone()
+            result.Artboards().At(0).SetName(page.Name() if page.Name() != "" else result.Artboards().At(0).Name())
+            offset = result.Artboards().At(0).H() + 60.0
+            continue
+        }
+        const a = part.Artboards().At(0)
+        const shift = TransformsTranslate(0.0, offset)
+        const board = NewArtboard(page.Name() if page.Name() != "" else i18n.Fill1(i18n.Tr("Page %d"), format.I32(result.Artboards().Size() + 1)), a.X(), a.Y() + offset, a.W(), a.H())
+        result.AddArtboard(board)
+        for l in part.Layers().Items() {
+            l.ApplyTransform(shift, false)
+            l.base.SetName(board.Name() + " " + l.base.Name())
+            CommandsClearIds(l.base)
+            result.Layers().Add(l.Clone())
+        }
+        for asset in part.Assets().Values().Items() {
+            result.Assets().Set(asset.IdValue(), asset.Clone())
+        }
+        offset += a.H() + 60.0
+    }
+    if result.IsNull() {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The drawing has no pages.")))
+    }
+    result.SetTitle(values.BaseName(path))
+    result.Relink()
+    result.EnsureIds()
+    result.SetModified(false)
+    return .Ok(result)
+}
+
+fn DrawExchangeExportOdg(doc VectorDocument, path String, artboard i32) Result<bool, values.Fault> {
+    var drawValue = draw.NewDocument()
+    var first = true
+    var i = 0
+    while i < doc.Artboards().Size() {
+        if artboard >= 0 && i != artboard {
+            i += 1
+            continue
+        }
+        const o = NewSvgOptions()
+        o.SetNative(false)
+        o.SetArtboard(i)
+        o.SetAllArtboards(false)
+        o.SetTextOutlines(false)
+        const svg = SvgWriterWrite(doc, o)
+        const got = draw.SvgReaderLoad(svg) else fault { return .Err(fault) }
+        const part = got.Clone()
+        if first {
+            drawValue = part.Clone()
+            drawValue.Page().SetName(doc.Artboards().At(i).Name())
+            first = false
+            i += 1
+            continue
+        }
+        const page = drawValue.AddPage(-1, .Some(doc.Artboards().At(i).Name()))
+        page.SetWidth(part.Page().Width())
+        page.SetHeight(part.Page().Height())
+        for it in part.Page().Items().Items() {
+            page.Items().Add(it.Clone())
+        }
+        for layer in part.Page().Layers().Items() {
+            var exists = false
+            for l in page.Layers().Items() {
+                if l.IdValue() == layer.IdValue() {
+                    exists = true
+                }
+            }
+            if !exists {
+                page.Layers().Add(layer.Clone())
+            }
+        }
+        i += 1
+    }
+    drawValue.EnsureIds()
+    const done = draw.FormatsSave(drawValue, path) else fault { return .Err(fault) }
+    discard done
+    .Ok(true)
+}
+
+fn DrawExchangeNodesFromDraw(native String, doc VectorDocument) cells.List<VectorNode> {
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = draw.NativeFormatParseItems(native) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const items = got.Clone()
+        const temp = draw.NewDocument()
+        for it in items.Items() {
+            temp.Page().Items().Add(it.Clone())
+        }
+        const area = draw.SvgWriterContentArea(temp.Page(), items, 0.0)
+        const svg = draw.SvgWriterWritePage(temp.Page(), area, false, items, -1)
+        const got2 = SvgReaderParse(svg, .None) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const part = got2.Clone()
+        const list = cells.Handles<VectorNode>()
+        const shift = TransformsTranslate(area.X, area.Y)
+        for l in part.Layers().Items() {
+            for n in l.Children().Items() {
+                list.Add(n.Clone())
+            }
+        }
+        for n in list.Items() {
+            if !n.Parent().IsNull() {
+                n.Parent().Remove(n)
+            }
+            n.ApplyTransform(shift, false)
+        }
+        for a in part.Assets().Values().Items() {
+            doc.Assets().Set(a.IdValue(), a.Clone())
+        }
+        return list
+    }
+    match failure {
+        Some(e): {
+            return cells.NullList<VectorNode>()
+        }
+        None: {}
+    }
+    panic("not reached")
+}

@@ -1,0 +1,423 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.values
+import sit
+import std.text as strings
+import texts
+
+struct fieldRowData {
+    made bool
+}
+
+struct FieldRow implements cells.Handle<FieldRow> {
+    native Option<sinty.EntryRow>
+    cell cells.Cell<fieldRowData>
+
+    fn Clone(self) FieldRow { FieldRow { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other FieldRow) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sinty.EntryRow { values.Must(self.native) }
+
+    fn Field(self) sit.Entry {
+        return self.base().Entry
+    }
+}
+
+fn NoFieldRow() FieldRow { FieldRow { native = .None cell = cells.NullCell<fieldRowData>() } }
+
+fn fieldRowFields() fieldRowData {
+
+    fieldRowData {
+        made = true
+    }
+}
+
+fn freshFieldRow(base sinty.EntryRow) FieldRow {
+    FieldRow { native = .Some(base) cell = cells.NewCell(fieldRowFields()) }
+}
+
+fn NewFieldRow(title String) FieldRow {
+    freshFieldRow(sinty.NewEntryRow(title, ""))
+}
+
+struct doneData {
+    run fn() void
+}
+
+struct Done implements cells.Handle<Done> {
+    cell cells.Cell<doneData>
+
+    fn Clone(self) Done { Done { cell = self.cell.Clone() } }
+
+    fn Same(self, other Done) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self) void { self.cell.With(fn(data doneData) void { runDone(data.run) }) }
+}
+
+fn NoDone() Done { Done { cell = cells.NullCell<doneData>() } }
+
+fn NewDone($run fn() void) Done { Done { cell = cells.NewCell<doneData>(doneData { run = run }) } }
+
+fn runDone(call fn() void) void { call() }
+
+struct menuFillData {
+    run fn(sinty.ContextMenu) void
+}
+
+struct MenuFill implements cells.Handle<MenuFill> {
+    cell cells.Cell<menuFillData>
+
+    fn Clone(self) MenuFill { MenuFill { cell = self.cell.Clone() } }
+
+    fn Same(self, other MenuFill) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, menu sinty.ContextMenu) void { self.cell.With(fn(data menuFillData) void capture(menu) { runMenuFill(data.run, menu) }) }
+}
+
+fn NoMenuFill() MenuFill { MenuFill { cell = cells.NullCell<menuFillData>() } }
+
+fn NewMenuFill($run fn(sinty.ContextMenu) void) MenuFill { MenuFill { cell = cells.NewCell<menuFillData>(menuFillData { run = run }) } }
+
+fn runMenuFill(call fn(sinty.ContextMenu) void, menu sinty.ContextMenu) void { call(menu) }
+
+struct formsData {
+    made bool
+}
+
+struct Forms implements cells.Handle<Forms> {
+    cell cells.Cell<formsData>
+
+    fn Clone(self) Forms { Forms { cell = self.cell.Clone() } }
+
+    fn Same(self, other Forms) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoForms() Forms { Forms { cell = cells.NullCell<formsData>() } }
+
+fn formsFields() formsData {
+
+    formsData {
+        made = true
+    }
+}
+
+fn freshForms() Forms {
+
+    Forms { cell = cells.NewCell(formsFields()) }
+}
+
+fn NewForms() Forms {
+    const made = freshForms()
+    made
+}
+
+fn FormsForm(parent sit.Window, title String, actionValue String, body sit.Box, done Done, width i32) sinty.AppDialog {
+    const dlg = sinty.NewAppDialog(parent, title, width, true)
+    body.SetMarginStart(18)
+    body.SetMarginEnd(18)
+    body.SetMarginTop(6)
+    body.SetMarginBottom(12)
+    const scroll = sit.NewScrolledWindow()
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetPropagateNaturalHeight(true)
+    scroll.SetMaxContentHeight(620)
+    scroll.SetChild(body)
+    dlg.Content.Append(scroll)
+    const buttons = sit.NewBox(sit.Orientation.Horizontal, 8)
+    buttons.SetHalign(sit.Align.End)
+    buttons.SetMarginEnd(18)
+    buttons.SetMarginBottom(18)
+    if actionValue == i18n.Tr("Close") {
+        buttons.Append(dlg.AddCancelButton(i18n.Tr("Close")))
+    } else {
+        buttons.Append(dlg.AddCancelButton(i18n.Tr("Cancel")))
+        const ok = sit.NewButtonWithLabel(actionValue)
+        ok.AddCssClass("suggested-action")
+        const done2 = done.Clone()
+        discard ok.OnClicked(fn() void capture($done2, dlg) {
+            done2.Call()
+            dlg.CloseDialog()
+        })
+        buttons.Append(ok)
+    }
+    dlg.Content.Append(buttons)
+    return dlg
+}
+
+fn FormsConfirm(parent sit.Window, title String, body String, actionValue String, done Done, destructive bool) void {
+    const dlg = sinty.NewConfirmDialog(parent, title, "", body, actionValue, sinty.ConfirmActionStyle.Destructive if destructive else sinty.ConfirmActionStyle.Suggested)
+    dlg.Dialog.Window.SetTransientFor(parent)
+    const done2 = done.Clone()
+    discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($done2) {
+        if r.Same(sinty.ConfirmResponse.Primary) {
+            done2.Call()
+        }
+    })
+    dlg.Present()
+}
+
+fn FormsMessage(parent sit.Window, title String, body String) void {
+    const dlg = sinty.NewMessageDialog(parent, title, "", body, "")
+    dlg.Dialog.Window.SetTransientFor(parent)
+    dlg.Present()
+}
+
+fn FormsSpin(g sinty.PreferencesGroup, title String, min f64, max f64, step f64, valueValue f64, digits i32, subtitle Option<String>) sit.SpinButton {
+    const unit = !subtitle.IsNone() && FormsIsUnit(cells.OrEmpty(subtitle))
+    const percent = !subtitle.IsNone() && cells.IsText(subtitle, i18n.Tr("percent"))
+    const row = sinty.NewSpinRow(title + " (%)" if percent else strings.Copy(title), cells.OrEmpty(.None if unit || percent else cells.CopyOption(subtitle)), min, max, step, valueValue)
+    row.Spin.SetDigits(values.UintOfI32(digits))
+    row.Spin.SetValue(valueValue)
+    row.Spin.SetWidthChars(6)
+    if unit && g.Description() == "" {
+        g.SetDescription(i18n.Fill1(i18n.Tr("Lengths in %s"), cells.OrEmpty(subtitle)))
+    }
+    g.AddRow(row.AsWidget())
+    return row.Spin
+}
+
+fn FormsIsUnit(s String) bool {
+    for u in cells.TextsOf(["px", "pt", "mm", "cm", "in"]).Items() {
+        if s == UnitsLabel(u) return true
+    }
+    return false
+}
+
+fn FormsEntry(g sinty.PreferencesGroup, title String, valueValue String) sit.Entry {
+    const row = NewFieldRow(title)
+    row.base().SetText(valueValue)
+    g.AddRow(row.base().AsWidget())
+    return row.Field()
+}
+
+fn FormsToggle(g sinty.PreferencesGroup, title String, valueValue bool, subtitle Option<String>) sit.Switch {
+    const row = sinty.NewSwitchRow(title, cells.OrEmpty(subtitle), valueValue)
+    g.AddRow(row.AsWidget())
+    return row.Switch
+}
+
+fn FormsChoice(g sinty.PreferencesGroup, title String, labels cells.List<String>, selected i32) sinty.ChoiceButton {
+    const d = sinty.NewChoiceButtonFromStrings(PlainTexts(labels))
+    d.SetSelected(values.UintOfI32(numeric.ClampInt(selected, 0, labels.Size() - 1)))
+    const row = sinty.NewSelectionRow(title, PlainTexts(labels), labels.At(values.IntOfU32(d.Selected())))
+    const items = labels.Copy()
+    const items2 = items.Clone()
+    discard row.OnSelected(fn(item String) void capture($items2, row, d) {
+        for i in range(0, items2.Size(), 1) {
+            if strings.Equal(items2.At(i), item) {
+                row.Expander.SetExpanded(false)
+                if d.Selected() != values.UintOfI32(i) {
+                    d.SetSelected(values.UintOfI32(i))
+                }
+                return
+            }
+        }
+    })
+    const items3 = items.Clone()
+    discard d.OnSelected(fn(chosen u32) void capture($items3, row) {
+        if chosen < values.UintOfI32(items3.Size()) {
+            row.SetCurrentValue(items3.At(values.IntOfU32(chosen)))
+        }
+    })
+    g.AddRow(row.AsWidget())
+    return d
+}
+
+fn FormsColor(g sinty.PreferencesGroup, title String, ink Ink) sinty.ColorPickerButton {
+    const row = sinty.NewActionRow(title, "")
+    const b = sinty.NewColorPickerButton(FormsRgba(ink))
+    b.Button.SetValign(sit.Align.Center)
+    row.AddSuffix(b.Button)
+    g.AddRow(row.AsWidget())
+    return b
+}
+
+fn FormsInkOf(c sit.Rgba) Ink {
+    return NewInkRgb(c.Red, c.Green, c.Blue)
+}
+
+fn FormsRgba(ink Ink) sit.Rgba {
+    sit.Rgba { Red = values.Single(ink.R()) Green = values.Single(ink.G()) Blue = values.Single(ink.B()) Alpha = 1.0 }
+}
+
+fn FormsIconButton(icon String, tooltip String, actionValue Done) sit.Button {
+    const b = sit.NewButtonFromIconName(icon)
+    b.SetTooltipText(tooltip)
+    b.AddCssClass("flat")
+    b.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(tooltip))
+    const actionValue2 = actionValue.Clone()
+    discard b.OnClicked(fn() void capture($actionValue2) {
+        actionValue2.Call()
+    })
+    return b
+}
+
+fn FormsPill(label String, actionValue Done) sit.Button {
+    const b = sit.NewButtonWithLabel(label)
+    b.SetValign(sit.Align.Center)
+    const actionValue2 = actionValue.Clone()
+    discard b.OnClicked(fn() void capture($actionValue2) {
+        actionValue2.Call()
+    })
+    return b
+}
+
+fn FormsHeaderButton(g sinty.PreferencesGroup, label String, actionValue Done) sit.Button {
+    const b = FormsPill(label, actionValue)
+    g.AddHeaderSuffix(b)
+    return b
+}
+
+fn FormsMenuPill(label String, fill MenuFill) sit.Button {
+    const b = sit.NewButton()
+    const box = sit.NewBox(sit.Orientation.Horizontal, 4)
+    box.Append(sit.NewLabel(label))
+    const arrow = sit.NewImageFromIconName("pan-down-symbolic")
+    arrow.SetPixelSize(12)
+    box.Append(arrow)
+    b.SetChild(box)
+    b.SetValign(sit.Align.Center)
+    const fill2 = fill.Clone()
+    discard b.OnClicked(fn() void capture(b, $fill2) {
+        FormsPopup(b.AsWidget(), fill2)
+    })
+    return b
+}
+
+fn FormsHeaderMenu(g sinty.PreferencesGroup, label String, fill MenuFill) sit.Button {
+    const b = FormsMenuPill(label, fill)
+    g.AddHeaderSuffix(b)
+    return b
+}
+
+fn FormsMenuRow(g sinty.PreferencesGroup, title String, subtitle Option<String>, label String, fill MenuFill) sinty.ActionRow {
+    const row = sinty.NewActionRow(title, cells.OrEmpty(subtitle))
+    row.AddSuffix(FormsMenuPill(label, fill))
+    g.AddRow(row.AsWidget())
+    return row
+}
+
+fn FormsPopup(anchor sit.WidgetRef, fill MenuFill) void {
+    const menu = sinty.NewContextMenu(anchor)
+    fill.Call(menu)
+    discard menu.Popover.OnClosed(fn() void capture(menu) {
+        discard sit.AddIdle(200, fn() bool capture(menu) {
+            if !menu.Popover.GetParent().IsNone() {
+                menu.Popover.Unparent()
+            }
+            return false
+        })
+    })
+    menu.Popup()
+}
+
+fn FormsAction(g sinty.PreferencesGroup, title String, subtitle Option<String>, label String, actionValue Done) sinty.ActionRow {
+    const row = sinty.NewActionRow(title, cells.OrEmpty(subtitle))
+    row.AddSuffix(FormsPill(label, actionValue))
+    g.AddRow(row.AsWidget())
+    return row
+}
+
+fn FormsFlatIcon(icon String, tooltip String, actionValue Done) sit.Button {
+    const b = FormsIconButton(icon, tooltip, actionValue)
+    b.SetValign(sit.Align.Center)
+    return b
+}
+
+fn FormsTextButton(label String, actionValue Done) sit.Button {
+    const b = sit.NewButtonWithLabel(label)
+    const actionValue2 = actionValue.Clone()
+    discard b.OnClicked(fn() void capture($actionValue2) {
+        actionValue2.Call()
+    })
+    return b
+}
+
+fn FormsEmpty(title String, description String) sit.WidgetRef {
+    const page = sinty.NewStatusPage("", "", "")
+    page.SetIconName("dev.sinty.vector")
+    page.SetTitle(title)
+    page.SetDescription(description)
+    page.Root.SetVexpand(true)
+    return page.AsWidget()
+}
+
+fn FormsHint(text String) sit.Label {
+    const l = sit.NewLabel(text)
+    l.AddCssClass("dim-label")
+    l.SetWrap(true)
+    l.SetXalign(0.0)
+    return l
+}
+
+/// Turns the answer of a file dialog into a file; the null file means that the person cancelled.
+fn chosenFile($outcome Result<String, sit.DialogError>) Result<platform.File, values.Fault> {
+    match outcome {
+        Ok(uri): .Ok(platform.FileForUri(uri))
+        Err(problem): {
+            if problem == sit.DialogError.Dismissed return .Ok(platform.NoFile())
+            .Err(values.NewFault("GLib.IOError.FAILED", sit.DialogErrorMessage(problem)))
+        }
+    }
+}
+
+/// Shows an open dialog and pauses until the answer.
+fn FormsOpenFile(parent sit.Window, dialog sit.FileDialog) Result<platform.File, values.Fault> {
+    fibers.Await<Result<platform.File, values.Fault>>(fn(answer fibers.Answer<Result<platform.File, values.Fault>>) void capture(dialog, parent) {
+        const reply = answer.Clone()
+        dialog.OpenAsync(.Some(parent), .None, fn(asked sit.FileDialog, $result sit.FileDialogResult) void capture($reply) {
+            reply.Give(chosenFile(asked.OpenFinish($result)))
+        })
+    })
+}
+
+/// Shows a save dialog and pauses until the answer.
+fn FormsSaveFile(parent sit.Window, dialog sit.FileDialog) Result<platform.File, values.Fault> {
+    fibers.Await<Result<platform.File, values.Fault>>(fn(answer fibers.Answer<Result<platform.File, values.Fault>>) void capture(dialog, parent) {
+        const reply = answer.Clone()
+        dialog.SaveAsync(.Some(parent), .None, fn(asked sit.FileDialog, $result sit.FileDialogResult) void capture($reply) {
+            reply.Give(chosenFile(asked.SaveFinish($result)))
+        })
+    })
+}
+
+/// Shows a folder dialog and pauses until the answer.
+fn FormsSelectFolder(parent sit.Window, dialog sit.FileDialog) Result<platform.File, values.Fault> {
+    fibers.Await<Result<platform.File, values.Fault>>(fn(answer fibers.Answer<Result<platform.File, values.Fault>>) void capture(dialog, parent) {
+        const reply = answer.Clone()
+        dialog.SelectFolderAsync(.Some(parent), .None, fn(asked sit.FileDialog, $result sit.FileDialogResult) void capture($reply) {
+            reply.Give(chosenFile(asked.SelectFolderFinish($result)))
+        })
+    })
+}
+
+/// Returns the lines of a shared list as the texts the widgets take.
+fn PlainTexts(lines cells.List<String>) texts.List {
+    var all = texts.NewList()
+    for line in lines.Items() { all.Append(line) }
+    all
+}

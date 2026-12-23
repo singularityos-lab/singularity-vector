@@ -1,0 +1,316 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.pdfengine
+import sinty.shapes
+import sinty.values
+import std.format
+import std.text as strings
+
+
+fn temporary(name String) String {
+    return values.JoinPath([values.TemporaryDirectory(), "vector-io-" + name])
+}
+
+fn check(ok bool, what String) void {
+    if !ok { panic("FAIL " + what) }
+}
+
+fn rich() VectorDocument {
+    const d = VectorDocumentBlank(400.0, 300.0)
+    d.AddArtboard(NewArtboard("Second", 460.0, 0.0, 200.0, 200.0))
+    const l = d.ActiveLayer()
+    const r = NewPathNode()
+    r.base.SetName("Card")
+    r.SetLive(NewLiveShape())
+    r.Live().SetKind("rectangle")
+    r.Live().SetCx(120.0)
+    r.Live().SetCy(100.0)
+    r.Live().SetW(160.0)
+    r.Live().SetH(100.0)
+    r.Live().SetRadius(12.0)
+    r.RebuildLive()
+    const fill = NewPaint()
+    fill.SetKind(PaintKind.Linear)
+    fill.SetGradient(NewGradientTwo(InkHex("#ff0000"), InkHex("#0000ff")))
+    TransformsFitGradient(fill, r.GeometricBounds(), 0.0)
+    r.base.Appearance().Add(NewPaintLayerFill(fill))
+    const stroke = NewPaintLayerLine(NewPaintHex("#000000"), 3.0)
+    stroke.SetDashes(cells.RealsOf([6.0, 3.0]))
+    r.base.Appearance().Add(stroke.Clone())
+    r.base.Effects().Add(NewEffect("drop-shadow").ApplyNum("dx", 4.0).ApplyNum("dy", 4.0).ApplyNum("blur", 4.0).ApplyNum("opacity", 0.5).ApplyStr("color", "#000000"))
+    l.Add(r.base, -1)
+    const c = NewPathNodeWithPath(shapes.NewPathDataEllipse(300.0, 150.0, 50.0, 50.0))
+    c.base.SetName("Dot")
+    c.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#00aa00")))
+    c.base.SetOpacity(0.5)
+    c.base.SetBlend(BlendMode.Multiply)
+    l.Add(c.base, -1)
+    const clip = NewGroupNode()
+    clip.SetClip(true)
+    clip.Add(NewPathNodeWithPath(shapes.NewPathDataRect(40.0, 180.0, 60.0, 60.0)).base, -1)
+    const big = NewPathNodeWithPath(shapes.NewPathDataEllipse(70.0, 210.0, 50.0, 50.0))
+    big.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#ff8800")))
+    clip.Add(big.base, -1)
+    l.Add(clip.base, -1)
+    const t = NewTextNode()
+    t.SetText("Hello SVG")
+    t.Style().SetSize(20.0)
+    t.SetMatrix(TransformsTranslate(200.0, 260.0))
+    t.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#222222")))
+    l.Add(t.base, -1)
+    const sym = NewSymbolDef()
+    sym.SetIdValue("sym1")
+    sym.SetName("Badge")
+    const sp = NewPathNodeWithPath(shapes.NewPathDataRect(0.0, 0.0, 20.0, 20.0))
+    sp.base.Appearance().Add(NewPaintLayerFill(NewPaintHex("#123456")))
+    sym.Art().Add(sp.base, -1)
+    d.Symbols().Add(sym.Clone())
+    const inst = NewSymbolNode()
+    inst.SetSymbol("sym1")
+    inst.SetMatrix(TransformsTranslate(500.0, 50.0))
+    l.Add(inst.base, -1)
+    const spot = NewInkCmyk(0.0, 0.8, 1.0, 0.0)
+    spot.SetSpot("Brand Orange")
+    const sn = NewPathNodeWithPath(shapes.NewPathDataRect(500.0, 120.0, 60.0, 40.0))
+    sn.base.Appearance().Add(NewPaintLayerFill(NewPaintSolid(spot)))
+    const over = NewPaintHex("#00ffff")
+    over.SetOverprint(true)
+    const on = NewPathNodeWithPath(shapes.NewPathDataRect(530.0, 140.0, 60.0, 40.0))
+    on.base.Appearance().Add(NewPaintLayerFill(over))
+    l.Add(sn.base, -1)
+    l.Add(on.base, -1)
+    d.EnsureIds()
+    return d
+}
+
+test "native svg" {
+    const d = rich()
+    const path = temporary("native.svg")
+    const done = FormatsSaveNative(d, path, 3) else fault { panic(fault.Message) }
+    discard done
+    const got = FormatsOpen(path) else fault { panic(fault.Message) }
+    const back = got.Clone()
+    check(back.Artboards().Size() == 2, "artboards kept")
+    check(back.Symbols().Size() == 1, "symbols kept")
+    const card = back.Layers().At(0).Children().At(0).AsPathNode()
+    check(!card.IsNull() && !card.Live().IsNull() && card.Live().Radius() == 12.0, "live shape kept")
+    check(card.base.Effects().Size() == 1 && card.base.Appearance().At(1).Dashes().Size() == 2, "effects and dashes kept")
+    check(back.Layers().At(0).Children().At(1).Blend() == BlendMode.Multiply, "blend kept")
+    var text Option<String> = .None
+    const got2 = values.ReadFile(path) else fault { panic(fault.Message) }
+    text = .Some(got2.Text())
+    check(strings.Contains(cells.OrEmpty(text), "<linearGradient") && strings.Contains(cells.OrEmpty(text), "mix-blend-mode:multiply") && strings.Contains(cells.OrEmpty(text), "<clipPath") && strings.Contains(cells.OrEmpty(text), "<symbol") && strings.Contains(cells.OrEmpty(text), "<filter"), "plain svg content")
+    text = .Some(values.Replaced(cells.OrEmpty(text), "Hello SVG", "Hello Edit"))
+    const done2 = values.WriteFile(path, values.OctetsOfText(cells.OrEmpty(text))) else fault { panic(fault.Message) }
+    discard done2
+    const got3 = FormatsOpen(path) else fault { panic(fault.Message) }
+    const edited = got3.Clone()
+    var found = false
+    for n in edited.AllNodes().Items() {
+        const t = n.AsTextNode()
+        if !t.IsNull() && strings.Contains(t.Text(), "Hello Edit") {
+            found = true
+        }
+    }
+    check(found, "external edit imported")
+    const z = temporary("native.svgz")
+    const done3 = FormatsSaveNative(d, z, 3) else fault { panic(fault.Message) }
+    discard done3
+    const got4 = FormatsOpen(z) else fault { panic(fault.Message) }
+    const zb = got4.Clone()
+    check(zb.Symbols().Size() == 1, "svgz roundtrip")
+}
+
+test "group transforms" {
+    const m = SvgReaderTransform(.Some("matrix(1 0 0 1 40 30)"))
+    check(m.X0 == 40.0 && m.Y0 == 30.0, "matrix translation " + values.General(m.X0, 6) + " " + values.General(m.Y0, 6))
+    const t = SvgReaderTransform(.Some("translate(12, 7) scale(2)"))
+    check(t.X0 == 12.0 && t.Y0 == 7.0 && t.Xx == 2.0, "translate then scale")
+    const svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"300\"><g id=\"s1\"><g transform=\"matrix(1 0 0 1 40 30)\"><path d=\"M0 0 L100 0 L100 50 Z\"/></g></g><g id=\"s2\"><g transform=\"matrix(1 0 0 1 200 150)\"><path d=\"M0 0 L60 0 L60 40 Z\"/></g></g></svg>"
+    const got = SvgReaderParse(svg, .None) else fault { panic(fault.Message) }
+    const d = got.Clone()
+    const kids = d.Layers().At(0).Children()
+    check(kids.Size() == 2, "two shapes")
+    const a = kids.At(0).VisualBounds()
+    const b = kids.At(1).VisualBounds()
+    check(numeric.Abs(a.X - 40.0) < 0.01 && numeric.Abs(a.Y - 30.0) < 0.01, "first shape at " + values.General(a.X, 6) + " " + values.General(a.Y, 6))
+    check(numeric.Abs(b.X - 200.0) < 0.01 && numeric.Abs(b.Y - 150.0) < 0.01, "second shape at " + values.General(b.X, 6) + " " + values.General(b.Y, 6))
+}
+
+test "foreign svg" {
+    const svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\" width=\"200mm\" height=\"100mm\" viewBox=\"0 0 200 100\">\n<style>.a{fill:#ff0000;stroke:blue;stroke-width:2}</style>\n<defs><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"red\"/><stop offset=\"1\" stop-color=\"rgb(0,0,255)\"/></linearGradient>\n<clipPath id=\"c\"><circle cx=\"150\" cy=\"50\" r=\"30\"/></clipPath><symbol id=\"s\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\" fill=\"green\"/></symbol></defs>\n<g transform=\"translate(10 10)\"><rect class=\"a\" x=\"0\" y=\"0\" width=\"50\" height=\"30\"/><path d=\"M0 50 C 20 0 40 100 60 50\" fill=\"none\" stroke=\"#000\"/></g>\n<rect x=\"100\" y=\"20\" width=\"100\" height=\"60\" fill=\"url(#g)\" clip-path=\"url(#c)\"/>\n<use xlink:href=\"#s\" x=\"5\" y=\"70\" width=\"20\" height=\"20\"/>\n<text x=\"10\" y=\"95\" font-family=\"Serif\" font-size=\"8\">Imported</text>\n</svg>"
+    const got = SvgReaderParse(svg, .None) else fault { panic(fault.Message) }
+    const d = got.Clone()
+    const a = d.Artboards().At(0)
+    check(numeric.Abs(a.W() - f64.From(200 * 96) / 25.4) < 0.5, "mm width")
+    var paths = 0
+    var clips = 0
+    var syms = 0
+    var textsValue = 0
+    var grads = 0
+    for n in d.AllNodes().Items() {
+        if n.IsPathNode() {
+            paths += 1
+        }
+        const g = n.AsGroupNode()
+        if !g.IsNull() && g.Clip() {
+            clips += 1
+        }
+        if n.IsSymbolNode() {
+            syms += 1
+        }
+        if n.IsTextNode() {
+            textsValue += 1
+        }
+        const f = n.FirstFill()
+        if !f.IsNull() && f.Paint().Kind() == PaintKind.Linear {
+            grads += 1
+        }
+    }
+    check(paths >= 3 && clips == 1 && syms == 1 && textsValue == 1 && grads == 1, "foreign svg structure " + format.I32(paths) + " " + format.I32(clips) + " " + format.I32(syms) + " " + format.I32(textsValue) + " " + format.I32(grads))
+    var first = NoVectorNode()
+    for n2 in d.AllNodes().Items() {
+        if first.IsNull() && n2.IsPathNode() {
+            first = n2.Clone()
+        }
+    }
+    const f = first.FirstFill()
+    check(!f.IsNull() && f.Paint().Color().ToHex() == "#ff0000", "css class fill")
+}
+
+test "pdf" {
+    const d = rich()
+    const path = temporary("out.pdf")
+    const o = NewPdfOptions()
+    const got = ExportSavePdf(d, path, o) else fault { panic(fault.Message) }
+    var data = values.NoOctets()
+    const got2 = values.ReadFile(path) else fault { panic(fault.Message) }
+    data = got2.Clone()
+    const got3 = pdfengine.DocumentOpenBytes(data, "") else fault { panic(fault.Message) }
+    const pdfValue = got3.Clone()
+    check(pdfValue.PageCount() == 2, "two pages")
+    const res = pdfValue.PageResources(1, false)
+    const spaces = pdfValue.Lookup(res, "ColorSpace")
+    var separation = false
+    if spaces.IsDict() {
+        for k in spaces.Dict().Keys().Items() {
+            const cs = pdfValue.Resolve(spaces.Get(k))
+            if cs.IsArray() && pdfValue.Resolve(cs.At(0)).IsName(.Some("Separation")) {
+                separation = true
+            }
+        }
+    }
+    check(separation, "spot color as separation")
+    const states = pdfValue.Lookup(res, "ExtGState")
+    check(states.IsDict() && !states.Get("GSop").IsNull(), "overprint state")
+    const ai = temporary("out.ai")
+    const done = values.WriteFile(ai, data) else fault { panic(fault.Message) }
+    discard done
+    const got4 = FormatsOpen(ai) else fault { panic(fault.Message) }
+    const aidoc = got4.Clone()
+    check(aidoc.Artboards().Size() == 2, "ai via pdf")
+    const got5 = PdfImportLoad(path) else fault { panic(fault.Message) }
+    const back = got5.Clone()
+    check(back.Artboards().Size() == 2, "pdf import pages")
+    var filled = 0
+    for n in back.AllNodes().Items() {
+        if n.IsPathNode() && !n.FirstFill().IsNull() {
+            filled += 1
+        }
+    }
+    check(filled >= 4, "pdf import paths " + format.I32(filled))
+    const x4 = temporary("x4.pdf")
+    o.SetStandard("PDF/X-4")
+    const got6 = ExportSavePdf(d, x4, o) else fault { panic(fault.Message) }
+    const got7 = values.ReadFile(x4) else fault { panic(fault.Message) }
+    data = got7.Clone()
+    const got8 = pdfengine.DocumentOpenBytes(data, "") else fault { panic(fault.Message) }
+    const xp = got8.Clone()
+    check(!xp.Catalog().Get("OutputIntents").IsNull(), "pdfx output intent")
+    check(!xp.Page(0).Get("TrimBox").IsNull(), "trim box")
+}
+
+test "raster" {
+    const d = rich()
+    const png = temporary("a.png")
+    const done = ExportSaveRaster(d, png, d.Artboards().At(0).Rect(), 2.0, "png", true, cells.NullList<VectorNode>(), 92, false, true) else fault { panic(fault.Message) }
+    discard done
+    const got = drawing.OpenPicture(png) else fault { panic(fault.Message) }
+    const p = got.Clone()
+    check(p.Width() == 800 && p.Height() == 600, "png 2x")
+    const jpg = temporary("a.jpg")
+    const done2 = ExportSaveRaster(d, jpg, d.Artboards().At(0).Rect(), 1.0, "jpeg", false, cells.NullList<VectorNode>(), 92, false, true) else fault { panic(fault.Message) }
+    discard done2
+    const got2 = drawing.OpenPicture(jpg) else fault { panic(fault.Message) }
+    check(got2.Width() == 400, "jpeg")
+    const webp = temporary("a.webp")
+    const done3 = ExportSaveRaster(d, webp, d.Artboards().At(0).Rect(), 1.0, "webp", true, cells.NullList<VectorNode>(), 92, false, true) else fault { panic(fault.Message) }
+    discard done3
+    const got3 = drawing.OpenPicture(webp) else fault { panic(fault.Message) }
+    check(got3.Width() == 400, "webp")
+    const tif = temporary("a.tif")
+    const done4 = ExportSaveRaster(d, tif, d.Artboards().At(0).Rect(), 1.0, "tiff", true, cells.NullList<VectorNode>(), 92, false, true) else fault { panic(fault.Message) }
+    discard done4
+    const tiff = values.ReadFile(tif) else fault { panic(fault.Message) }
+    check(i32.From(tiff.At(0)) == 73 && i32.From(tiff.At(1)) == 73, "tiff")
+    const cmyk = temporary("cmyk.tif")
+    const done5 = ExportSaveRaster(d, cmyk, d.Artboards().At(0).Rect(), 1.0, "tiff", false, cells.NullList<VectorNode>(), 90, true, true) else fault { panic(fault.Message) }
+    discard done5
+    var data = values.NoOctets()
+    const got5 = values.ReadFile(cmyk) else fault { panic(fault.Message) }
+    data = got5.Clone()
+    check(data.Size() > 1000 && i32.From(data.At(0)) == 73 && i32.From(data.At(1)) == 73, "cmyk tiff written")
+}
+
+test "eps" {
+    const d = VectorDocumentBlank(300.0, 200.0)
+    for colValue in cells.TextsOf(["#ff0000", "#00ff00", "#0000ff"]).Items() {
+        const pn = NewPathNodeWithPath(shapes.NewPathDataEllipse(f64.From(50 + d.ActiveLayer().Children().Size() * 80), 100.0, 30.0, 30.0))
+        pn.base.Appearance().Add(NewPaintLayerFill(NewPaintHex(colValue)))
+        d.ActiveLayer().Add(pn.base, -1)
+    }
+    const eps = temporary("a.eps")
+    const done = ExportSaveEps(d, eps, 0) else fault { panic(fault.Message) }
+    discard done
+    const got = PdfImportLoadPostscript(eps) else fault { panic(fault.Message) }
+    const back = got.Clone()
+    var filled = 0
+    for n in back.AllNodes().Items() {
+        if n.IsPathNode() && !n.FirstFill().IsNull() {
+            filled += 1
+        }
+    }
+    check(filled >= 3, "eps paths " + format.I32(filled))
+}
+
+test "dxf and odg" {
+    const d = rich()
+    const dxf = temporary("a.dxf")
+    const done = DxfWrite(d, dxf, d.Artboards().At(0).Rect()) else fault { panic(fault.Message) }
+    discard done
+    const got = DxfRead(dxf) else fault { panic(fault.Message) }
+    const back = got.Clone()
+    var paths = 0
+    for n in back.AllNodes().Items() {
+        if n.IsPathNode() {
+            paths += 1
+        }
+    }
+    check(paths >= 3, "dxf paths " + format.I32(paths))
+    const odg = temporary("a.odg")
+    const done2 = DrawExchangeExportOdg(d, odg, -1) else fault { panic(fault.Message) }
+    discard done2
+    const got2 = FormatsOpen(odg) else fault { panic(fault.Message) }
+    const od = got2.Clone()
+    check(od.Artboards().Size() == 2, "odg pages")
+    var items = 0
+    for n2 in od.AllNodes().Items() {
+        if !n2.IsGroupNode() {
+            items += 1
+        }
+    }
+    check(items >= 4, "odg items " + format.I32(items))
+}

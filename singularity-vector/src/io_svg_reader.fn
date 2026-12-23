@@ -1,0 +1,1658 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.values
+import sinty.xmldoc
+import sit
+import std.format
+import std.text as strings
+
+struct svgStyleData {
+    fill String
+    stroke String
+    strokeWidth f64
+    fillOpacity f64
+    strokeOpacity f64
+    linecap String
+    linejoin String
+    miter f64
+    dasharray String
+    dashoffset f64
+    fillRule String
+    fontFamily String
+    fontSize f64
+    fontWeight String
+    fontStyle String
+    textAnchor String
+    letterSpacing f64
+    textDecoration String
+    color String
+    display bool
+    visible bool
+}
+
+struct SvgStyle implements cells.Handle<SvgStyle> {
+    cell cells.Cell<svgStyleData>
+
+    fn Clone(self) SvgStyle { SvgStyle { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgStyle) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Fill(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.fill) }) }
+
+    fn SetFill(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.fill = strings.Copy(value) }) }
+
+    fn Stroke(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.stroke) }) }
+
+    fn SetStroke(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.stroke = strings.Copy(value) }) }
+
+    fn StrokeWidth(self) f64 { cells.Read(self.cell, fn(data svgStyleData) f64 { data.strokeWidth }) }
+
+    fn SetStrokeWidth(self, value f64) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.strokeWidth = value }) }
+
+    fn FillOpacity(self) f64 { cells.Read(self.cell, fn(data svgStyleData) f64 { data.fillOpacity }) }
+
+    fn SetFillOpacity(self, value f64) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.fillOpacity = value }) }
+
+    fn StrokeOpacity(self) f64 { cells.Read(self.cell, fn(data svgStyleData) f64 { data.strokeOpacity }) }
+
+    fn SetStrokeOpacity(self, value f64) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.strokeOpacity = value }) }
+
+    fn Linecap(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.linecap) }) }
+
+    fn SetLinecap(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.linecap = strings.Copy(value) }) }
+
+    fn Linejoin(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.linejoin) }) }
+
+    fn SetLinejoin(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.linejoin = strings.Copy(value) }) }
+
+    fn Miter(self) f64 { cells.Read(self.cell, fn(data svgStyleData) f64 { data.miter }) }
+
+    fn SetMiter(self, value f64) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.miter = value }) }
+
+    fn Dasharray(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.dasharray) }) }
+
+    fn SetDasharray(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.dasharray = strings.Copy(value) }) }
+
+    fn Dashoffset(self) f64 { cells.Read(self.cell, fn(data svgStyleData) f64 { data.dashoffset }) }
+
+    fn SetDashoffset(self, value f64) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.dashoffset = value }) }
+
+    fn FillRule(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.fillRule) }) }
+
+    fn SetFillRule(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.fillRule = strings.Copy(value) }) }
+
+    fn FontFamily(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.fontFamily) }) }
+
+    fn SetFontFamily(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.fontFamily = strings.Copy(value) }) }
+
+    fn FontSize(self) f64 { cells.Read(self.cell, fn(data svgStyleData) f64 { data.fontSize }) }
+
+    fn SetFontSize(self, value f64) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.fontSize = value }) }
+
+    fn FontWeight(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.fontWeight) }) }
+
+    fn SetFontWeight(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.fontWeight = strings.Copy(value) }) }
+
+    fn FontStyle(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.fontStyle) }) }
+
+    fn SetFontStyle(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.fontStyle = strings.Copy(value) }) }
+
+    fn TextAnchor(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.textAnchor) }) }
+
+    fn SetTextAnchor(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.textAnchor = strings.Copy(value) }) }
+
+    fn LetterSpacing(self) f64 { cells.Read(self.cell, fn(data svgStyleData) f64 { data.letterSpacing }) }
+
+    fn SetLetterSpacing(self, value f64) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.letterSpacing = value }) }
+
+    fn TextDecoration(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.textDecoration) }) }
+
+    fn SetTextDecoration(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.textDecoration = strings.Copy(value) }) }
+
+    fn Color(self) String { cells.Read(self.cell, fn(data svgStyleData) String { strings.Copy(data.color) }) }
+
+    fn SetColor(self, value String) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.color = strings.Copy(value) }) }
+
+    fn Display(self) bool { cells.Read(self.cell, fn(data svgStyleData) bool { data.display }) }
+
+    fn SetDisplay(self, value bool) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.display = value }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data svgStyleData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data svgStyleData) void capture(value) { data.visible = value }) }
+
+    fn Copy(self) SvgStyle {
+        const s = NewSvgStyle()
+        s.SetFill(self.Fill())
+        s.SetStroke(self.Stroke())
+        s.SetStrokeWidth(self.StrokeWidth())
+        s.SetFillOpacity(self.FillOpacity())
+        s.SetStrokeOpacity(self.StrokeOpacity())
+        s.SetLinecap(self.Linecap())
+        s.SetLinejoin(self.Linejoin())
+        s.SetMiter(self.Miter())
+        s.SetDasharray(self.Dasharray())
+        s.SetDashoffset(self.Dashoffset())
+        s.SetFillRule(self.FillRule())
+        s.SetFontFamily(self.FontFamily())
+        s.SetFontSize(self.FontSize())
+        s.SetFontWeight(self.FontWeight())
+        s.SetFontStyle(self.FontStyle())
+        s.SetTextAnchor(self.TextAnchor())
+        s.SetLetterSpacing(self.LetterSpacing())
+        s.SetTextDecoration(self.TextDecoration())
+        s.SetColor(self.Color())
+        s.SetVisible(self.Visible())
+        return s
+    }
+}
+
+fn NoSvgStyle() SvgStyle { SvgStyle { cell = cells.NullCell<svgStyleData>() } }
+
+fn svgStyleFields() svgStyleData {
+
+    svgStyleData {
+        fill = "#000000"
+        stroke = "none"
+        strokeWidth = 1.0
+        fillOpacity = 1.0
+        strokeOpacity = 1.0
+        linecap = "butt"
+        linejoin = "miter"
+        miter = 4.0
+        dasharray = "none"
+        dashoffset = 0.0
+        fillRule = "nonzero"
+        fontFamily = "Sans"
+        fontSize = 16.0
+        fontWeight = "normal"
+        fontStyle = "normal"
+        textAnchor = "start"
+        letterSpacing = 0.0
+        textDecoration = "none"
+        color = "#000000"
+        display = true
+        visible = true
+    }
+}
+
+fn freshSvgStyle() SvgStyle {
+
+    SvgStyle { cell = cells.NewCell(svgStyleFields()) }
+}
+
+fn NewSvgStyle() SvgStyle {
+    const made = freshSvgStyle()
+    made
+}
+
+struct cssRuleData {
+    selector String
+    props cells.Map<String, String>
+}
+
+struct CssRule implements cells.Handle<CssRule> {
+    cell cells.Cell<cssRuleData>
+
+    fn Clone(self) CssRule { CssRule { cell = self.cell.Clone() } }
+
+    fn Same(self, other CssRule) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Selector(self) String { cells.Read(self.cell, fn(data cssRuleData) String { strings.Copy(data.selector) }) }
+
+    fn SetSelector(self, value String) void { self.cell.Edit(fn(&data cssRuleData) void capture(value) { data.selector = strings.Copy(value) }) }
+
+    fn Props(self) cells.Map<String, String> { cells.Read(self.cell, fn(data cssRuleData) cells.Map<String, String> { data.props.Clone() }) }
+
+    fn SetProps(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data cssRuleData) void capture(value) { data.props = value.Clone() }) }
+}
+
+fn NoCssRule() CssRule { CssRule { cell = cells.NullCell<cssRuleData>() } }
+
+fn cssRuleFields() cssRuleData {
+
+    cssRuleData {
+        selector = ""
+        props = cells.NullMap<String, String>()
+    }
+}
+
+fn freshCssRule() CssRule {
+
+    CssRule { cell = cells.NewCell(cssRuleFields()) }
+}
+
+fn NewCssRule(selector String, props cells.Map<String, String>) CssRule {
+    const made = freshCssRule()
+    made.SetSelector(strings.Copy(selector))
+    made.SetProps(props.Clone())
+    made
+}
+
+struct svgReaderData {
+    doc VectorDocument
+    ids cells.Map<String, xmldoc.Node>
+    rules cells.List<CssRule>
+    baseDir Option<String>
+    depthGuard i32
+    symbolsDone cells.Set<String>
+}
+
+struct SvgReader implements cells.Handle<SvgReader> {
+    cell cells.Cell<svgReaderData>
+
+    fn Clone(self) SvgReader { SvgReader { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgReader) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) VectorDocument { cells.Read(self.cell, fn(data svgReaderData) VectorDocument { data.doc.Clone() }) }
+
+    fn SetDoc(self, value VectorDocument) void { self.cell.Edit(fn(&data svgReaderData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Ids(self) cells.Map<String, xmldoc.Node> { cells.Read(self.cell, fn(data svgReaderData) cells.Map<String, xmldoc.Node> { data.ids.Clone() }) }
+
+    fn SetIds(self, value cells.Map<String, xmldoc.Node>) void { self.cell.Edit(fn(&data svgReaderData) void capture(value) { data.ids = value.Clone() }) }
+
+    fn Rules(self) cells.List<CssRule> { cells.Read(self.cell, fn(data svgReaderData) cells.List<CssRule> { data.rules.Clone() }) }
+
+    fn SetRules(self, value cells.List<CssRule>) void { self.cell.Edit(fn(&data svgReaderData) void capture(value) { data.rules = value.Clone() }) }
+
+    fn BaseDir(self) Option<String> { cells.Read(self.cell, fn(data svgReaderData) Option<String> { cells.CopyOption(data.baseDir) }) }
+
+    fn SetBaseDir(self, value Option<String>) void { self.cell.Edit(fn(&data svgReaderData) void capture(value) { data.baseDir = cells.CopyOption(value) }) }
+
+    fn DepthGuard(self) i32 { cells.Read(self.cell, fn(data svgReaderData) i32 { data.depthGuard }) }
+
+    fn SetDepthGuard(self, value i32) void { self.cell.Edit(fn(&data svgReaderData) void capture(value) { data.depthGuard = value }) }
+
+    fn SymbolsDone(self) cells.Set<String> { cells.Read(self.cell, fn(data svgReaderData) cells.Set<String> { data.symbolsDone.Clone() }) }
+
+    fn SetSymbolsDone(self, value cells.Set<String>) void { self.cell.Edit(fn(&data svgReaderData) void capture(value) { data.symbolsDone = value.Clone() }) }
+
+    fn Index(self, n xmldoc.Node) void {
+        var c = n.Children()
+        while !c.IsNull() {
+            if c.Kind() != xmldoc.ElementNode() {
+                c = c.Next()
+                continue
+            }
+            const id = c.Prop("id")
+            if !id.IsNone() {
+                self.Ids().Set(cells.OrEmpty(id), c)
+            }
+            if c.Name() == "style" {
+                self.ParseCss(c.Content())
+            }
+            self.Index(c)
+            c = c.Next()
+        }
+    }
+
+    fn ParseCss(self, text String) void {
+        var clean = strings.Copy(text)
+        var a = 0
+        while true {
+            a = cells.IndexOf(clean, "/*", 0)
+            if !(a >= 0) break
+            const b = cells.IndexOf(clean, "*/", a + 2)
+            clean = cells.Substring(clean, 0, a) + (cells.Substring(clean, b + 2, -1) if b >= 0 else "")
+        }
+        for block in cells.Split(clean, "}", 0).Items() {
+            const brace = cells.IndexOf(block, "{", 0)
+            if brace < 0 continue
+            const selectors = cells.Strip(cells.Substring(block, 0, brace))
+            const props = SvgReaderDeclarations(cells.Substring(block, brace + 1, -1))
+            if strings.StartsWith(selectors, "@") continue
+            for sel in cells.Split(selectors, ",", 0).Items() {
+                self.Rules().Add(NewCssRule(cells.Strip(sel), props))
+            }
+        }
+    }
+
+    fn Matches(self, sel String, n xmldoc.Node) bool {
+        const s = cells.Strip(sel)
+        if strings.Contains(s, " ") || strings.Contains(s, ">") {
+            const parts = cells.Split(values.Replaced(s, ">", " "), " ", 0)
+            var last = ""
+            for p in parts.Items() {
+                if cells.Strip(p) != "" {
+                    last = cells.Strip(p)
+                }
+            }
+            return self.Matches(last, n)
+        }
+        const id = n.Prop("id")
+        const cls = n.Prop("class")
+        if strings.StartsWith(s, "#") return !id.IsNone() && cells.IsText(id, cells.Substring(s, 1, -1))
+        var element = strings.Copy(s)
+        var klass Option<String> = .None
+        const dot = cells.IndexOf(s, ".", 0)
+        if dot >= 0 {
+            element = cells.Substring(s, 0, dot)
+            klass = .Some(cells.Substring(s, dot + 1, -1))
+        }
+        if element != "" && element != "*" && element != n.Name() return false
+        if !klass.IsNone() {
+            if cls.IsNone() return false
+            var found = false
+            for c in cells.Split(cells.OrEmpty(cls), " ", 0).Items() {
+                if cells.IsText(klass, cells.Strip(c)) {
+                    found = true
+                }
+            }
+            return found
+        }
+        return element != ""
+    }
+
+    fn PropsOf(self, n xmldoc.Node) cells.Map<String, String> {
+        const props = cells.TextTable()
+        const names = cells.TextsOf(["fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "fill-rule", "clip-rule", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "letter-spacing", "text-decoration", "color", "display", "visibility", "opacity", "mix-blend-mode", "stop-color", "stop-opacity", "isolation"])
+        for name in names.Items() {
+            const v = n.Prop(name)
+            if !v.IsNone() {
+                props.Set(strings.Copy(name), cells.Strip(cells.OrEmpty(v)))
+            }
+        }
+        for r in self.Rules().Items() {
+            if self.Matches(r.Selector(), n) {
+                const table = r.Props()
+                for key in table.Keys().Items() {
+                    const entry = table.At(key)
+                    props.Set(strings.Copy(key), strings.Copy(entry))
+                }
+            }
+        }
+        const style = n.Prop("style")
+        if !style.IsNone() {
+            const table = SvgReaderDeclarations(cells.OrEmpty(style))
+            for key in table.Keys().Items() {
+                const entry = table.At(key)
+                props.Set(strings.Copy(key), strings.Copy(entry))
+            }
+        }
+        return props
+    }
+
+    fn ApplyStyle(self, parent SvgStyle, p cells.Map<String, String>) SvgStyle {
+        const s = parent.Copy()
+        s.SetDisplay(true)
+        if p.Has("color") {
+            s.SetColor(cells.OrEmpty(p.Get("color")))
+        }
+        if p.Has("fill") {
+            s.SetFill(cells.OrEmpty(.Some(s.Color()) if cells.IsText(p.Get("fill"), "currentColor") else p.Get("fill")))
+        }
+        if p.Has("stroke") {
+            s.SetStroke(cells.OrEmpty(.Some(s.Color()) if cells.IsText(p.Get("stroke"), "currentColor") else p.Get("stroke")))
+        }
+        if p.Has("stroke-width") {
+            s.SetStrokeWidth(SvgReaderLength(p.Get("stroke-width"), 1.0, 100.0))
+        }
+        if p.Has("fill-opacity") {
+            s.SetFillOpacity(SvgReaderNumber(p.Get("fill-opacity"), 1.0))
+        }
+        if p.Has("stroke-opacity") {
+            s.SetStrokeOpacity(SvgReaderNumber(p.Get("stroke-opacity"), 1.0))
+        }
+        if p.Has("stroke-linecap") {
+            s.SetLinecap(cells.OrEmpty(p.Get("stroke-linecap")))
+        }
+        if p.Has("stroke-linejoin") {
+            s.SetLinejoin(cells.OrEmpty(p.Get("stroke-linejoin")))
+        }
+        if p.Has("stroke-miterlimit") {
+            s.SetMiter(SvgReaderNumber(p.Get("stroke-miterlimit"), 4.0))
+        }
+        if p.Has("stroke-dasharray") {
+            s.SetDasharray(cells.OrEmpty(p.Get("stroke-dasharray")))
+        }
+        if p.Has("stroke-dashoffset") {
+            s.SetDashoffset(SvgReaderLength(p.Get("stroke-dashoffset"), 0.0, 100.0))
+        }
+        if p.Has("fill-rule") {
+            s.SetFillRule(cells.OrEmpty(p.Get("fill-rule")))
+        }
+        if p.Has("font-family") {
+            s.SetFontFamily(cells.Strip(cells.Split(values.Replaced(values.Replaced(cells.OrEmpty(p.Get("font-family")), "'", ""), "\"", ""), ",", 0).At(0)))
+        }
+        if p.Has("font-size") {
+            s.SetFontSize(SvgReaderLength(p.Get("font-size"), s.FontSize(), 100.0))
+        }
+        if p.Has("font-weight") {
+            s.SetFontWeight(cells.OrEmpty(p.Get("font-weight")))
+        }
+        if p.Has("font-style") {
+            s.SetFontStyle(cells.OrEmpty(p.Get("font-style")))
+        }
+        if p.Has("text-anchor") {
+            s.SetTextAnchor(cells.OrEmpty(p.Get("text-anchor")))
+        }
+        if p.Has("letter-spacing") {
+            s.SetLetterSpacing(SvgReaderLength(p.Get("letter-spacing"), 0.0, 100.0))
+        }
+        if p.Has("text-decoration") {
+            s.SetTextDecoration(cells.OrEmpty(p.Get("text-decoration")))
+        }
+        if p.Has("display") && cells.IsText(p.Get("display"), "none") {
+            s.SetDisplay(false)
+        }
+        if p.Has("visibility") {
+            s.SetVisible(!cells.IsText(p.Get("visibility"), "hidden") && !cells.IsText(p.Get("visibility"), "collapse"))
+        }
+        return s
+    }
+
+    fn ResolveHref(self, n xmldoc.Node) xmldoc.Node {
+        var href = n.Prop("href")
+        if href.IsNone() {
+            href = n.NsProp("href", "http://www.w3.org/1999/xlink")
+        }
+        if href.IsNone() || !strings.StartsWith(cells.OrEmpty(href), "#") return xmldoc.NoNode()
+        const id = cells.Substring(cells.OrEmpty(href), 1, -1)
+        return values.ValueOr<xmldoc.Node>(self.Ids().Get(id), xmldoc.NoNode()) if self.Ids().Has(id) else xmldoc.NoNode()
+    }
+
+    fn UrlId(self, valueValue Option<String>) Option<String> {
+        if valueValue.IsNone() return .None
+        const v = cells.Strip(cells.OrEmpty(valueValue))
+        if !strings.StartsWith(v, "url(") return .None
+        const a = cells.IndexOf(v, "#", 0)
+        const b = cells.IndexOf(v, ")", 0)
+        if a < 0 || b < a return .None
+        return .Some(values.Replaced(values.Replaced(cells.Substring(v, a + 1, b - a - 1), "'", ""), "\"", ""))
+    }
+
+    fn Gattr(self, n xmldoc.Node, name String) Option<String> {
+        var guard = 0
+        var cur = n
+        while true {
+            var holds = !cur.IsNull()
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 16
+            }
+            if !holds break
+            const v = cur.Prop(name)
+            if !v.IsNone() return v
+            cur = self.ResolveHref(cur)
+        }
+        return .None
+    }
+
+    fn GradientPaint(self, id String, bbox shapes.Rect, ctm sit.Matrix) Paint {
+        if !self.Ids().Has(id) return NoPaint()
+        const g = values.ValueOr<xmldoc.Node>(self.Ids().Get(id), xmldoc.NoNode())
+        if g.Name() == "pattern" || g.Name() == "meshgradient" return NoPaint()
+        const paint = NewPaint()
+        paint.SetKind(PaintKind.Radial if g.Name() == "radialGradient" else PaintKind.Linear)
+        var stopsOwner = g
+        var guard = 0
+        while true {
+            var holds = !stopsOwner.IsNull()
+            if holds {
+                const before = guard
+                guard += 1
+                holds = before < 16
+            }
+            if !holds break
+            var has = false
+            var c = stopsOwner.Children()
+            while !c.IsNull() {
+                if c.Kind() == xmldoc.ElementNode() && c.Name() == "stop" {
+                    has = true
+                }
+                c = c.Next()
+            }
+            if has break
+            stopsOwner = self.ResolveHref(stopsOwner)
+        }
+        if !stopsOwner.IsNull() {
+            var c = stopsOwner.Children()
+            while !c.IsNull() {
+                if c.Kind() != xmldoc.ElementNode() || c.Name() != "stop" {
+                    c = c.Next()
+                    continue
+                }
+                const p = self.PropsOf(c)
+                const off = numeric.Clamp(SvgReaderNumber(c.Prop("offset"), 0.0), 0.0, 1.0)
+                const found = SvgReaderColor(p.Get("stop-color") if p.Has("stop-color") else .Some("#000000"))
+                const ink = found.Clone() if !found.IsNull() else NewInk()
+                const op = SvgReaderNumber(p.Get("stop-opacity"), 1.0) if p.Has("stop-opacity") else 1.0
+                paint.Gradient().Stops().Add(NewGradientStop(off, ink, op))
+                c = c.Next()
+            }
+        }
+        if paint.Gradient().Stops().Size() == 0 return NoPaint()
+        if paint.Gradient().Stops().Size() == 1 return NewPaintSolid(paint.Gradient().Stops().At(0).Color())
+        const bboxUnits = !cells.IsText(self.Gattr(g, "gradientUnits"), "userSpaceOnUse")
+        const gt = SvgReaderTransform(self.Gattr(g, "gradientTransform"))
+        var m = gt
+        if bboxUnits {
+            const bm = sit.NewMatrix(bbox.W, 0.0, 0.0, bbox.H, bbox.X, bbox.Y)
+            m = TransformsMultiply(gt, bm)
+        } else {
+            m = TransformsMultiply(gt, ctm)
+        }
+        const gr = paint.Gradient()
+        const spread = cells.Or(self.Gattr(g, "spreadMethod"), "pad")
+        gr.SetSpread(strings.Copy(spread))
+        if paint.Kind() == PaintKind.Linear {
+            var x1 = SvgReaderLength(self.Gattr(g, "x1"), 0.0, 1.0 if bboxUnits else 100.0)
+            var y1 = SvgReaderLength(self.Gattr(g, "y1"), 0.0, 1.0 if bboxUnits else 100.0)
+            var x2 = SvgReaderLength(self.Gattr(g, "x2"), 1.0 if bboxUnits else 100.0, 1.0 if bboxUnits else 100.0)
+            var y2 = SvgReaderLength(self.Gattr(g, "y2"), 0.0, 1.0 if bboxUnits else 100.0)
+            if bboxUnits && self.Gattr(g, "x2").IsNone() {
+                x2 = 1.0
+            }
+            const moved = m.TransformPoint(x1, y1)
+            x1 = moved[0]
+            y1 = moved[1]
+            const moved2 = m.TransformPoint(x2, y2)
+            x2 = moved2[0]
+            y2 = moved2[1]
+            gr.SetX1(x1)
+            gr.SetY1(y1)
+            gr.SetX2(x2)
+            gr.SetY2(y2)
+        } else {
+            var cx = SvgReaderLength(self.Gattr(g, "cx"), 0.5, 1.0 if bboxUnits else 100.0)
+            var cy = SvgReaderLength(self.Gattr(g, "cy"), 0.5, 1.0 if bboxUnits else 100.0)
+            const r = SvgReaderLength(self.Gattr(g, "r"), 0.5, 1.0 if bboxUnits else 100.0)
+            var fx = SvgReaderLength(self.Gattr(g, "fx"), cx, 1.0 if bboxUnits else 100.0) if !self.Gattr(g, "fx").IsNone() else cx
+            var fy = SvgReaderLength(self.Gattr(g, "fy"), cy, 1.0 if bboxUnits else 100.0) if !self.Gattr(g, "fy").IsNone() else cy
+            var ax = cx + r
+            var ay = cy
+            var bx = cx
+            var by = cy + r
+            const moved = m.TransformPoint(cx, cy)
+            cx = moved[0]
+            cy = moved[1]
+            const moved2 = m.TransformPoint(ax, ay)
+            ax = moved2[0]
+            ay = moved2[1]
+            const moved3 = m.TransformPoint(bx, by)
+            bx = moved3[0]
+            by = moved3[1]
+            const moved4 = m.TransformPoint(fx, fy)
+            fx = moved4[0]
+            fy = moved4[1]
+            const ra = numeric.Hypot(ax - cx, ay - cy)
+            const rb = numeric.Hypot(bx - cx, by - cy)
+            gr.SetX1(cx)
+            gr.SetY1(cy)
+            if ra >= rb {
+                gr.SetX2(ax)
+                gr.SetY2(ay)
+                gr.SetAspect(rb / ra if ra > 0.0 else 1.0)
+            } else {
+                gr.SetX2(bx)
+                gr.SetY2(by)
+                gr.SetAspect(ra / rb if rb > 0.0 else 1.0)
+            }
+            gr.SetFx(fx)
+            gr.SetFy(fy)
+        }
+        return paint
+    }
+
+    fn PatternPaint(self, id String, ctm sit.Matrix) Paint {
+        if !self.Ids().Has(id) return NoPaint()
+        const p = values.ValueOr<xmldoc.Node>(self.Ids().Get(id), xmldoc.NoNode())
+        if p.Name() != "pattern" return NoPaint()
+        const pid = "svgpat-" + id
+        if self.Doc().FindPattern(pid).IsNull() {
+            const def = NewPatternDef()
+            def.SetIdValue(strings.Copy(pid))
+            def.SetName(strings.Copy(id))
+            def.SetW(SvgReaderLength(self.Gattr(p, "width"), 10.0, 100.0))
+            def.SetH(SvgReaderLength(self.Gattr(p, "height"), 10.0, 100.0))
+            var content = p
+            var guard = 0
+            while true {
+                var holds = !content.IsNull() && content.Children().IsNull()
+                if holds {
+                    const before = guard
+                    guard += 1
+                    holds = before < 8
+                }
+                if !holds break
+                content = self.ResolveHref(content)
+            }
+            if !content.IsNull() {
+                const tile = NewGroupNode()
+                const vb = self.Gattr(p, "viewBox")
+                var baseM = sit.IdentityMatrix()
+                if !vb.IsNone() {
+                    const v = SvgReaderNumbers(cells.OrEmpty(vb))
+                    if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
+                        baseM.Scale(def.W() / v.At(2), def.H() / v.At(3))
+                        baseM.Translate(-v.At(0), -v.At(1))
+                    }
+                }
+                self.Children(content, tile, NewSvgStyle(), baseM)
+                tile.Add(self.InvisibleRect(def.W(), def.H()).base, 0)
+                def.SetTile(tile.Clone())
+            }
+            self.Doc().Patterns().Add(def.Clone())
+        }
+        const paint = NewPaint()
+        paint.SetKind(PaintKind.Pattern)
+        paint.SetPattern(strings.Copy(pid))
+        const pt = SvgReaderTransform(self.Gattr(p, "patternTransform"))
+        const origin = TransformsTranslate(SvgReaderLength(self.Gattr(p, "x"), 0.0, 100.0), SvgReaderLength(self.Gattr(p, "y"), 0.0, 100.0))
+        paint.SetPatternMatrix(TransformsMultiply(TransformsMultiply(origin, pt), ctm))
+        return paint
+    }
+
+    fn InvisibleRect(self, w f64, h f64) PathNode {
+        const r = NewPathNodeWithPath(shapes.NewPathDataRect(0.0, 0.0, w, h))
+        r.SetGuide(false)
+        return r
+    }
+
+    fn PaintFor(self, spec String, bbox shapes.Rect, ctm sit.Matrix) Paint {
+        const id = self.UrlId(.Some(strings.Copy(spec)))
+        if !id.IsNone() {
+            const found = self.GradientPaint(cells.OrEmpty(id), bbox, ctm)
+            const p = found.Clone() if !found.IsNull() else self.PatternPaint(cells.OrEmpty(id), ctm)
+            if !p.IsNull() return p
+            const sp = cells.IndexOf(spec, ")", 0)
+            if sp >= 0 && sp + 1 < cells.Length(spec) {
+                const fallback = SvgReaderColor(.Some(cells.Substring(spec, sp + 1, -1)))
+                if !fallback.IsNull() return NewPaintSolid(fallback)
+            }
+            return NoPaint()
+        }
+        const ink = SvgReaderColor(.Some(strings.Copy(spec)))
+        return NewPaintSolid(ink) if !ink.IsNull() else NoPaint()
+    }
+
+    fn Appearance(self, node VectorNode, s SvgStyle, bbox shapes.Rect, ctm sit.Matrix) void {
+        node.Appearance().Clear()
+        const fill = self.PaintFor(s.Fill(), bbox, ctm)
+        if !fill.IsNull() {
+            const l = NewPaintLayerFill(fill)
+            l.SetOpacity(s.FillOpacity())
+            node.Appearance().Add(l.Clone())
+        }
+        const stroke = self.PaintFor(s.Stroke(), bbox, ctm)
+        if !stroke.IsNull() && s.StrokeWidth() > 0.0 {
+            const scale = TransformsScaleFactor(ctm)
+            const l = NewPaintLayerLine(stroke, s.StrokeWidth() * scale)
+            l.SetOpacity(s.StrokeOpacity())
+            l.SetCap(shapes.CapKind.Round if s.Linecap() == "round" else (shapes.CapKind.Square if s.Linecap() == "square" else shapes.CapKind.Butt))
+            l.SetJoin(shapes.JoinKind.Round if s.Linejoin() == "round" else (shapes.JoinKind.Bevel if s.Linejoin() == "bevel" else shapes.JoinKind.Miter))
+            l.SetMiter(s.Miter())
+            if s.Dasharray() != "none" {
+                var d = cells.Reals()
+                for v in SvgReaderNumbers(s.Dasharray()).Items() {
+                    d.Add(v * scale)
+                }
+                if d.Size() % 2 == 1 {
+                    const dd = d.Copy()
+                    for v2 in dd.Items() {
+                        d.Add(v2)
+                    }
+                }
+                l.SetDashes(d.Copy())
+                l.SetDashOffset(s.Dashoffset() * scale)
+            }
+            node.Appearance().Add(l.Clone())
+        }
+    }
+
+    fn Import(self, root xmldoc.Node) VectorDocument {
+        self.Index(root)
+        var w = SvgReaderLength(root.Prop("width"), 0.0, 100.0)
+        var h = SvgReaderLength(root.Prop("height"), 0.0, 100.0)
+        const vb = root.Prop("viewBox")
+        var baseM = sit.IdentityMatrix()
+        var board = shapes.ZeroRect()
+        if !vb.IsNone() {
+            const v = SvgReaderNumbers(cells.OrEmpty(vb))
+            if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
+                if w <= 0.0 {
+                    w = v.At(2)
+                }
+                if h <= 0.0 {
+                    h = v.At(3)
+                }
+                var sx = w / v.At(2)
+                var sy = h / v.At(3)
+                const par = cells.Or(root.Prop("preserveAspectRatio"), "xMidYMid meet")
+                if !strings.Contains(par, "none") {
+                    sy = numeric.Min(sx, sy)
+                    sx = sy
+                }
+                baseM.Scale(sx, sy)
+                baseM.Translate(-v.At(0), -v.At(1))
+            }
+        }
+        if w <= 0.0 {
+            w = 800.0
+        }
+        if h <= 0.0 {
+            h = 600.0
+        }
+        board = shapes.NewRect(0.0, 0.0, w, h)
+        self.Doc().SetTitle(cells.Or(root.Prop("title"), ""))
+        const a = NewArtboard(i18n.Tr("Artboard 1"), board.X, board.Y, board.W, board.H)
+        self.Doc().AddArtboard(a)
+        const rootStyle = self.ApplyStyle(NewSvgStyle(), self.PropsOf(root))
+        var hasLayers = false
+        var c = root.Children()
+        while !c.IsNull() {
+            if c.Kind() != xmldoc.ElementNode() || c.Name() != "g" {
+                c = c.Next()
+                continue
+            }
+            const mode = c.NsProp("groupmode", "http://www.inkscape.org/namespaces/inkscape")
+            if cells.IsText(mode, "layer") || !c.Prop("data-layer").IsNone() {
+                hasLayers = true
+            }
+            c = c.Next()
+        }
+        var loose = NoGroupNode()
+        var c2 = root.Children()
+        while !c2.IsNull() {
+            if c2.Kind() != xmldoc.ElementNode() {
+                c2 = c2.Next()
+                continue
+            }
+            if c2.Name() == "title" {
+                self.Doc().SetTitle(cells.Strip(c2.Content()))
+                c2 = c2.Next()
+                continue
+            }
+            const mode = c2.NsProp("groupmode", "http://www.inkscape.org/namespaces/inkscape")
+            const isLayer = hasLayers && c2.Name() == "g" && (cells.IsText(mode, "layer") || !c2.Prop("data-layer").IsNone())
+            if isLayer {
+                const layer = self.Doc().NewLayer(cells.Or(c2.NsProp("label", "http://www.inkscape.org/namespaces/inkscape"), cells.Or(c2.Prop("data-layer"), cells.Or(c2.Prop("id"), i18n.Fill1(i18n.Tr("Layer %d"), format.I32(self.Doc().Layers().Size() + 1))))))
+                const lp = self.PropsOf(c2)
+                const ls = self.ApplyStyle(rootStyle, lp)
+                if lp.Has("opacity") {
+                    layer.base.SetOpacity(SvgReaderNumber(lp.Get("opacity"), 1.0))
+                }
+                layer.base.SetHidden(!ls.Display())
+                self.Children(c2, layer, ls, TransformsMultiply(SvgReaderTransform(c2.Prop("transform")), baseM))
+                self.Doc().Layers().Add(layer.Clone())
+                loose = NoGroupNode()
+                c2 = c2.Next()
+                continue
+            }
+            if loose.IsNull() {
+                loose = self.Doc().NewLayer(i18n.Fill1(i18n.Tr("Layer %d"), format.I32(self.Doc().Layers().Size() + 1)))
+                self.Doc().Layers().Add(loose.Clone())
+            }
+            self.Element(c2, loose, rootStyle, baseM)
+            c2 = c2.Next()
+        }
+        if self.Doc().Layers().Size() == 0 {
+            self.Doc().Layers().Add(self.Doc().NewLayer(i18n.Tr("Layer 1")))
+        }
+        self.Doc().SetActiveLayer(self.Doc().Layers().At(self.Doc().Layers().Size() - 1))
+        self.Doc().DefaultBrushes()
+        if self.Doc().Swatches().Size() == 0 {
+            self.Doc().DefaultSwatches()
+        }
+        self.Doc().Relink()
+        self.Doc().EnsureIds()
+        self.Doc().SetModified(false)
+        return self.Doc()
+    }
+
+    fn Children(self, parent xmldoc.Node, target GroupNode, style SvgStyle, ctm sit.Matrix) void {
+        var c = parent.Children()
+        while !c.IsNull() {
+            if c.Kind() == xmldoc.ElementNode() {
+                self.Element(c, target, style, ctm)
+            }
+            c = c.Next()
+        }
+    }
+
+    fn Element(self, n xmldoc.Node, target GroupNode, parentStyle SvgStyle, parentCtm sit.Matrix) void {
+        self.SetDepthGuard(self.DepthGuard() + 1)
+        if self.DepthGuard() > 20000 return
+        const name = n.Name()
+        if name == "defs" || name == "style" || name == "title" || name == "desc" || name == "metadata" || name == "linearGradient" || name == "radialGradient" || name == "pattern" || name == "clipPath" || name == "mask" || name == "filter" || name == "symbol" || name == "marker" || name == "script" {
+            return
+        }
+        const p = self.PropsOf(n)
+        const style = self.ApplyStyle(parentStyle, p)
+        if !style.Display() return
+        const ctm = TransformsMultiply(SvgReaderTransform(n.Prop("transform")), parentCtm)
+        var node = NoVectorNode()
+        if name == "g" || name == "a" || name == "switch" {
+            const g = NewGroupNode()
+            self.Children(n, g, style, ctm)
+            node = g.base.Clone()
+        }
+        if name == "svg" {
+            const g = NewGroupNode()
+            var m = TransformsTranslate(SvgReaderLength(n.Prop("x"), 0.0, 100.0), SvgReaderLength(n.Prop("y"), 0.0, 100.0))
+            const vb = n.Prop("viewBox")
+            if !vb.IsNone() {
+                const v = SvgReaderNumbers(cells.OrEmpty(vb))
+                const w = SvgReaderLength(n.Prop("width"), v.At(2) if v.Size() == 4 else 100.0, 100.0)
+                const h = SvgReaderLength(n.Prop("height"), v.At(3) if v.Size() == 4 else 100.0, 100.0)
+                if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
+                    var s = sit.IdentityMatrix()
+                    s.Scale(w / v.At(2), h / v.At(3))
+                    s.Translate(-v.At(0), -v.At(1))
+                    m = TransformsMultiply(s, m)
+                }
+            }
+            self.Children(n, g, style, TransformsMultiply(m, ctm))
+            node = g.base.Clone()
+        }
+        if name == "path" {
+            const d = n.Prop("d")
+            if !d.IsNone() {
+                node = self.Shape(shapes.PathDataParseSvg(cells.OrEmpty(d)), style, ctm).base.Clone()
+            }
+        }
+        if name == "rect" {
+            while true {
+                const x = SvgReaderLength(n.Prop("x"), 0.0, 100.0)
+                const y = SvgReaderLength(n.Prop("y"), 0.0, 100.0)
+                const w = SvgReaderLength(n.Prop("width"), 0.0, 100.0)
+                const h = SvgReaderLength(n.Prop("height"), 0.0, 100.0)
+                if w <= 0.0 || h <= 0.0 break
+                const rx = SvgReaderLength(values.EitherText(n.Prop("rx"), n.Prop("ry")), 0.0, 100.0)
+                const pn = self.Shape(shapes.NewPathDataRoundRect(x, y, w, h, numeric.Min(rx, numeric.Min(w, h) / 2.0)) if rx > 0.0 else shapes.NewPathDataRect(x, y, w, h), style, ctm)
+                if ctm.Xy == 0.0 && ctm.Yx == 0.0 && ctm.Xx > 0.0 && ctm.Yy > 0.0 {
+                    pn.SetLive(NewLiveShape())
+                    pn.Live().SetKind("rectangle")
+                    var cx = x + w / 2.0
+                    var cy = y + h / 2.0
+                    const moved = ctm.TransformPoint(cx, cy)
+                    cx = moved[0]
+                    cy = moved[1]
+                    pn.Live().SetCx(cx)
+                    pn.Live().SetCy(cy)
+                    pn.Live().SetW(w * ctm.Xx)
+                    pn.Live().SetH(h * ctm.Yy)
+                    pn.Live().SetRadius(numeric.Min(rx, numeric.Min(w, h) / 2.0) * numeric.Sqrt(ctm.Xx * ctm.Yy))
+                    pn.RebuildLive()
+                }
+                node = pn.base.Clone()
+                break
+            }
+        }
+        if name == "circle" || name == "ellipse" {
+            while true {
+                const cx = SvgReaderLength(n.Prop("cx"), 0.0, 100.0)
+                const cy = SvgReaderLength(n.Prop("cy"), 0.0, 100.0)
+                const rx = SvgReaderLength(n.Prop("r"), 0.0, 100.0) if name == "circle" else SvgReaderLength(n.Prop("rx"), 0.0, 100.0)
+                const ry = rx if name == "circle" else SvgReaderLength(n.Prop("ry"), 0.0, 100.0)
+                if rx <= 0.0 || ry <= 0.0 break
+                const pn = self.Shape(shapes.NewPathDataEllipse(cx, cy, rx, ry), style, ctm)
+                if ctm.Xy == 0.0 && ctm.Yx == 0.0 && ctm.Xx > 0.0 && ctm.Yy > 0.0 {
+                    pn.SetLive(NewLiveShape())
+                    pn.Live().SetKind("ellipse")
+                    var tx = cx
+                    var ty = cy
+                    const moved = ctm.TransformPoint(tx, ty)
+                    tx = moved[0]
+                    ty = moved[1]
+                    pn.Live().SetCx(tx)
+                    pn.Live().SetCy(ty)
+                    pn.Live().SetW(rx * 2.0 * ctm.Xx)
+                    pn.Live().SetH(ry * 2.0 * ctm.Yy)
+                    pn.RebuildLive()
+                }
+                node = pn.base.Clone()
+                break
+            }
+        }
+        if name == "line" {
+            const path = shapes.NewPathData()
+            path.MoveTo(SvgReaderLength(n.Prop("x1"), 0.0, 100.0), SvgReaderLength(n.Prop("y1"), 0.0, 100.0))
+            path.LineTo(SvgReaderLength(n.Prop("x2"), 0.0, 100.0), SvgReaderLength(n.Prop("y2"), 0.0, 100.0))
+            node = self.Shape(path, style, ctm).base.Clone()
+        }
+        if name == "polyline" || name == "polygon" {
+            while true {
+                const v = SvgReaderNumbers(cells.Or(n.Prop("points"), ""))
+                if v.Size() < 4 break
+                const path = shapes.NewPathData()
+                path.MoveTo(v.At(0), v.At(1))
+                var i = 2
+                while i + 1 < v.Size() {
+                    path.LineTo(v.At(i), v.At(i + 1))
+                    i += 2
+                }
+                if name == "polygon" {
+                    path.Close()
+                }
+                node = self.Shape(path, style, ctm).base.Clone()
+                break
+            }
+        }
+        if name == "text" {
+            node = self.Text(n, style, ctm).base.Clone()
+        }
+        if name == "image" {
+            node = self.Image(n, ctm).base.Clone()
+        }
+        if name == "use" {
+            node = self.UseElement(n, style, ctm)
+        }
+        if node.IsNull() return
+        if p.Has("opacity") {
+            node.SetOpacity(numeric.Clamp(SvgReaderNumber(p.Get("opacity"), 1.0), 0.0, 1.0))
+        }
+        if p.Has("mix-blend-mode") {
+            node.SetBlend(BlendModeFromId(p.Get("mix-blend-mode")))
+        }
+        if p.Has("isolation") && cells.IsText(p.Get("isolation"), "isolate") {
+            node.SetIsolate(true)
+        }
+        if !style.Visible() {
+            node.SetHidden(true)
+        }
+        const id = n.Prop("id")
+        if !id.IsNone() && !strings.StartsWith(cells.OrEmpty(id), "path") && !strings.StartsWith(cells.OrEmpty(id), "g") && !strings.StartsWith(cells.OrEmpty(id), "rect") {
+            node.SetName(cells.OrEmpty(id))
+        }
+        const filter = self.UrlId(p.Get("filter") if p.Has("filter") else n.Prop("filter"))
+        if !filter.IsNone() {
+            self.EffectsFromFilter(cells.OrEmpty(filter), node, ctm)
+        }
+        const mask = self.UrlId(p.Get("mask") if p.Has("mask") else n.Prop("mask"))
+        if !mask.IsNone() && self.Ids().Has(cells.OrEmpty(mask)) {
+            const mg = NewGroupNode()
+            self.Children(values.ValueOr<xmldoc.Node>(self.Ids().Get(cells.OrEmpty(mask)), xmldoc.NoNode()), mg, NewSvgStyle(), parentCtm)
+            node.SetMask(mg.base.Clone())
+        }
+        const clip = self.UrlId(values.EitherText(n.Prop("clip-path"), p.Get("clip-path") if p.Has("clip-path") else .None))
+        if !clip.IsNone() && self.Ids().Has(cells.OrEmpty(clip)) {
+            const cp = values.ValueOr<xmldoc.Node>(self.Ids().Get(cells.OrEmpty(clip)), xmldoc.NoNode())
+            const cg = NewGroupNode()
+            var clipCtm = TransformsMultiply(SvgReaderTransform(cp.Prop("transform")), parentCtm)
+            if cells.IsText(cp.Prop("clipPathUnits"), "objectBoundingBox") {
+                const b = node.GeometricBounds()
+                clipCtm = TransformsMultiply(sit.NewMatrix(b.W, 0.0, 0.0, b.H, b.X, b.Y), TransformsMultiply(SvgReaderTransform(cp.Prop("transform")), sit.IdentityMatrix()))
+            }
+            self.Children(cp, cg, NewSvgStyle(), clipCtm)
+            const outline = shapes.NewPathData()
+            for c in cg.Children().Items() {
+                const o = c.Outline()
+                if !o.IsNull() {
+                    outline.Append(o)
+                }
+            }
+            const clipNode = NewPathNodeWithPath(outline)
+            const wrapper = NewGroupNode()
+            wrapper.SetClip(true)
+            wrapper.Add(clipNode.base, -1)
+            wrapper.Add(node, -1)
+            node = wrapper.base.Clone()
+        }
+        target.Add(node, -1)
+    }
+
+    fn EffectsFromFilter(self, id String, node VectorNode, ctm sit.Matrix) void {
+        if !self.Ids().Has(id) return
+        const f = values.ValueOr<xmldoc.Node>(self.Ids().Get(id), xmldoc.NoNode())
+        var blur = 0.0
+        var dx = 0.0
+        var dy = 0.0
+        var offset = false
+        var flood = false
+        var floodColor = "#000000"
+        var floodOpacity = 0.5
+        var c = f.Children()
+        while !c.IsNull() {
+            if c.Kind() != xmldoc.ElementNode() {
+                c = c.Next()
+                continue
+            }
+            if c.Name() == "feGaussianBlur" {
+                blur = SvgReaderNumber(c.Prop("stdDeviation"), 0.0)
+            }
+            if c.Name() == "feOffset" {
+                offset = true
+                dx = SvgReaderNumber(c.Prop("dx"), 0.0)
+                dy = SvgReaderNumber(c.Prop("dy"), 0.0)
+            }
+            if c.Name() == "feDropShadow" {
+                offset = true
+                flood = true
+                blur = SvgReaderNumber(c.Prop("stdDeviation"), 2.0)
+                dx = SvgReaderNumber(c.Prop("dx"), 2.0)
+                dy = SvgReaderNumber(c.Prop("dy"), 2.0)
+                floodColor = cells.Or(c.Prop("flood-color"), "#000000")
+                floodOpacity = SvgReaderNumber(c.Prop("flood-opacity"), 1.0)
+            }
+            if c.Name() == "feFlood" {
+                flood = true
+                floodColor = cells.Or(c.Prop("flood-color"), "#000000")
+                floodOpacity = SvgReaderNumber(c.Prop("flood-opacity"), 1.0)
+            }
+            c = c.Next()
+        }
+        const s = TransformsScaleFactor(ctm)
+        if offset {
+            const found = SvgReaderColor(.Some(strings.Copy(floodColor)))
+            const ink = found.Clone() if !found.IsNull() else NewInk()
+            node.Effects().Add(NewEffect("drop-shadow").ApplyNum("dx", dx * s).ApplyNum("dy", dy * s).ApplyNum("blur", blur * 2.0 * s).ApplyNum("opacity", floodOpacity if flood else 0.5).ApplyStr("color", ink.ToHex()))
+        } else {
+            if blur > 0.0 {
+                node.Effects().Add(NewEffect("blur").ApplyNum("blur", blur * 2.0 * s))
+            }
+        }
+    }
+
+    fn Shape(self, path shapes.PathData, style SvgStyle, ctm sit.Matrix) PathNode {
+        const localBox = path.Bounds()
+        const pn = NewPathNode()
+        path.Transform(ctm)
+        pn.SetPath(path.Clone())
+        pn.SetEvenOdd(style.FillRule() == "evenodd")
+        self.Appearance(pn.base, style, localBox, ctm)
+        if pn.base.Appearance().Size() > 0 {
+            for l in pn.base.Appearance().Items() {
+                if l.Paint().Kind() == PaintKind.Linear || l.Paint().Kind() == PaintKind.Radial {
+                    if strings.StartsWith(style.Fill(), "url(") || strings.StartsWith(style.Stroke(), "url(") {
+                        const id = self.UrlId(.Some(style.Stroke()) if l.Stroke() else .Some(style.Fill()))
+                        if !id.IsNone() && self.Ids().Has(cells.OrEmpty(id)) && !cells.IsText(self.Gattr(values.ValueOr<xmldoc.Node>(self.Ids().Get(cells.OrEmpty(id)), xmldoc.NoNode()), "gradientUnits"), "userSpaceOnUse") {
+                            const np = self.GradientPaint(cells.OrEmpty(id), localBox, ctm)
+                            if !np.IsNull() {
+                                const m = ctm
+                                const moved = m.TransformPoint(np.Gradient().X1(), np.Gradient().Y1())
+                                np.Gradient().SetX1(moved[0])
+                                np.Gradient().SetY1(moved[1])
+                                const moved2 = m.TransformPoint(np.Gradient().X2(), np.Gradient().Y2())
+                                np.Gradient().SetX2(moved2[0])
+                                np.Gradient().SetY2(moved2[1])
+                                const moved3 = m.TransformPoint(np.Gradient().Fx(), np.Gradient().Fy())
+                                np.Gradient().SetFx(moved3[0])
+                                np.Gradient().SetFy(moved3[1])
+                                l.SetPaint(np.Clone())
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        return pn
+    }
+
+    fn Text(self, n xmldoc.Node, style SvgStyle, ctm sit.Matrix) TextNode {
+        const t = NewTextNode()
+        const x = SvgReaderLength(self.FirstNumber(n.Prop("x")), 0.0, 100.0)
+        const y = SvgReaderLength(self.FirstNumber(n.Prop("y")), 0.0, 100.0)
+        const b = cells.NewWriter()
+        var firstLine = true
+        var lineY = y
+        var pathRef = xmldoc.NoNode()
+        self.CollectText(n, b, &firstLine, &lineY, t, style, &pathRef)
+        t.SetText(cells.Strip(b.Text()))
+        if t.Text() == "" return NoTextNode()
+        t.Style().SetFamily(style.FontFamily())
+        t.Style().SetSize(style.FontSize() * numeric.Sqrt(numeric.Abs(ctm.Xx * ctm.Yy - ctm.Xy * ctm.Yx)) / numeric.Sqrt(numeric.Clamp(numeric.Abs(ctm.Xx * ctm.Yy - ctm.Xy * ctm.Yx), 1e-9, 1e9)))
+        t.Style().SetWeight(700 if style.FontWeight() == "bold" else (400 if style.FontWeight() == "normal" else numeric.ClampInt(numeric.ParseInt(style.FontWeight()), 100, 900)))
+        if t.Style().Weight() == 0 {
+            t.Style().SetWeight(400)
+        }
+        t.Style().SetItalic(style.FontStyle() == "italic" || style.FontStyle() == "oblique")
+        t.Style().SetTracking(style.LetterSpacing() / style.FontSize() * 1000.0 if style.FontSize() > 0.0 else 0.0)
+        t.Style().SetUnderline(strings.Contains(style.TextDecoration(), "underline"))
+        t.Style().SetStrike(strings.Contains(style.TextDecoration(), "line-through"))
+        t.Para().SetAlign("center" if style.TextAnchor() == "middle" else ("right" if style.TextAnchor() == "end" else "left"))
+        if !pathRef.IsNull() {
+            const d = pathRef.Prop("d")
+            if !d.IsNone() {
+                t.SetMode("path")
+                const path = shapes.PathDataParseSvg(cells.OrEmpty(d))
+                path.Transform(TransformsMultiply(SvgReaderTransform(pathRef.Prop("transform")), ctm))
+                t.SetOnPath(path.Clone())
+                t.Style().SetSize(t.Style().Size() * TransformsScaleFactor(ctm))
+            }
+        } else {
+            t.SetMatrix(TransformsMultiply(TransformsTranslate(x, y), ctm))
+        }
+        self.Appearance(t.base, style, shapes.NewRect(x, y - style.FontSize(), style.FontSize() * f64.From(cells.Length(t.Text())) * 0.5, style.FontSize()), sit.IdentityMatrix())
+        return t
+    }
+
+    fn FirstNumber(self, s Option<String>) Option<String> {
+        if s.IsNone() return .None
+        const parts = cells.Split(values.Replaced(cells.Strip(cells.OrEmpty(s)), ",", " "), " ", 0)
+        return .Some(parts.At(0)) if parts.Size() > 0 else cells.CopyOption(s)
+    }
+
+    fn CollectText(self, n xmldoc.Node, b cells.Writer, &firstLine bool, &lineY f64, t TextNode, style SvgStyle, &pathRef xmldoc.Node) void {
+        var c = n.Children()
+        while !c.IsNull() {
+            if c.Kind() == xmldoc.TextNode() || c.Kind() == xmldoc.CDataNode() {
+                b.Append(values.Replaced(values.Replaced(cells.OrEmpty(c.Text()), "\n", " "), "\t", " "))
+                c = c.Next()
+                continue
+            }
+            if c.Kind() != xmldoc.ElementNode() {
+                c = c.Next()
+                continue
+            }
+            if c.Name() == "textPath" {
+                pathRef = self.ResolveHref(c)
+                self.CollectText(c, b, &firstLine, &lineY, t, style, &pathRef)
+                c = c.Next()
+                continue
+            }
+            if c.Name() != "tspan" {
+                c = c.Next()
+                continue
+            }
+            const ty = c.Prop("y")
+            const dy = c.Prop("dy")
+            const newLine = !ty.IsNone() && numeric.Abs(SvgReaderLength(self.FirstNumber(ty), lineY, 100.0) - lineY) > 0.01 || !dy.IsNone() && SvgReaderLength(self.FirstNumber(dy), 0.0, 100.0) > 0.01 && !c.Prop("x").IsNone()
+            if newLine && b.Len() > 0 {
+                b.Append("\n")
+                if !ty.IsNone() {
+                    const ny = SvgReaderLength(self.FirstNumber(ty), lineY, 100.0)
+                    if t.Style().Leading() == 0.0 && ny > lineY {
+                        t.Style().SetLeading(ny - lineY)
+                    }
+                    lineY = ny
+                }
+            }
+            const sp = self.PropsOf(c)
+            const start = b.Len()
+            self.CollectText(c, b, &firstLine, &lineY, t, style, &pathRef)
+            const end = b.Len()
+            if end > start && sp.Size() > 0 {
+                const s = self.ApplyStyle(style, sp)
+                const cs = t.Style().Copy()
+                cs.SetFamily(s.FontFamily())
+                cs.SetSize(s.FontSize())
+                cs.SetWeight(700 if s.FontWeight() == "bold" else 400)
+                cs.SetItalic(s.FontStyle() == "italic")
+                if sp.Has("fill") {
+                    cs.SetColor(SvgReaderColor(.Some(s.Fill())))
+                }
+                t.Runs().Add(NewTextRun(start, end, cs))
+            }
+            c = c.Next()
+        }
+    }
+
+    fn Image(self, n xmldoc.Node, ctm sit.Matrix) ImageNode {
+        const href = values.EitherText(n.Prop("href"), n.NsProp("href", "http://www.w3.org/1999/xlink"))
+        if href.IsNone() return NoImageNode()
+        var data = values.NoOctets()
+        var mime = "image/png"
+        var link Option<String> = .Some("")
+        if strings.StartsWith(cells.OrEmpty(href), "data:") {
+            const comma = cells.IndexOf(cells.OrEmpty(href), ",", 0)
+            if comma < 0 return NoImageNode()
+            const head = cells.Substring(cells.OrEmpty(href), 5, comma - 5)
+            mime = cells.Split(head, ";", 0).At(0)
+            const payload = cells.Substring(cells.OrEmpty(href), comma + 1, -1)
+            if strings.Contains(head, "base64") {
+                data = values.DecodeBase64(values.Replaced(values.Replaced(payload, "\n", ""), " ", ""))
+            } else {
+                data = values.OctetsOfText(cells.OrEmpty(platform.UriUnescape(payload, "")))
+            }
+        } else {
+            var path = cells.CopyOption(href)
+            if strings.StartsWith(cells.OrEmpty(href), "file://") {
+                const local = platform.PathOfUri(cells.OrEmpty(href)) else { return NoImageNode() }
+                path = .Some(local)
+            } else {
+                if !strings.StartsWith(cells.OrEmpty(href), "/") && !self.BaseDir().IsNone() {
+                    path = .Some(values.JoinPath([cells.OrEmpty(self.BaseDir()), cells.OrEmpty(href)]))
+                }
+            }
+            if strings.StartsWith(cells.OrEmpty(href), "http") return NoImageNode()
+            link = cells.CopyOption(path)
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = values.ReadFile(cells.OrEmpty(path)) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                data = got.Clone()
+                break
+            }
+            match failure {
+                Some(e): {
+                    data = values.NoOctets()
+                }
+                None: {}
+            }
+            const lower = values.Down(cells.OrEmpty(path))
+            if strings.EndsWith(lower, ".jpg") || strings.EndsWith(lower, ".jpeg") {
+                mime = "image/jpeg"
+            } else {
+                if strings.EndsWith(lower, ".webp") {
+                    mime = "image/webp"
+                } else {
+                    if strings.EndsWith(lower, ".gif") {
+                        mime = "image/gif"
+                    } else {
+                        if strings.EndsWith(lower, ".svg") {
+                            mime = "image/svg+xml"
+                        }
+                    }
+                }
+            }
+        }
+        if data.IsNull() return NoImageNode()
+        const im = NewImageNode()
+        im.SetMime(strings.Copy(mime))
+        var failure Option<values.Fault> = .None
+        while true {
+            const pix = drawing.DecodePicture(data)
+            if pix.IsNull() return NoImageNode()
+            im.SetPixelWidth(pix.Width())
+            im.SetPixelHeight(pix.Height())
+            break
+        }
+        match failure {
+            Some(e): {
+                return NoImageNode()
+            }
+            None: {}
+        }
+        if !cells.IsText(link, "") {
+            im.SetLink(cells.OrEmpty(link))
+        }
+        im.SetAsset(self.Doc().StoreAsset(data.Copy(), mime))
+        const x = SvgReaderLength(n.Prop("x"), 0.0, 100.0)
+        const y = SvgReaderLength(n.Prop("y"), 0.0, 100.0)
+        const w = SvgReaderLength(n.Prop("width"), f64.From(im.PixelWidth()), 100.0)
+        const h = SvgReaderLength(n.Prop("height"), f64.From(im.PixelHeight()), 100.0)
+        const m = sit.NewMatrix(w / f64.From(im.PixelWidth()), 0.0, 0.0, h / f64.From(im.PixelHeight()), x, y)
+        im.SetMatrix(TransformsMultiply(m, ctm))
+        return im
+    }
+
+    fn UseElement(self, n xmldoc.Node, style SvgStyle, ctm sit.Matrix) VectorNode {
+        const r = self.ResolveHref(n)
+        if r.IsNull() return NoVectorNode()
+        const m = TransformsMultiply(TransformsTranslate(SvgReaderLength(n.Prop("x"), 0.0, 100.0), SvgReaderLength(n.Prop("y"), 0.0, 100.0)), ctm)
+        if r.Name() == "symbol" {
+            const id = cells.Or(r.Prop("id"), "symbol")
+            const sid = "svgsym-" + id
+            if !self.SymbolsDone().Has(sid) {
+                discard self.SymbolsDone().Add(strings.Copy(sid))
+                const def = NewSymbolDef()
+                def.SetIdValue(strings.Copy(sid))
+                def.SetName(strings.Copy(id))
+                var sm = sit.IdentityMatrix()
+                const vb = r.Prop("viewBox")
+                if !vb.IsNone() {
+                    const v = SvgReaderNumbers(cells.OrEmpty(vb))
+                    const w = SvgReaderLength(n.Prop("width"), v.At(2) if v.Size() == 4 else 100.0, 100.0)
+                    const h = SvgReaderLength(n.Prop("height"), v.At(3) if v.Size() == 4 else 100.0, 100.0)
+                    if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
+                        sm.Scale(w / v.At(2), h / v.At(3))
+                        sm.Translate(-v.At(0), -v.At(1))
+                    }
+                }
+                self.Children(r, def.Art(), style, sm)
+                self.Doc().Symbols().Add(def.Clone())
+            }
+            const inst = NewSymbolNode()
+            inst.SetSymbol(strings.Copy(sid))
+            inst.SetDoc(self.Doc())
+            inst.SetMatrix(m)
+            return inst.base.Clone()
+        }
+        const g = NewGroupNode()
+        self.Element(r, g, style, m)
+        if g.Children().Size() == 1 {
+            const only = g.Children().At(0)
+            g.Remove(only)
+            return only
+        }
+        return g.base.Clone()
+    }
+}
+
+fn NoSvgReader() SvgReader { SvgReader { cell = cells.NullCell<svgReaderData>() } }
+
+fn svgReaderFields() svgReaderData {
+
+    svgReaderData {
+        doc = NoVectorDocument()
+        ids = cells.TextMap<xmldoc.Node>(fn(value xmldoc.Node) xmldoc.Node { value })
+        rules = cells.Handles<CssRule>()
+        baseDir = .None
+        depthGuard = 0
+        symbolsDone = cells.TextSet()
+    }
+}
+
+fn freshSvgReader() SvgReader {
+
+    SvgReader { cell = cells.NewCell(svgReaderFields()) }
+}
+
+fn NewSvgReader(baseDir Option<String>) SvgReader {
+    const made = freshSvgReader()
+    made.SetBaseDir(cells.CopyOption(baseDir))
+    made.SetDoc(NewVectorDocument())
+    made
+}
+
+fn SvgReaderParse(text String, baseDir Option<String>) Result<VectorDocument, values.Fault> {
+    const xml = xmldoc.Parse(text, ((xmldoc.NoNet() | xmldoc.NoError()) | xmldoc.NoWarning()) | xmldoc.Huge())
+    if xml.IsNull() || xml.Root().IsNull() {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file is not a valid SVG document.")))
+    }
+    const root = xml.Root()
+    if root.Name() != "svg" {
+        return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The file is not an SVG document.")))
+    }
+    const native = SvgReaderNativeDocument(root, text)
+    if !native.IsNull() return .Ok(native)
+    const reader = NewSvgReader(baseDir)
+    return .Ok(reader.Import(root))
+    panic("not reached")
+}
+
+fn SvgReaderNativeDocument(root xmldoc.Node, text String) VectorDocument {
+    var c = root.Children()
+    while !c.IsNull() {
+        if c.Kind() != xmldoc.ElementNode() || c.Name() != "metadata" {
+            c = c.Next()
+            continue
+        }
+        var m = c.Children()
+        while !m.IsNull() {
+            if m.Kind() != xmldoc.ElementNode() || m.Name() != "document" || m.Ns().IsNull() || !cells.IsText(m.Ns().Href(), SvgWriterNs()) {
+                m = m.Next()
+                continue
+            }
+            const hash = m.Prop("preview-sha256")
+            const content = cells.Strip(m.Content())
+            const meta = values.LastIndexOf(text, "<metadata><vector:document", 0)
+            if meta < 0 || hash.IsNone() return NoVectorDocument()
+            const preview = cells.Substring(text, 0, meta)
+            if !cells.IsText(hash, platform.ComputeForText(platform.ChecksumType.Sha256, preview)) return NoVectorDocument()
+            var failure Option<values.Fault> = .None
+            while true {
+                var data = values.DecodeBase64(content)
+                if cells.IsText(m.Prop("encoding"), "gzip-base64") {
+                    const got = GzipDecompress(data) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    data = got.Clone()
+                }
+                const jsonValue = cells.Substring(data.Text(), 0, data.Size())
+                const got = NativeFormatParse(jsonValue) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const d = got.Clone()
+                d.SetModified(false)
+                d.ClearHistory()
+                return d
+            }
+            match failure {
+                Some(e): {
+                    return NoVectorDocument()
+                }
+                None: {}
+            }
+            m = m.Next()
+        }
+        c = c.Next()
+    }
+    return NoVectorDocument()
+}
+
+fn SvgReaderDeclarations(text String) cells.Map<String, String> {
+    const props = cells.TextTable()
+    for decl in cells.Split(text, ";", 0).Items() {
+        const colon = cells.IndexOf(decl, ":", 0)
+        if colon < 0 continue
+        const k = values.Down(cells.Strip(cells.Substring(decl, 0, colon)))
+        var v = cells.Strip(cells.Substring(decl, colon + 1, -1))
+        if strings.EndsWith(v, "!important") {
+            v = cells.Strip(cells.Substring(v, 0, cells.Length(v) - 10))
+        }
+        props.Set(strings.Copy(k), strings.Copy(v))
+    }
+    return props
+}
+
+fn SvgReaderNumber(s Option<String>, fallback f64) f64 {
+    if s.IsNone() return fallback
+    const t = cells.Strip(cells.OrEmpty(s))
+    if strings.EndsWith(t, "%") return values.ParseReal(cells.Substring(t, 0, cells.Length(t) - 1)) / 100.0
+    var v = 0.0
+    if values.TryReal(t, &v) return v
+    const sc = shapes.NewPathScanner(t)
+    if sc.Number(&v) return v
+    return fallback
+}
+
+fn SvgReaderLength(s Option<String>, fallback f64, percentBase f64) f64 {
+    if s.IsNone() return fallback
+    var t = cells.Strip(cells.OrEmpty(s))
+    var f = 1.0
+    if strings.EndsWith(t, "px") {
+        t = cells.Substring(t, 0, cells.Length(t) - 2)
+    } else {
+        if strings.EndsWith(t, "pt") {
+            t = cells.Substring(t, 0, cells.Length(t) - 2)
+            f = 96.0 / 72.0
+        } else {
+            if strings.EndsWith(t, "mm") {
+                t = cells.Substring(t, 0, cells.Length(t) - 2)
+                f = 96.0 / 25.4
+            } else {
+                if strings.EndsWith(t, "cm") {
+                    t = cells.Substring(t, 0, cells.Length(t) - 2)
+                    f = 96.0 / 2.54
+                } else {
+                    if strings.EndsWith(t, "in") {
+                        t = cells.Substring(t, 0, cells.Length(t) - 2)
+                        f = 96.0
+                    } else {
+                        if strings.EndsWith(t, "pc") {
+                            t = cells.Substring(t, 0, cells.Length(t) - 2)
+                            f = 16.0
+                        } else {
+                            if strings.EndsWith(t, "em") {
+                                t = cells.Substring(t, 0, cells.Length(t) - 2)
+                                f = 16.0
+                            } else {
+                                if strings.EndsWith(t, "%") {
+                                    t = cells.Substring(t, 0, cells.Length(t) - 1)
+                                    f = percentBase / 100.0
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    var v = 0.0
+    if !values.TryReal(cells.Strip(t), &v) {
+        const sc = shapes.NewPathScanner(t)
+        if !sc.Number(&v) return fallback
+    }
+    return v * f
+}
+
+fn SvgReaderTransform(text Option<String>) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    if text.IsNone() return m
+    const t = cells.CopyOption(text)
+    var pos = 0
+    while pos < cells.Length(cells.OrEmpty(t)) {
+        const open = cells.IndexOf(cells.OrEmpty(t), "(", pos)
+        if open < 0 break
+        const close = cells.IndexOf(cells.OrEmpty(t), ")", open)
+        if close < 0 break
+        const name = cells.Strip(values.Replaced(cells.Strip(cells.Substring(cells.OrEmpty(t), pos, open - pos)), ",", ""))
+        var v = cells.Reals()
+        const args = cells.Substring(cells.OrEmpty(t), open + 1, close - open - 1)
+        const sc = shapes.NewPathScanner(args)
+        var x = 0.0
+        while sc.Number(&x) {
+            v.Add(x)
+        }
+        var step = sit.IdentityMatrix()
+        if name == "matrix" {
+            if v.Size() == 6 {
+                step = sit.NewMatrix(v.At(0), v.At(1), v.At(2), v.At(3), v.At(4), v.At(5))
+            }
+        }
+        if name == "translate" {
+            step.Translate(v.At(0) if v.Size() > 0 else 0.0, v.At(1) if v.Size() > 1 else 0.0)
+        }
+        if name == "scale" {
+            step.Scale(v.At(0) if v.Size() > 0 else 1.0, v.At(1) if v.Size() > 1 else (v.At(0) if v.Size() > 0 else 1.0))
+        }
+        if name == "rotate" {
+            if v.Size() >= 3 {
+                step.Translate(v.At(1), v.At(2))
+                step.Rotate(v.At(0) * numeric.Pi() / 180.0)
+                step.Translate(-v.At(1), -v.At(2))
+            } else {
+                if v.Size() > 0 {
+                    step.Rotate(v.At(0) * numeric.Pi() / 180.0)
+                }
+            }
+        }
+        if name == "skewX" {
+            if v.Size() > 0 {
+                step = sit.NewMatrix(1.0, 0.0, numeric.Tan(v.At(0) * numeric.Pi() / 180.0), 1.0, 0.0, 0.0)
+            }
+        }
+        if name == "skewY" {
+            if v.Size() > 0 {
+                step = sit.NewMatrix(1.0, numeric.Tan(v.At(0) * numeric.Pi() / 180.0), 0.0, 1.0, 0.0, 0.0)
+            }
+        }
+        m = TransformsMultiply(step, m)
+        pos = close + 1
+    }
+    return m
+}
+
+fn SvgReaderColor(text Option<String>) Ink {
+    if text.IsNone() return NoInk()
+    const t = values.Down(cells.Strip(cells.OrEmpty(text)))
+    if t == "none" || t == "transparent" || t == "" return NoInk()
+    if strings.StartsWith(t, "#") {
+        const ink = NewInk()
+        if ink.SetHex(t) return ink
+        return NoInk()
+    }
+    if strings.StartsWith(t, "rgb") {
+        const a = cells.IndexOf(t, "(", 0)
+        const b = cells.IndexOf(t, ")", 0)
+        if a < 0 || b < 0 return NoInk()
+        const parts = cells.Split(values.Replaced(values.Replaced(cells.Substring(t, a + 1, b - a - 1), "/", ","), " ", ","), ",", 0)
+        var v = cells.Reals()
+        for p in parts.Items() {
+            if cells.Strip(p) == "" continue
+            v.Add(values.ParseReal(cells.Substring(p, 0, cells.Length(p) - 1)) * 2.55 if strings.EndsWith(p, "%") else values.ParseReal(p))
+        }
+        if v.Size() < 3 return NoInk()
+        return NewInkRgb(v.At(0) / 255.0, v.At(1) / 255.0, v.At(2) / 255.0)
+    }
+    if strings.StartsWith(t, "hsl") {
+        const a = cells.IndexOf(t, "(", 0)
+        const b = cells.IndexOf(t, ")", 0)
+        if a < 0 || b < 0 return NoInk()
+        const parts = cells.Split(values.Replaced(values.Replaced(cells.Substring(t, a + 1, b - a - 1), "%", ""), " ", ","), ",", 0)
+        var v = cells.Reals()
+        for p in parts.Items() {
+            if cells.Strip(p) != "" {
+                v.Add(values.ParseReal(p))
+            }
+        }
+        if v.Size() < 3 return NoInk()
+        return InkFromHsl(v.At(0) / 360.0, v.At(1) / 100.0, v.At(2) / 100.0)
+    }
+    const hex = SvgReaderNamed(t)
+    return InkHex(cells.OrEmpty(hex)) if !hex.IsNone() else NoInk()
+}
+
+fn SvgReaderNamed(name String) Option<String> {
+    if name == "black" return .Some("#000000")
+    if name == "white" return .Some("#ffffff")
+    if name == "red" return .Some("#ff0000")
+    if name == "green" return .Some("#008000")
+    if name == "lime" return .Some("#00ff00")
+    if name == "blue" return .Some("#0000ff")
+    if name == "yellow" return .Some("#ffff00")
+    if name == "cyan" || name == "aqua" return .Some("#00ffff")
+    if name == "magenta" || name == "fuchsia" return .Some("#ff00ff")
+    if name == "gray" || name == "grey" return .Some("#808080")
+    if name == "silver" return .Some("#c0c0c0")
+    if name == "maroon" return .Some("#800000")
+    if name == "olive" return .Some("#808000")
+    if name == "purple" return .Some("#800080")
+    if name == "teal" return .Some("#008080")
+    if name == "navy" return .Some("#000080")
+    if name == "orange" return .Some("#ffa500")
+    if name == "pink" return .Some("#ffc0cb")
+    if name == "brown" return .Some("#a52a2a")
+    if name == "gold" return .Some("#ffd700")
+    if name == "indigo" return .Some("#4b0082")
+    if name == "violet" return .Some("#ee82ee")
+    if name == "darkgray" || name == "darkgrey" return .Some("#a9a9a9")
+    if name == "lightgray" || name == "lightgrey" return .Some("#d3d3d3")
+    if name == "darkblue" return .Some("#00008b")
+    if name == "darkred" return .Some("#8b0000")
+    if name == "darkgreen" return .Some("#006400")
+    if name == "skyblue" return .Some("#87ceeb")
+    if name == "tomato" return .Some("#ff6347")
+    if name == "coral" return .Some("#ff7f50")
+    if name == "salmon" return .Some("#fa8072")
+    if name == "khaki" return .Some("#f0e68c")
+    if name == "beige" return .Some("#f5f5dc")
+    if name == "tan" return .Some("#d2b48c")
+    if name == "crimson" return .Some("#dc143c")
+    if name == "turquoise" return .Some("#40e0d0")
+    if name == "steelblue" return .Some("#4682b4")
+    if name == "royalblue" return .Some("#4169e1")
+    if name == "slategray" return .Some("#708090")
+    if name == "whitesmoke" return .Some("#f5f5f5")
+    if name == "chocolate" return .Some("#d2691e")
+    if name == "orchid" return .Some("#da70d6")
+    if name == "plum" return .Some("#dda0dd")
+    if name == "lavender" return .Some("#e6e6fa")
+    return .None
+}
+
+fn SvgReaderNumbers(s String) cells.List<f64> {
+    var v = cells.Reals()
+    const sc = shapes.NewPathScanner(s)
+    var x = 0.0
+    while sc.Number(&x) {
+        v.Add(x)
+    }
+    return v.Copy()
+}

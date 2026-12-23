@@ -1,0 +1,1104 @@
+package main
+
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.text as strings
+
+enum BlendMode {
+    Normal
+    Darken
+    Multiply
+    ColorBurn
+    Lighten
+    Screen
+    ColorDodge
+    Overlay
+    SoftLight
+    HardLight
+    Difference
+    Exclusion
+    Hue
+    Saturation
+    Color
+    Luminosity
+}
+
+methods BlendMode {
+    fn Value(self) i32 {
+        match self {
+            Normal: 0
+            Darken: 1
+            Multiply: 2
+            ColorBurn: 3
+            Lighten: 4
+            Screen: 5
+            ColorDodge: 6
+            Overlay: 7
+            SoftLight: 8
+            HardLight: 9
+            Difference: 10
+            Exclusion: 11
+            Hue: 12
+            Saturation: 13
+            Color: 14
+            Luminosity: 15
+        }
+    }
+
+    fn ToId(self) String {
+        return BlendModeIds().At(self.Value())
+    }
+
+    fn ToOperator(self) sit.CanvasOperator {
+        match self {
+            Darken: {
+                return sit.CanvasOperator.Darken
+            }
+            Multiply: {
+                return sit.CanvasOperator.Multiply
+            }
+            ColorBurn: {
+                return sit.CanvasOperator.ColorBurn
+            }
+            Lighten: {
+                return sit.CanvasOperator.Lighten
+            }
+            Screen: {
+                return sit.CanvasOperator.Screen
+            }
+            ColorDodge: {
+                return sit.CanvasOperator.ColorDodge
+            }
+            Overlay: {
+                return sit.CanvasOperator.Overlay
+            }
+            SoftLight: {
+                return sit.CanvasOperator.SoftLight
+            }
+            HardLight: {
+                return sit.CanvasOperator.HardLight
+            }
+            Difference: {
+                return sit.CanvasOperator.Difference
+            }
+            Exclusion: {
+                return sit.CanvasOperator.Exclusion
+            }
+            Hue: {
+                return sit.CanvasOperator.HslHue
+            }
+            Saturation: {
+                return sit.CanvasOperator.HslSaturation
+            }
+            Color: {
+                return sit.CanvasOperator.HslColor
+            }
+            Luminosity: {
+                return sit.CanvasOperator.HslLuminosity
+            }
+            _: {
+                return sit.CanvasOperator.Over
+            }
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn BlendModeOf(value i32) BlendMode {
+    if value == 1 return BlendMode.Darken
+    if value == 2 return BlendMode.Multiply
+    if value == 3 return BlendMode.ColorBurn
+    if value == 4 return BlendMode.Lighten
+    if value == 5 return BlendMode.Screen
+    if value == 6 return BlendMode.ColorDodge
+    if value == 7 return BlendMode.Overlay
+    if value == 8 return BlendMode.SoftLight
+    if value == 9 return BlendMode.HardLight
+    if value == 10 return BlendMode.Difference
+    if value == 11 return BlendMode.Exclusion
+    if value == 12 return BlendMode.Hue
+    if value == 13 return BlendMode.Saturation
+    if value == 14 return BlendMode.Color
+    if value == 15 return BlendMode.Luminosity
+    BlendMode.Normal
+}
+
+fn BlendModeIds() cells.List<String> {
+    return cells.TextsOf(["normal", "darken", "multiply", "color-burn", "lighten", "screen", "color-dodge", "overlay", "soft-light", "hard-light", "difference", "exclusion", "hue", "saturation", "color", "luminosity"])
+}
+
+fn BlendModeLabels() cells.List<String> {
+    return cells.TextsOf([i18n.Tr("Normal"), i18n.Tr("Darken"), i18n.Tr("Multiply"), i18n.Tr("Color Burn"), i18n.Tr("Lighten"), i18n.Tr("Screen"), i18n.Tr("Color Dodge"), i18n.Tr("Overlay"), i18n.Tr("Soft Light"), i18n.Tr("Hard Light"), i18n.Tr("Difference"), i18n.Tr("Exclusion"), i18n.Tr("Hue"), i18n.Tr("Saturation"), i18n.Tr("Color"), i18n.Tr("Luminosity")])
+}
+
+fn BlendModeFromId(id Option<String>) BlendMode {
+    const list = BlendModeIds()
+    for i in range(0, list.Size(), 1) {
+        if cells.IsText(id, list.At(i)) return BlendModeOf(i)
+    }
+    return BlendMode.Normal
+}
+
+enum PaintKind {
+    None
+    Solid
+    Linear
+    Radial
+    Freeform
+    Pattern
+}
+
+methods PaintKind {
+    fn Value(self) i32 {
+        match self {
+            None: 0
+            Solid: 1
+            Linear: 2
+            Radial: 3
+            Freeform: 4
+            Pattern: 5
+        }
+    }
+
+    fn ToId(self) String {
+        const names = cells.TextsOf(["none", "solid", "linear", "radial", "freeform", "pattern"])
+        return names.At(self.Value())
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn PaintKindOf(value i32) PaintKind {
+    if value == 1 return PaintKind.Solid
+    if value == 2 return PaintKind.Linear
+    if value == 3 return PaintKind.Radial
+    if value == 4 return PaintKind.Freeform
+    if value == 5 return PaintKind.Pattern
+    PaintKind.None
+}
+
+fn PaintKindFromId(id Option<String>) PaintKind {
+    if cells.IsText(id, "solid") return PaintKind.Solid
+    if cells.IsText(id, "linear") return PaintKind.Linear
+    if cells.IsText(id, "radial") return PaintKind.Radial
+    if cells.IsText(id, "freeform") return PaintKind.Freeform
+    if cells.IsText(id, "pattern") return PaintKind.Pattern
+    return PaintKind.None
+}
+
+struct inkData {
+    r f64
+    g f64
+    b f64
+    hasCmyk bool
+    c f64
+    m f64
+    y f64
+    k f64
+    spot String
+    tint f64
+    swatch String
+}
+
+struct Ink implements cells.Handle<Ink> {
+    cell cells.Cell<inkData>
+
+    fn Clone(self) Ink { Ink { cell = self.cell.Clone() } }
+
+    fn Same(self, other Ink) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn R(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.r }) }
+
+    fn SetR(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.r = value }) }
+
+    fn G(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.g }) }
+
+    fn SetG(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.g = value }) }
+
+    fn B(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.b }) }
+
+    fn SetB(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.b = value }) }
+
+    fn HasCmyk(self) bool { cells.Read(self.cell, fn(data inkData) bool { data.hasCmyk }) }
+
+    fn SetHasCmyk(self, value bool) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.hasCmyk = value }) }
+
+    fn C(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.c }) }
+
+    fn SetC(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.c = value }) }
+
+    fn M(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.m }) }
+
+    fn SetM(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.m = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.y = value }) }
+
+    fn K(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.k }) }
+
+    fn SetK(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.k = value }) }
+
+    fn Spot(self) String { cells.Read(self.cell, fn(data inkData) String { strings.Copy(data.spot) }) }
+
+    fn SetSpot(self, value String) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.spot = strings.Copy(value) }) }
+
+    fn Tint(self) f64 { cells.Read(self.cell, fn(data inkData) f64 { data.tint }) }
+
+    fn SetTint(self, value f64) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.tint = value }) }
+
+    fn Swatch(self) String { cells.Read(self.cell, fn(data inkData) String { strings.Copy(data.swatch) }) }
+
+    fn SetSwatch(self, value String) void { self.cell.Edit(fn(&data inkData) void capture(value) { data.swatch = strings.Copy(value) }) }
+
+    fn SetHex(self, text String) bool {
+        var s = cells.Strip(text)
+        if strings.StartsWith(s, "#") {
+            s = cells.Substring(s, 1, -1)
+        }
+        if cells.Length(s) == 3 {
+            s = values.ByteText(cells.ByteAt(s, 0)) + values.ByteText(cells.ByteAt(s, 0)) + values.ByteText(cells.ByteAt(s, 1)) + values.ByteText(cells.ByteAt(s, 1)) + values.ByteText(cells.ByteAt(s, 2)) + values.ByteText(cells.ByteAt(s, 2))
+        }
+        if cells.Length(s) < 6 return false
+        var v i64 = 0
+        if !values.TryLong("0x" + cells.Substring(s, 0, 6), &v) return false
+        self.SetR(values.RealOfI64((v >> 16) & 0xff) / 255.0)
+        self.SetG(values.RealOfI64((v >> 8) & 0xff) / 255.0)
+        self.SetB(values.RealOfI64(v & 0xff) / 255.0)
+        self.SetHasCmyk(false)
+        return true
+    }
+
+    fn ToHex(self) String {
+        return "#" + values.Hex(values.UlongOfI32(values.IntOfF64(numeric.Round(self.R() * 255.0))), 2) + values.Hex(values.UlongOfI32(values.IntOfF64(numeric.Round(self.G() * 255.0))), 2) + values.Hex(values.UlongOfI32(values.IntOfF64(numeric.Round(self.B() * 255.0))), 2)
+    }
+
+    fn Copy(self) Ink {
+        const o = NewInk()
+        o.SetR(self.R())
+        o.SetG(self.G())
+        o.SetB(self.B())
+        o.SetHasCmyk(self.HasCmyk())
+        o.SetC(self.C())
+        o.SetM(self.M())
+        o.SetY(self.Y())
+        o.SetK(self.K())
+        o.SetSpot(self.Spot())
+        o.SetTint(self.Tint())
+        o.SetSwatch(self.Swatch())
+        return o
+    }
+
+    fn SameValue(self, o Ink) bool {
+        return numeric.Abs(self.R() - o.R()) < 0.002 && numeric.Abs(self.G() - o.G()) < 0.002 && numeric.Abs(self.B() - o.B()) < 0.002 && self.Spot() == o.Spot()
+    }
+
+    fn EnsureCmyk(self) void {
+        if self.HasCmyk() return
+        var result f64 = 0.0
+        var result2 f64 = 0.0
+        var result3 f64 = 0.0
+        var result4 f64 = 0.0
+        ColorManagerGetDefault().RgbToCmyk(self.R(), self.G(), self.B(), &result, &result2, &result3, &result4)
+        self.SetC(result)
+        self.SetM(result2)
+        self.SetY(result3)
+        self.SetK(result4)
+    }
+
+    fn Luminance(self) f64 {
+        return 0.2126 * self.R() + 0.7152 * self.G() + 0.0722 * self.B()
+    }
+
+    fn ToHsl(self, &h f64, &s f64, &l f64) void {
+        const max = numeric.Max(self.R(), numeric.Max(self.G(), self.B()))
+        const min = numeric.Min(self.R(), numeric.Min(self.G(), self.B()))
+        l = (max + min) / 2.0
+        s = 0.0
+        h = s
+        if max - min < 1e-9 return
+        const d = max - min
+        s = d / (2.0 - max - min) if l > 0.5 else d / (max + min)
+        if max == self.R() {
+            h = (self.G() - self.B()) / d + f64.From(6 if self.G() < self.B() else 0)
+        } else {
+            if max == self.G() {
+                h = (self.B() - self.R()) / d + 2.0
+            } else {
+                h = (self.R() - self.G()) / d + 4.0
+            }
+        }
+        h = h / 6.0
+    }
+}
+
+fn NoInk() Ink { Ink { cell = cells.NullCell<inkData>() } }
+
+fn inkFields() inkData {
+
+    inkData {
+        r = 0.0
+        g = 0.0
+        b = 0.0
+        hasCmyk = false
+        c = 0.0
+        m = 0.0
+        y = 0.0
+        k = 1.0
+        spot = ""
+        tint = 1.0
+        swatch = ""
+    }
+}
+
+fn freshInk() Ink {
+
+    Ink { cell = cells.NewCell(inkFields()) }
+}
+
+fn NewInkRgb(r f64, g f64, b f64) Ink {
+    const made = freshInk()
+    made.SetR(numeric.Clamp(r, 0.0, 1.0))
+    made.SetG(numeric.Clamp(g, 0.0, 1.0))
+    made.SetB(numeric.Clamp(b, 0.0, 1.0))
+    made
+}
+
+fn NewInkCmyk(c f64, m f64, y f64, k f64) Ink {
+    const made = freshInk()
+    made.SetHasCmyk(true)
+    made.SetC(numeric.Clamp(c, 0.0, 1.0))
+    made.SetM(numeric.Clamp(m, 0.0, 1.0))
+    made.SetY(numeric.Clamp(y, 0.0, 1.0))
+    made.SetK(numeric.Clamp(k, 0.0, 1.0))
+    var result f64 = 0.0
+    var result2 f64 = 0.0
+    var result3 f64 = 0.0
+    ColorManagerGetDefault().CmykToRgb(made.C(), made.M(), made.Y(), made.K(), &result, &result2, &result3)
+    made.SetR(result)
+    made.SetG(result2)
+    made.SetB(result3)
+    made
+}
+
+fn NewInk() Ink {
+    const made = freshInk()
+    made
+}
+
+fn InkHex(text String) Ink {
+    const ink = NewInk()
+    discard ink.SetHex(text)
+    return ink
+}
+
+fn InkFromHsl(h f64, s f64, l f64) Ink {
+    var h2 = h
+    h2 = h2 - numeric.Floor(h2)
+    if s <= 0.0 return NewInkRgb(l, l, l)
+    const q = l * (1.0 + s) if l < 0.5 else l + s - l * s
+    const p = 2.0 * l - q
+    return NewInkRgb(InkHue(p, q, h2 + 1.0 / 3.0), InkHue(p, q, h2), InkHue(p, q, h2 - 1.0 / 3.0))
+}
+
+fn InkHue(p f64, q f64, t f64) f64 {
+    var t2 = t
+    if t2 < 0.0 {
+        t2 = t2 + 1.0
+    }
+    if t2 > 1.0 {
+        t2 = t2 - 1.0
+    }
+    if t2 < 1.0 / 6.0 return p + (q - p) * 6.0 * t2
+    if t2 < 0.5 return q
+    if t2 < 2.0 / 3.0 return p + (q - p) * (2.0 / 3.0 - t2) * 6.0
+    return p
+}
+
+struct gradientStopData {
+    offset f64
+    color Ink
+    opacity f64
+    midpoint f64
+}
+
+struct GradientStop implements cells.Handle<GradientStop> {
+    cell cells.Cell<gradientStopData>
+
+    fn Clone(self) GradientStop { GradientStop { cell = self.cell.Clone() } }
+
+    fn Same(self, other GradientStop) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Offset(self) f64 { cells.Read(self.cell, fn(data gradientStopData) f64 { data.offset }) }
+
+    fn SetOffset(self, value f64) void { self.cell.Edit(fn(&data gradientStopData) void capture(value) { data.offset = value }) }
+
+    fn Color(self) Ink { cells.Read(self.cell, fn(data gradientStopData) Ink { data.color.Clone() }) }
+
+    fn SetColor(self, value Ink) void { self.cell.Edit(fn(&data gradientStopData) void capture(value) { data.color = value.Clone() }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data gradientStopData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data gradientStopData) void capture(value) { data.opacity = value }) }
+
+    fn Midpoint(self) f64 { cells.Read(self.cell, fn(data gradientStopData) f64 { data.midpoint }) }
+
+    fn SetMidpoint(self, value f64) void { self.cell.Edit(fn(&data gradientStopData) void capture(value) { data.midpoint = value }) }
+
+    fn Copy(self) GradientStop {
+        const s = NewGradientStop(self.Offset(), self.Color().Copy(), self.Opacity())
+        s.SetMidpoint(self.Midpoint())
+        return s
+    }
+}
+
+fn NoGradientStop() GradientStop { GradientStop { cell = cells.NullCell<gradientStopData>() } }
+
+fn gradientStopFields() gradientStopData {
+
+    gradientStopData {
+        offset = 0.0
+        color = NoInk()
+        opacity = 1.0
+        midpoint = 0.5
+    }
+}
+
+fn freshGradientStop() GradientStop {
+
+    GradientStop { cell = cells.NewCell(gradientStopFields()) }
+}
+
+fn NewGradientStop(offset f64, color Ink, opacity f64) GradientStop {
+    const made = freshGradientStop()
+    made.SetOffset(offset)
+    made.SetColor(color.Clone())
+    made.SetOpacity(opacity)
+    made
+}
+
+struct gradientData {
+    stops cells.List<GradientStop>
+    x1 f64
+    y1 f64
+    x2 f64
+    y2 f64
+    radius f64
+    fx f64
+    fy f64
+    aspect f64
+    spread String
+}
+
+struct Gradient implements cells.Handle<Gradient> {
+    cell cells.Cell<gradientData>
+
+    fn Clone(self) Gradient { Gradient { cell = self.cell.Clone() } }
+
+    fn Same(self, other Gradient) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Stops(self) cells.List<GradientStop> { cells.Read(self.cell, fn(data gradientData) cells.List<GradientStop> { data.stops.Clone() }) }
+
+    fn SetStops(self, value cells.List<GradientStop>) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.stops = value.Clone() }) }
+
+    fn X1(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.x1 }) }
+
+    fn SetX1(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.x1 = value }) }
+
+    fn Y1(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.y1 }) }
+
+    fn SetY1(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.y1 = value }) }
+
+    fn X2(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.x2 }) }
+
+    fn SetX2(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.x2 = value }) }
+
+    fn Y2(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.y2 }) }
+
+    fn SetY2(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.y2 = value }) }
+
+    fn Radius(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.radius }) }
+
+    fn SetRadius(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.radius = value }) }
+
+    fn Fx(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.fx }) }
+
+    fn SetFx(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.fx = value }) }
+
+    fn Fy(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.fy }) }
+
+    fn SetFy(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.fy = value }) }
+
+    fn Aspect(self) f64 { cells.Read(self.cell, fn(data gradientData) f64 { data.aspect }) }
+
+    fn SetAspect(self, value f64) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.aspect = value }) }
+
+    fn Spread(self) String { cells.Read(self.cell, fn(data gradientData) String { strings.Copy(data.spread) }) }
+
+    fn SetSpread(self, value String) void { self.cell.Edit(fn(&data gradientData) void capture(value) { data.spread = strings.Copy(value) }) }
+
+    fn Copy(self) Gradient {
+        const g = NewGradient()
+        for s in self.Stops().Items() {
+            g.Stops().Add(s.Copy())
+        }
+        g.SetX1(self.X1())
+        g.SetY1(self.Y1())
+        g.SetX2(self.X2())
+        g.SetY2(self.Y2())
+        g.SetRadius(self.Radius())
+        g.SetFx(self.Fx())
+        g.SetFy(self.Fy())
+        g.SetAspect(self.Aspect())
+        g.SetSpread(self.Spread())
+        return g
+    }
+
+    fn Sort(self) void {
+        self.Stops().Sort(fn(a GradientStop, b GradientStop) i32 {
+            -1 if a.Offset() < b.Offset() else (1 if a.Offset() > b.Offset() else 0)
+        })
+    }
+
+    fn Reverse(self) void {
+        for s in self.Stops().Items() {
+            s.SetOffset(1.0 - s.Offset())
+        }
+        self.Sort()
+    }
+}
+
+fn NoGradient() Gradient { Gradient { cell = cells.NullCell<gradientData>() } }
+
+fn gradientFields() gradientData {
+
+    gradientData {
+        stops = cells.Handles<GradientStop>()
+        x1 = 0.0
+        y1 = 0.5
+        x2 = 1.0
+        y2 = 0.5
+        radius = 0.5
+        fx = 0.5
+        fy = 0.5
+        aspect = 1.0
+        spread = "pad"
+    }
+}
+
+fn freshGradient() Gradient {
+
+    Gradient { cell = cells.NewCell(gradientFields()) }
+}
+
+fn NewGradient() Gradient {
+    const made = freshGradient()
+    made
+}
+
+fn NewGradientTwo(a Ink, b Ink) Gradient {
+    const made = freshGradient()
+    made.Stops().Add(NewGradientStop(0.0, a, 1.0))
+    made.Stops().Add(NewGradientStop(1.0, b, 1.0))
+    made
+}
+
+struct freeformPointData {
+    x f64
+    y f64
+    color Ink
+    spread f64
+}
+
+struct FreeformPoint implements cells.Handle<FreeformPoint> {
+    cell cells.Cell<freeformPointData>
+
+    fn Clone(self) FreeformPoint { FreeformPoint { cell = self.cell.Clone() } }
+
+    fn Same(self, other FreeformPoint) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn X(self) f64 { cells.Read(self.cell, fn(data freeformPointData) f64 { data.x }) }
+
+    fn SetX(self, value f64) void { self.cell.Edit(fn(&data freeformPointData) void capture(value) { data.x = value }) }
+
+    fn Y(self) f64 { cells.Read(self.cell, fn(data freeformPointData) f64 { data.y }) }
+
+    fn SetY(self, value f64) void { self.cell.Edit(fn(&data freeformPointData) void capture(value) { data.y = value }) }
+
+    fn Color(self) Ink { cells.Read(self.cell, fn(data freeformPointData) Ink { data.color.Clone() }) }
+
+    fn SetColor(self, value Ink) void { self.cell.Edit(fn(&data freeformPointData) void capture(value) { data.color = value.Clone() }) }
+
+    fn Spread(self) f64 { cells.Read(self.cell, fn(data freeformPointData) f64 { data.spread }) }
+
+    fn SetSpread(self, value f64) void { self.cell.Edit(fn(&data freeformPointData) void capture(value) { data.spread = value }) }
+
+    fn Copy(self) FreeformPoint {
+        const p = NewFreeformPoint(self.X(), self.Y(), self.Color().Copy())
+        p.SetSpread(self.Spread())
+        return p
+    }
+}
+
+fn NoFreeformPoint() FreeformPoint { FreeformPoint { cell = cells.NullCell<freeformPointData>() } }
+
+fn freeformPointFields() freeformPointData {
+
+    freeformPointData {
+        x = 0.0
+        y = 0.0
+        color = NoInk()
+        spread = 0.6
+    }
+}
+
+fn freshFreeformPoint() FreeformPoint {
+
+    FreeformPoint { cell = cells.NewCell(freeformPointFields()) }
+}
+
+fn NewFreeformPoint(x f64, y f64, color Ink) FreeformPoint {
+    const made = freshFreeformPoint()
+    made.SetX(x)
+    made.SetY(y)
+    made.SetColor(color.Clone())
+    made
+}
+
+struct paintData {
+    kind PaintKind
+    color Ink
+    gradient Gradient
+    freeform cells.List<FreeformPoint>
+    pattern String
+    patternMatrix sit.Matrix
+    overprint bool
+}
+
+struct Paint implements cells.Handle<Paint> {
+    cell cells.Cell<paintData>
+
+    fn Clone(self) Paint { Paint { cell = self.cell.Clone() } }
+
+    fn Same(self, other Paint) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) PaintKind { cells.Read(self.cell, fn(data paintData) PaintKind { data.kind }) }
+
+    fn SetKind(self, value PaintKind) void { self.cell.Edit(fn(&data paintData) void capture(value) { data.kind = value }) }
+
+    fn Color(self) Ink { cells.Read(self.cell, fn(data paintData) Ink { data.color.Clone() }) }
+
+    fn SetColor(self, value Ink) void { self.cell.Edit(fn(&data paintData) void capture(value) { data.color = value.Clone() }) }
+
+    fn Gradient(self) Gradient { cells.Read(self.cell, fn(data paintData) Gradient { data.gradient.Clone() }) }
+
+    fn SetGradient(self, value Gradient) void { self.cell.Edit(fn(&data paintData) void capture(value) { data.gradient = value.Clone() }) }
+
+    fn Freeform(self) cells.List<FreeformPoint> { cells.Read(self.cell, fn(data paintData) cells.List<FreeformPoint> { data.freeform.Clone() }) }
+
+    fn SetFreeform(self, value cells.List<FreeformPoint>) void { self.cell.Edit(fn(&data paintData) void capture(value) { data.freeform = value.Clone() }) }
+
+    fn Pattern(self) String { cells.Read(self.cell, fn(data paintData) String { strings.Copy(data.pattern) }) }
+
+    fn SetPattern(self, value String) void { self.cell.Edit(fn(&data paintData) void capture(value) { data.pattern = strings.Copy(value) }) }
+
+    fn PatternMatrix(self) sit.Matrix { cells.Read(self.cell, fn(data paintData) sit.Matrix { data.patternMatrix }) }
+
+    fn SetPatternMatrix(self, value sit.Matrix) void { self.cell.Edit(fn(&data paintData) void capture(value) { data.patternMatrix = value }) }
+
+    fn Overprint(self) bool { cells.Read(self.cell, fn(data paintData) bool { data.overprint }) }
+
+    fn SetOverprint(self, value bool) void { self.cell.Edit(fn(&data paintData) void capture(value) { data.overprint = value }) }
+
+    fn Visible(self) bool {
+        return self.Kind() != PaintKind.None
+    }
+
+    fn Copy(self) Paint {
+        const p = NewPaint()
+        p.SetKind(self.Kind())
+        p.SetColor(self.Color().Copy())
+        p.SetGradient(self.Gradient().Copy())
+        for f in self.Freeform().Items() {
+            p.Freeform().Add(f.Copy())
+        }
+        p.SetPattern(self.Pattern())
+        p.SetPatternMatrix(self.PatternMatrix())
+        p.SetOverprint(self.Overprint())
+        return p
+    }
+
+    fn Representative(self) Ink {
+        if self.Kind() == PaintKind.Linear || self.Kind() == PaintKind.Radial {
+            if self.Gradient().Stops().Size() > 0 return self.Gradient().Stops().At(0).Color()
+        }
+        if self.Kind() == PaintKind.Freeform && self.Freeform().Size() > 0 return self.Freeform().At(0).Color()
+        return self.Color()
+    }
+}
+
+fn NoPaint() Paint { Paint { cell = cells.NullCell<paintData>() } }
+
+fn paintFields() paintData {
+
+    paintData {
+        kind = PaintKind.None
+        color = NewInk()
+        gradient = NewGradient()
+        freeform = cells.Handles<FreeformPoint>()
+        pattern = ""
+        patternMatrix = sit.IdentityMatrix()
+        overprint = false
+    }
+}
+
+fn freshPaint() Paint {
+
+    Paint { cell = cells.NewCell(paintFields()) }
+}
+
+fn NewPaint() Paint {
+    const made = freshPaint()
+    made.SetPatternMatrix(sit.IdentityMatrix())
+    made
+}
+
+fn NewPaintNone() Paint {
+    const made = freshPaint()
+    made.SetPatternMatrix(sit.IdentityMatrix())
+    made
+}
+
+fn NewPaintSolid(ink Ink) Paint {
+    const made = freshPaint()
+    made.SetPatternMatrix(sit.IdentityMatrix())
+    made.SetKind(PaintKind.Solid)
+    made.SetColor(ink.Clone())
+    made
+}
+
+fn NewPaintHex(hex String) Paint {
+    NewPaintSolid(InkHex(hex))
+}
+
+struct effectData {
+    kind String
+    enabled bool
+    num cells.Map<String, f64>
+    str cells.Map<String, String>
+}
+
+struct Effect implements cells.Handle<Effect> {
+    cell cells.Cell<effectData>
+
+    fn Clone(self) Effect { Effect { cell = self.cell.Clone() } }
+
+    fn Same(self, other Effect) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Kind(self) String { cells.Read(self.cell, fn(data effectData) String { strings.Copy(data.kind) }) }
+
+    fn SetKind(self, value String) void { self.cell.Edit(fn(&data effectData) void capture(value) { data.kind = strings.Copy(value) }) }
+
+    fn Enabled(self) bool { cells.Read(self.cell, fn(data effectData) bool { data.enabled }) }
+
+    fn SetEnabled(self, value bool) void { self.cell.Edit(fn(&data effectData) void capture(value) { data.enabled = value }) }
+
+    fn Num(self) cells.Map<String, f64> { cells.Read(self.cell, fn(data effectData) cells.Map<String, f64> { data.num.Clone() }) }
+
+    fn SetNum(self, value cells.Map<String, f64>) void { self.cell.Edit(fn(&data effectData) void capture(value) { data.num = value.Clone() }) }
+
+    fn Str(self) cells.Map<String, String> { cells.Read(self.cell, fn(data effectData) cells.Map<String, String> { data.str.Clone() }) }
+
+    fn SetStr(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data effectData) void capture(value) { data.str = value.Clone() }) }
+
+    fn GetNum(self, key String, fallback f64) f64 {
+        return values.ValueOr<f64>(self.Num().Get(key), values.Gap()) if self.Num().Has(key) && !values.IsGap(values.ValueOr<f64>(self.Num().Get(key), values.Gap())) else fallback
+    }
+
+    fn GetStr(self, key String, fallback String) String {
+        return cells.OrEmpty(self.Str().Get(key) if self.Str().Has(key) else .Some(strings.Copy(fallback)))
+    }
+
+    fn ApplyNum(self, key String, valueValue f64) Effect {
+        self.Num().Set(strings.Copy(key), valueValue)
+        return self.Clone()
+    }
+
+    fn ApplyStr(self, key String, valueValue String) Effect {
+        self.Str().Set(strings.Copy(key), strings.Copy(valueValue))
+        return self.Clone()
+    }
+
+    fn Copy(self) Effect {
+        const e = NewEffect(self.Kind())
+        e.SetEnabled(self.Enabled())
+        const table = self.Num()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            e.Num().Set(strings.Copy(key), entry)
+        }
+        const table = self.Str()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            e.Str().Set(strings.Copy(key), strings.Copy(entry))
+        }
+        return e
+    }
+
+    fn IsRaster(self) bool {
+        return self.Kind() == "drop-shadow" || self.Kind() == "outer-glow" || self.Kind() == "inner-glow" || self.Kind() == "blur" || self.Kind() == "feather"
+    }
+
+    fn Label(self) String {
+        const subject = self.Kind()
+        if subject == "drop-shadow" return i18n.Tr("Drop Shadow")
+        if subject == "outer-glow" return i18n.Tr("Outer Glow")
+        if subject == "inner-glow" return i18n.Tr("Inner Glow")
+        if subject == "blur" return i18n.Tr("Gaussian Blur")
+        if subject == "feather" return i18n.Tr("Feather")
+        if subject == "round-corners" return i18n.Tr("Round Corners")
+        if subject == "offset" return i18n.Tr("Offset Path")
+        if subject == "roughen" return i18n.Tr("Roughen")
+        if subject == "zigzag" return i18n.Tr("Zig Zag")
+        if subject == "pucker" return i18n.Tr("Pucker and Bloat")
+        if subject == "twist" return i18n.Tr("Twist")
+        if subject == "transform" return i18n.Tr("Transform")
+        if subject == "warp" return i18n.Tr("Warp")
+        if subject == "free-distort" return i18n.Tr("Free Distort")
+        if subject == "outline-stroke" return i18n.Tr("Outline Stroke")
+        return self.Kind()
+    }
+}
+
+fn NoEffect() Effect { Effect { cell = cells.NullCell<effectData>() } }
+
+fn effectFields() effectData {
+
+    effectData {
+        kind = ""
+        enabled = true
+        num = cells.TextMap<f64>(fn(value f64) f64 { value })
+        str = cells.TextTable()
+    }
+}
+
+fn freshEffect() Effect {
+
+    Effect { cell = cells.NewCell(effectFields()) }
+}
+
+fn NewEffect(kind String) Effect {
+    const made = freshEffect()
+    made.SetKind(strings.Copy(kind))
+    made
+}
+
+struct paintLayerData {
+    stroke bool
+    paint Paint
+    opacity f64
+    blend BlendMode
+    visible bool
+    width f64
+    cap shapes.CapKind
+    join shapes.JoinKind
+    miter f64
+    dashes cells.List<f64>
+    dashOffset f64
+    align shapes.StrokeAlign
+    profile cells.List<shapes.WidthPoint>
+    brush String
+    brushScale f64
+    arrowStart String
+    arrowEnd String
+    effects cells.List<Effect>
+}
+
+struct PaintLayer implements cells.Handle<PaintLayer> {
+    cell cells.Cell<paintLayerData>
+
+    fn Clone(self) PaintLayer { PaintLayer { cell = self.cell.Clone() } }
+
+    fn Same(self, other PaintLayer) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Stroke(self) bool { cells.Read(self.cell, fn(data paintLayerData) bool { data.stroke }) }
+
+    fn SetStroke(self, value bool) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.stroke = value }) }
+
+    fn Paint(self) Paint { cells.Read(self.cell, fn(data paintLayerData) Paint { data.paint.Clone() }) }
+
+    fn SetPaint(self, value Paint) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.paint = value.Clone() }) }
+
+    fn Opacity(self) f64 { cells.Read(self.cell, fn(data paintLayerData) f64 { data.opacity }) }
+
+    fn SetOpacity(self, value f64) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.opacity = value }) }
+
+    fn Blend(self) BlendMode { cells.Read(self.cell, fn(data paintLayerData) BlendMode { data.blend }) }
+
+    fn SetBlend(self, value BlendMode) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.blend = value }) }
+
+    fn Visible(self) bool { cells.Read(self.cell, fn(data paintLayerData) bool { data.visible }) }
+
+    fn SetVisible(self, value bool) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.visible = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data paintLayerData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.width = value }) }
+
+    fn Cap(self) shapes.CapKind { cells.Read(self.cell, fn(data paintLayerData) shapes.CapKind { data.cap }) }
+
+    fn SetCap(self, value shapes.CapKind) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.cap = value }) }
+
+    fn Join(self) shapes.JoinKind { cells.Read(self.cell, fn(data paintLayerData) shapes.JoinKind { data.join }) }
+
+    fn SetJoin(self, value shapes.JoinKind) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.join = value }) }
+
+    fn Miter(self) f64 { cells.Read(self.cell, fn(data paintLayerData) f64 { data.miter }) }
+
+    fn SetMiter(self, value f64) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.miter = value }) }
+
+    fn Dashes(self) cells.List<f64> { cells.Read(self.cell, fn(data paintLayerData) cells.List<f64> { data.dashes.Clone() }) }
+
+    fn SetDashes(self, value cells.List<f64>) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.dashes = value.Clone() }) }
+
+    fn DashOffset(self) f64 { cells.Read(self.cell, fn(data paintLayerData) f64 { data.dashOffset }) }
+
+    fn SetDashOffset(self, value f64) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.dashOffset = value }) }
+
+    fn Align(self) shapes.StrokeAlign { cells.Read(self.cell, fn(data paintLayerData) shapes.StrokeAlign { data.align }) }
+
+    fn SetAlign(self, value shapes.StrokeAlign) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.align = value }) }
+
+    fn Profile(self) cells.List<shapes.WidthPoint> { cells.Read(self.cell, fn(data paintLayerData) cells.List<shapes.WidthPoint> { data.profile.Clone() }) }
+
+    fn SetProfile(self, value cells.List<shapes.WidthPoint>) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.profile = value.Clone() }) }
+
+    fn Brush(self) String { cells.Read(self.cell, fn(data paintLayerData) String { strings.Copy(data.brush) }) }
+
+    fn SetBrush(self, value String) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.brush = strings.Copy(value) }) }
+
+    fn BrushScale(self) f64 { cells.Read(self.cell, fn(data paintLayerData) f64 { data.brushScale }) }
+
+    fn SetBrushScale(self, value f64) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.brushScale = value }) }
+
+    fn ArrowStart(self) String { cells.Read(self.cell, fn(data paintLayerData) String { strings.Copy(data.arrowStart) }) }
+
+    fn SetArrowStart(self, value String) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.arrowStart = strings.Copy(value) }) }
+
+    fn ArrowEnd(self) String { cells.Read(self.cell, fn(data paintLayerData) String { strings.Copy(data.arrowEnd) }) }
+
+    fn SetArrowEnd(self, value String) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.arrowEnd = strings.Copy(value) }) }
+
+    fn Effects(self) cells.List<Effect> { cells.Read(self.cell, fn(data paintLayerData) cells.List<Effect> { data.effects.Clone() }) }
+
+    fn SetEffects(self, value cells.List<Effect>) void { self.cell.Edit(fn(&data paintLayerData) void capture(value) { data.effects = value.Clone() }) }
+
+    fn Copy(self) PaintLayer {
+        const o = NewPaintLayer()
+        o.SetStroke(self.Stroke())
+        o.SetPaint(self.Paint().Copy())
+        o.SetOpacity(self.Opacity())
+        o.SetBlend(self.Blend())
+        o.SetVisible(self.Visible())
+        o.SetWidth(self.Width())
+        o.SetCap(self.Cap())
+        o.SetJoin(self.Join())
+        o.SetMiter(self.Miter())
+        o.SetDashes(self.Dashes().Copy())
+        o.SetDashOffset(self.DashOffset())
+        o.SetAlign(self.Align())
+        for w in self.Profile().Items() {
+            o.Profile().Add(w.Copy())
+        }
+        o.SetBrush(self.Brush())
+        o.SetBrushScale(self.BrushScale())
+        o.SetArrowStart(self.ArrowStart())
+        o.SetArrowEnd(self.ArrowEnd())
+        for e in self.Effects().Items() {
+            o.Effects().Add(e.Copy())
+        }
+        return o
+    }
+}
+
+fn NoPaintLayer() PaintLayer { PaintLayer { cell = cells.NullCell<paintLayerData>() } }
+
+fn paintLayerFields() paintLayerData {
+
+    paintLayerData {
+        stroke = false
+        paint = NewPaint()
+        opacity = 1.0
+        blend = BlendMode.Normal
+        visible = true
+        width = 1.0
+        cap = shapes.CapKind.Butt
+        join = shapes.JoinKind.Miter
+        miter = 10.0
+        dashes = cells.Reals()
+        dashOffset = 0.0
+        align = shapes.StrokeAlign.Center
+        profile = cells.Handles<shapes.WidthPoint>()
+        brush = ""
+        brushScale = 1.0
+        arrowStart = ""
+        arrowEnd = ""
+        effects = cells.Handles<Effect>()
+    }
+}
+
+fn freshPaintLayer() PaintLayer {
+
+    PaintLayer { cell = cells.NewCell(paintLayerFields()) }
+}
+
+fn NewPaintLayerFill(paint Paint) PaintLayer {
+    const made = freshPaintLayer()
+    made.SetStroke(false)
+    made.SetPaint(paint.Clone())
+    made
+}
+
+fn NewPaintLayerLine(paint Paint, width f64) PaintLayer {
+    const made = freshPaintLayer()
+    made.SetStroke(true)
+    made.SetPaint(paint.Clone())
+    made.SetWidth(width)
+    made
+}
+
+fn NewPaintLayer() PaintLayer {
+    const made = freshPaintLayer()
+    made
+}

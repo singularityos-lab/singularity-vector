@@ -1,0 +1,142 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sit
+
+struct canvasRulersData {
+    canvas weakVectorCanvas
+}
+
+struct CanvasRulers implements cells.Handle<CanvasRulers> {
+    cell cells.Cell<canvasRulersData>
+
+    fn Clone(self) CanvasRulers { CanvasRulers { cell = self.cell.Clone() } }
+
+    fn Same(self, other CanvasRulers) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Canvas(self) VectorCanvas { cells.Read(self.cell, fn(data canvasRulersData) VectorCanvas { data.canvas.Get() }) }
+
+    fn SetCanvas(self, value VectorCanvas) void { self.cell.Edit(fn(&data canvasRulersData) void capture(value) { data.canvas = value.Weak() }) }
+
+    fn OnRuler(self, x f64, y f64, height i32) bool {
+        return x < f64.From(CanvasRulersSize()) || y > f64.From(height - CanvasRulersSize())
+    }
+
+    fn VerticalAt(self, x f64) bool {
+        return x < f64.From(CanvasRulersSize())
+    }
+
+    fn InsideView(self, x f64, y f64, height i32) bool {
+        return x > f64.From(CanvasRulersSize()) && y < f64.From(height - CanvasRulersSize())
+    }
+
+    fn Draw(self, cr sit.Canvas, width i32, height i32) void {
+        const bg = 0.17 if self.Canvas().Dark() else 0.95
+        const top = f64.From(height - CanvasRulersSize())
+        cr.SetSourceRgb(bg, bg, bg)
+        cr.Rectangle(0.0, top, f64.From(width), f64.From(CanvasRulersSize()))
+        cr.Rectangle(0.0, 0.0, f64.From(CanvasRulersSize()), f64.From(height))
+        cr.Fill()
+        const fg = self.Canvas().base().GetColor()
+        cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.12)
+        cr.SetLineWidth(1.0)
+        cr.MoveTo(f64.From(CanvasRulersSize()), top + 0.5)
+        cr.LineTo(f64.From(width), top + 0.5)
+        cr.MoveTo(f64.From(CanvasRulersSize()) - 0.5, 0.0)
+        cr.LineTo(f64.From(CanvasRulersSize()) - 0.5, top)
+        cr.Stroke()
+        cr.SetSourceRgba(fg.Red, fg.Green, fg.Blue, 0.6)
+        const unit = UnitsFactor(self.Canvas().Doc().Units())
+        const target = 80.0 / self.Canvas().Zoom() / unit
+        var step = numeric.Pow(10.0, numeric.Floor(numeric.Log10(target)))
+        if target / step > 5.0 {
+            step = step * 5.0
+        } else {
+            if target / step > 2.0 {
+                step = step * 2.0
+            }
+        }
+        const docStep = step * unit
+        cr.SetFontSize(9.0)
+        const tl = self.Canvas().ToDoc(0.0, 0.0)
+        const br = self.Canvas().ToDoc(f64.From(width), f64.From(height))
+        var x = numeric.Floor(tl.X / docStep) * docStep
+        while x < br.X {
+            const sx = (x - self.Canvas().Ox()) * self.Canvas().Zoom()
+            if sx < f64.From(CanvasRulersSize()) {
+                x += docStep / 10.0
+                continue
+            }
+            const major = numeric.Mod(numeric.Abs(numeric.Round(x / docStep * 10.0)), 10.0) == 0.0
+            cr.MoveTo(numeric.Round(sx) + 0.5, top)
+            cr.LineTo(numeric.Round(sx) + 0.5, f64.From(height - 4) if major else top + 5.0)
+            if major {
+                cr.MoveTo(sx + 3.0, f64.From(height - 5))
+                cr.ShowText(UnitsFormat(x / unit))
+            }
+            x += docStep / 10.0
+        }
+        var y = numeric.Floor(tl.Y / docStep) * docStep
+        while y < br.Y {
+            const sy = (y - self.Canvas().Oy()) * self.Canvas().Zoom()
+            if sy > top {
+                y += docStep / 10.0
+                continue
+            }
+            const major = numeric.Mod(numeric.Abs(numeric.Round(y / docStep * 10.0)), 10.0) == 0.0
+            cr.MoveTo(f64.From(CanvasRulersSize()), numeric.Round(sy) + 0.5)
+            cr.LineTo(4.0 if major else f64.From(CanvasRulersSize() - 5), numeric.Round(sy) + 0.5)
+            if major {
+                cr.Save()
+                cr.MoveTo(10.0, sy - 3.0)
+                cr.Rotate(-numeric.Pi() / 2.0)
+                cr.ShowText(UnitsFormat(y / unit))
+                cr.Restore()
+            }
+            y += docStep / 10.0
+        }
+        cr.Stroke()
+        const s = self.Canvas().ToScreen(self.Canvas().Pointer())
+        cr.SetSourceRgb(0.9, 0.2, 0.3)
+        if s.X >= f64.From(CanvasRulersSize()) {
+            cr.MoveTo(s.X, top)
+            cr.LineTo(s.X, f64.From(height))
+        }
+        if s.Y <= top {
+            cr.MoveTo(0.0, s.Y)
+            cr.LineTo(f64.From(CanvasRulersSize()), s.Y)
+        }
+        cr.Stroke()
+        cr.SetSourceRgb(bg, bg, bg)
+        cr.Rectangle(0.0, top, f64.From(CanvasRulersSize()), f64.From(CanvasRulersSize()))
+        cr.Fill()
+    }
+}
+
+fn NoCanvasRulers() CanvasRulers { CanvasRulers { cell = cells.NullCell<canvasRulersData>() } }
+
+fn canvasRulersFields() canvasRulersData {
+
+    canvasRulersData {
+        canvas = NoVectorCanvas().Weak()
+    }
+}
+
+fn freshCanvasRulers() CanvasRulers {
+
+    CanvasRulers { cell = cells.NewCell(canvasRulersFields()) }
+}
+
+fn NewCanvasRulers(canvas VectorCanvas) CanvasRulers {
+    const made = freshCanvasRulers()
+    made.SetCanvas(canvas.Clone())
+    canvas.base().AddCssClass("sx-rulers")
+    made
+}
+
+fn CanvasRulersSize() i32 { 20 }

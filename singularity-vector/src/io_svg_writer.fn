@@ -1,0 +1,1060 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.streams
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct svgOptionsData {
+    decimals i32
+    styling String
+    native bool
+    minify bool
+    responsive bool
+    textOutlines bool
+    linkImages bool
+    artboard i32
+    allArtboards bool
+    area Option<shapes.Rect>
+    only cells.List<VectorNode>
+    scale f64
+}
+
+struct SvgOptions implements cells.Handle<SvgOptions> {
+    cell cells.Cell<svgOptionsData>
+
+    fn Clone(self) SvgOptions { SvgOptions { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgOptions) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Decimals(self) i32 { cells.Read(self.cell, fn(data svgOptionsData) i32 { data.decimals }) }
+
+    fn SetDecimals(self, value i32) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.decimals = value }) }
+
+    fn Styling(self) String { cells.Read(self.cell, fn(data svgOptionsData) String { strings.Copy(data.styling) }) }
+
+    fn SetStyling(self, value String) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.styling = strings.Copy(value) }) }
+
+    fn Native(self) bool { cells.Read(self.cell, fn(data svgOptionsData) bool { data.native }) }
+
+    fn SetNative(self, value bool) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.native = value }) }
+
+    fn Minify(self) bool { cells.Read(self.cell, fn(data svgOptionsData) bool { data.minify }) }
+
+    fn SetMinify(self, value bool) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.minify = value }) }
+
+    fn Responsive(self) bool { cells.Read(self.cell, fn(data svgOptionsData) bool { data.responsive }) }
+
+    fn SetResponsive(self, value bool) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.responsive = value }) }
+
+    fn TextOutlines(self) bool { cells.Read(self.cell, fn(data svgOptionsData) bool { data.textOutlines }) }
+
+    fn SetTextOutlines(self, value bool) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.textOutlines = value }) }
+
+    fn LinkImages(self) bool { cells.Read(self.cell, fn(data svgOptionsData) bool { data.linkImages }) }
+
+    fn SetLinkImages(self, value bool) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.linkImages = value }) }
+
+    fn Artboard(self) i32 { cells.Read(self.cell, fn(data svgOptionsData) i32 { data.artboard }) }
+
+    fn SetArtboard(self, value i32) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.artboard = value }) }
+
+    fn AllArtboards(self) bool { cells.Read(self.cell, fn(data svgOptionsData) bool { data.allArtboards }) }
+
+    fn SetAllArtboards(self, value bool) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.allArtboards = value }) }
+
+    fn Area(self) Option<shapes.Rect> { cells.Read(self.cell, fn(data svgOptionsData) Option<shapes.Rect> { data.area }) }
+
+    fn SetArea(self, value Option<shapes.Rect>) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.area = value }) }
+
+    fn Only(self) cells.List<VectorNode> { cells.Read(self.cell, fn(data svgOptionsData) cells.List<VectorNode> { data.only.Clone() }) }
+
+    fn SetOnly(self, value cells.List<VectorNode>) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.only = value.Clone() }) }
+
+    fn Scale(self) f64 { cells.Read(self.cell, fn(data svgOptionsData) f64 { data.scale }) }
+
+    fn SetScale(self, value f64) void { self.cell.Edit(fn(&data svgOptionsData) void capture(value) { data.scale = value }) }
+}
+
+fn NoSvgOptions() SvgOptions { SvgOptions { cell = cells.NullCell<svgOptionsData>() } }
+
+fn svgOptionsFields() svgOptionsData {
+
+    svgOptionsData {
+        decimals = 3
+        styling = "attributes"
+        native = true
+        minify = false
+        responsive = false
+        textOutlines = false
+        linkImages = false
+        artboard = -1
+        allArtboards = true
+        area = .None
+        only = cells.NullList<VectorNode>()
+        scale = 1.0
+    }
+}
+
+fn freshSvgOptions() SvgOptions {
+
+    SvgOptions { cell = cells.NewCell(svgOptionsFields()) }
+}
+
+fn NewSvgOptions() SvgOptions {
+    const made = freshSvgOptions()
+    made
+}
+
+struct svgWriterData {
+    doc VectorDocument
+    opts SvgOptions
+    defs cells.Writer
+    css cells.Writer
+    classes cells.Map<String, String>
+    symbolsWritten cells.Set<String>
+    patternsWritten cells.Set<String>
+    ids i32
+    ctx RenderContext
+}
+
+struct SvgWriter implements cells.Handle<SvgWriter> {
+    cell cells.Cell<svgWriterData>
+
+    fn Clone(self) SvgWriter { SvgWriter { cell = self.cell.Clone() } }
+
+    fn Same(self, other SvgWriter) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Doc(self) VectorDocument { cells.Read(self.cell, fn(data svgWriterData) VectorDocument { data.doc.Clone() }) }
+
+    fn SetDoc(self, value VectorDocument) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Opts(self) SvgOptions { cells.Read(self.cell, fn(data svgWriterData) SvgOptions { data.opts.Clone() }) }
+
+    fn SetOpts(self, value SvgOptions) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.opts = value.Clone() }) }
+
+    fn Defs(self) cells.Writer { cells.Read(self.cell, fn(data svgWriterData) cells.Writer { data.defs.Clone() }) }
+
+    fn SetDefs(self, value cells.Writer) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.defs = value.Clone() }) }
+
+    fn Css(self) cells.Writer { cells.Read(self.cell, fn(data svgWriterData) cells.Writer { data.css.Clone() }) }
+
+    fn SetCss(self, value cells.Writer) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.css = value.Clone() }) }
+
+    fn Classes(self) cells.Map<String, String> { cells.Read(self.cell, fn(data svgWriterData) cells.Map<String, String> { data.classes.Clone() }) }
+
+    fn SetClasses(self, value cells.Map<String, String>) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.classes = value.Clone() }) }
+
+    fn SymbolsWritten(self) cells.Set<String> { cells.Read(self.cell, fn(data svgWriterData) cells.Set<String> { data.symbolsWritten.Clone() }) }
+
+    fn SetSymbolsWritten(self, value cells.Set<String>) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.symbolsWritten = value.Clone() }) }
+
+    fn PatternsWritten(self) cells.Set<String> { cells.Read(self.cell, fn(data svgWriterData) cells.Set<String> { data.patternsWritten.Clone() }) }
+
+    fn SetPatternsWritten(self, value cells.Set<String>) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.patternsWritten = value.Clone() }) }
+
+    fn Ids(self) i32 { cells.Read(self.cell, fn(data svgWriterData) i32 { data.ids }) }
+
+    fn SetIds(self, value i32) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.ids = value }) }
+
+    fn Ctx(self) RenderContext { cells.Read(self.cell, fn(data svgWriterData) RenderContext { data.ctx.Clone() }) }
+
+    fn SetCtx(self, value RenderContext) void { self.cell.Edit(fn(&data svgWriterData) void capture(value) { data.ctx = value.Clone() }) }
+
+    fn NextId(self, prefix String) String {
+        self.SetIds(self.Ids() + 1)
+        return prefix + format.I32(self.Ids())
+    }
+
+    fn N(self, v f64) String {
+        return shapes.PathDataFmt(v, self.Opts().Decimals())
+    }
+
+    fn Esc(self, s String) String {
+        return cells.EscapeMarkup(s)
+    }
+
+    fn Nl(self) String {
+        return "" if self.Opts().Minify() else "\n"
+    }
+
+    fn Area(self) shapes.Rect {
+        if !self.Opts().Area().IsNone() return values.Must(self.Opts().Area())
+        if self.Opts().Artboard() >= 0 && self.Opts().Artboard() < self.Doc().Artboards().Size() return self.Doc().Artboards().At(self.Opts().Artboard()).Rect()
+        if self.Doc().Artboards().Size() == 0 {
+            const c = self.Doc().ContentBounds()
+            return c if c.W > 0.0 else shapes.NewRect(0.0, 0.0, 100.0, 100.0)
+        }
+        var box = self.Doc().Artboards().At(0).Rect()
+        if self.Opts().AllArtboards() {
+            for a in self.Doc().Artboards().Items() {
+                box = box.Union(a.Rect())
+            }
+        }
+        return box
+    }
+
+    fn Document(self) String {
+        const r = self.Area()
+        const body = cells.NewWriter()
+        if !self.Opts().Only().IsNull() {
+            for node in self.Opts().Only().Items() {
+                body.Append(self.NodeSvg(node, 1))
+            }
+        } else {
+            for l in self.Doc().Layers().Items() {
+                if !l.Printable() && !self.Opts().Native() continue
+                body.Append(self.NodeSvg(l.base, 1))
+            }
+        }
+        const outSvg = cells.NewWriter()
+        outSvg.Append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>" + self.Nl())
+        outSvg.Append("<svg xmlns=\"http://www.w3.org/2000/svg\" xmlns:xlink=\"http://www.w3.org/1999/xlink\"")
+        if !self.Opts().Responsive() {
+            outSvg.Append(" width=\"" + self.N(r.W * self.Opts().Scale()) + "\" height=\"" + self.N(r.H * self.Opts().Scale()) + "\"")
+        }
+        outSvg.Append(" viewBox=\"" + self.N(r.X) + " " + self.N(r.Y) + " " + self.N(r.W) + " " + self.N(r.H) + "\"")
+        outSvg.Append(">" + self.Nl())
+        if self.Doc().Title() != "" && self.Opts().Native() {
+            outSvg.Append("<title>" + self.Esc(self.Doc().Title()) + "</title>" + self.Nl())
+        }
+        if self.Css().Len() > 0 {
+            outSvg.Append("<style>" + self.Nl() + self.Css().Text() + "</style>" + self.Nl())
+        }
+        if self.Defs().Len() > 0 {
+            outSvg.Append("<defs>" + self.Nl() + self.Defs().Text() + "</defs>" + self.Nl())
+        }
+        outSvg.Append(body.Text())
+        if self.Opts().Native() {
+            const hash = platform.ComputeForText(platform.ChecksumType.Sha256, outSvg.Text())
+            const native = NativeFormatToString(self.Doc(), true, false)
+            const packed = GzipCompress(values.OctetsOfText(native))
+            outSvg.Append("<metadata><vector:document xmlns:vector=\"" + SvgWriterNs() + "\" version=\"1\" encoding=\"gzip-base64\" preview-sha256=\"" + hash + "\">" + values.EncodeBase64(packed) + "</vector:document></metadata>" + self.Nl())
+        }
+        outSvg.Append("</svg>" + self.Nl())
+        return outSvg.Text()
+    }
+
+    fn StyleAttrs(self, props cells.Map<String, String>) String {
+        if props.Size() == 0 return ""
+        const keys = cells.Texts()
+        keys.AddAll(props.Keys())
+        keys.Sort(strings.Compare)
+        if self.Opts().Styling() == "inline" {
+            const b = cells.NewWriter()
+            for k in keys.Items() {
+                b.Append(k + ":" + cells.OrEmpty(props.Get(k)) + ";")
+            }
+            return " style=\"" + self.Esc(b.Text()) + "\""
+        }
+        if self.Opts().Styling() == "classes" {
+            const b = cells.NewWriter()
+            for k in keys.Items() {
+                b.Append(k + ":" + cells.OrEmpty(props.Get(k)) + ";")
+            }
+            const decl = b.Text()
+            if !self.Classes().Has(decl) {
+                const cls = "cls-" + format.I32(self.Classes().Size() + 1)
+                self.Classes().Set(strings.Copy(decl), strings.Copy(cls))
+                self.Css().Append("." + cls + "{" + decl + "}" + self.Nl())
+            }
+            return " class=\"" + cells.OrEmpty(self.Classes().Get(decl)) + "\""
+        }
+        const a = cells.NewWriter()
+        for k in keys.Items() {
+            if k == "mix-blend-mode" || k == "isolation" continue
+            a.Append(" " + k + "=\"" + self.Esc(cells.OrEmpty(props.Get(k))) + "\"")
+        }
+        const extra = cells.NewWriter()
+        for k2 in keys.Items() {
+            if k2 == "mix-blend-mode" || k2 == "isolation" {
+                extra.Append(k2 + ":" + cells.OrEmpty(props.Get(k2)) + ";")
+            }
+        }
+        if extra.Len() > 0 {
+            a.Append(" style=\"" + extra.Text() + "\"")
+        }
+        return a.Text()
+    }
+
+    fn MatrixAttr(self, m sit.Matrix) String {
+        if m.Xx == 1.0 && m.Yx == 0.0 && m.Xy == 0.0 && m.Yy == 1.0 && m.X0 == 0.0 && m.Y0 == 0.0 return ""
+        return " transform=\"matrix(" + self.N(m.Xx) + " " + self.N(m.Yx) + " " + self.N(m.Xy) + " " + self.N(m.Yy) + " " + self.N(m.X0) + " " + self.N(m.Y0) + ")\""
+    }
+
+    fn Color(self, ink Ink) String {
+        const c = RendererResolveInk(ink, self.Ctx())
+        return c.ToHex()
+    }
+
+    fn PaintRef(self, p Paint, box shapes.Rect) String {
+        const subject = p.Kind()
+        if subject == PaintKind.Solid return self.Color(p.Color())
+        if subject == PaintKind.Linear || subject == PaintKind.Radial {
+            return "url(#" + self.GradientDef(p) + ")"
+        }
+        if subject == PaintKind.Pattern {
+            const id = self.PatternDef(p)
+            return "url(#" + cells.OrEmpty(id) + ")" if !id.IsNone() else "none"
+        }
+        if subject == PaintKind.Freeform return "url(#" + self.RasterPaintDef(p, box) + ")"
+        return "none"
+    }
+
+    fn GradientDef(self, p Paint) String {
+        const g = p.Gradient()
+        const id = self.NextId("grad")
+        const b = cells.NewWriter()
+        if p.Kind() == PaintKind.Radial {
+            const r = numeric.Hypot(g.X2() - g.X1(), g.Y2() - g.Y1())
+            const angle = numeric.Atan2(g.Y2() - g.Y1(), g.X2() - g.X1()) * 180.0 / numeric.Pi()
+            var tr = ""
+            if numeric.Abs(g.Aspect() - 1.0) > 1e-6 {
+                tr = " gradientTransform=\"translate(" + self.N(g.X1()) + " " + self.N(g.Y1()) + ") rotate(" + self.N(angle) + ") scale(1 " + self.N(g.Aspect()) + ") rotate(" + self.N(-angle) + ") translate(" + self.N(-g.X1()) + " " + self.N(-g.Y1()) + ")\""
+            }
+            b.Append("<radialGradient id=\"" + id + "\" gradientUnits=\"userSpaceOnUse\" cx=\"" + self.N(g.X1()) + "\" cy=\"" + self.N(g.Y1()) + "\" r=\"" + self.N(r) + "\" fx=\"" + self.N(g.Fx()) + "\" fy=\"" + self.N(g.Fy()) + "\"" + tr + " spreadMethod=\"" + g.Spread() + "\">")
+        } else {
+            b.Append("<linearGradient id=\"" + id + "\" gradientUnits=\"userSpaceOnUse\" x1=\"" + self.N(g.X1()) + "\" y1=\"" + self.N(g.Y1()) + "\" x2=\"" + self.N(g.X2()) + "\" y2=\"" + self.N(g.Y2()) + "\" spreadMethod=\"" + g.Spread() + "\">")
+        }
+        const stops = cells.Handles<GradientStop>()
+        stops.AddAll(g.Stops())
+        stops.Sort(fn(x GradientStop, y GradientStop) i32 {
+            -1 if x.Offset() < y.Offset() else (1 if x.Offset() > y.Offset() else 0)
+        })
+        for i in range(0, stops.Size(), 1) {
+            const s = stops.At(i)
+            b.Append("<stop offset=\"" + self.N(s.Offset()) + "\" stop-color=\"" + self.Color(s.Color()) + "\"" + (" stop-opacity=\"" + self.N(s.Opacity()) + "\"" if s.Opacity() < 1.0 else "") + "/>")
+            if i + 1 < stops.Size() && numeric.Abs(s.Midpoint() - 0.5) > 0.01 {
+                const nx = stops.At(i + 1)
+                const mid = InterpolateInk(RendererResolveInk(s.Color(), self.Ctx()), RendererResolveInk(nx.Color(), self.Ctx()), 0.5)
+                b.Append("<stop offset=\"" + self.N(s.Offset() + (nx.Offset() - s.Offset()) * s.Midpoint()) + "\" stop-color=\"" + mid.ToHex() + "\"/>")
+            }
+        }
+        b.Append("</radialGradient>" if p.Kind() == PaintKind.Radial else "</linearGradient>")
+        self.Defs().Append(b.Text() + self.Nl())
+        return id
+    }
+
+    fn PatternDef(self, p Paint) Option<String> {
+        const def = self.Doc().FindPattern(p.Pattern())
+        if def.IsNull() return .None
+        const id = self.NextId("pat")
+        const tileBox = def.Tile().GeometricBounds()
+        const ox = -tileBox.X if tileBox.W >= 0.0 else 0.0
+        const oy = -tileBox.Y if tileBox.W >= 0.0 else 0.0
+        const tw = def.W() + def.Hspace()
+        const th = def.H() + def.Vspace()
+        var pw = tw
+        var ph = th
+        const b = cells.NewWriter()
+        const content = cells.NewWriter()
+        const savedOnly = self.Opts().Only()
+        const inner = self.NodeSvg(def.Tile().base, 2)
+        if def.Tiling() == "brick-row" || def.Tiling() == "hex-row" {
+            ph = th * 1.5 if def.Tiling() == "hex-row" else th * 2.0
+            const shift = tw / 2.0 if def.Tiling() == "hex-row" else def.Offset() * tw
+            const dy = th * 0.75 if def.Tiling() == "hex-row" else th
+            content.Append("<g transform=\"translate(" + self.N(ox) + " " + self.N(oy) + ")\">" + inner + "</g>")
+            content.Append("<g transform=\"translate(" + self.N(ox + shift) + " " + self.N(oy + dy) + ")\">" + inner + "</g>")
+            content.Append("<g transform=\"translate(" + self.N(ox + shift - tw) + " " + self.N(oy + dy) + ")\">" + inner + "</g>")
+        } else {
+            if def.Tiling() == "brick-col" || def.Tiling() == "hex-col" {
+                pw = tw * 1.5 if def.Tiling() == "hex-col" else tw * 2.0
+                const shift = th / 2.0 if def.Tiling() == "hex-col" else def.Offset() * th
+                const dx = tw * 0.75 if def.Tiling() == "hex-col" else tw
+                content.Append("<g transform=\"translate(" + self.N(ox) + " " + self.N(oy) + ")\">" + inner + "</g>")
+                content.Append("<g transform=\"translate(" + self.N(ox + dx) + " " + self.N(oy + shift) + ")\">" + inner + "</g>")
+                content.Append("<g transform=\"translate(" + self.N(ox + dx) + " " + self.N(oy + shift - th) + ")\">" + inner + "</g>")
+            } else {
+                content.Append("<g transform=\"translate(" + self.N(ox) + " " + self.N(oy) + ")\">" + inner + "</g>")
+            }
+        }
+        self.Opts().SetOnly(savedOnly.Clone())
+        const m = p.PatternMatrix()
+        var tr = ""
+        if !(m.Xx == 1.0 && m.Yx == 0.0 && m.Xy == 0.0 && m.Yy == 1.0 && m.X0 == 0.0 && m.Y0 == 0.0) {
+            tr = " patternTransform=\"matrix(" + self.N(m.Xx) + " " + self.N(m.Yx) + " " + self.N(m.Xy) + " " + self.N(m.Yy) + " " + self.N(m.X0) + " " + self.N(m.Y0) + ")\""
+        }
+        b.Append("<pattern id=\"" + id + "\" patternUnits=\"userSpaceOnUse\" width=\"" + self.N(pw) + "\" height=\"" + self.N(ph) + "\"" + tr + ">" + content.Text() + "</pattern>")
+        self.Defs().Append(b.Text() + self.Nl())
+        return .Some(strings.Copy(id))
+    }
+
+    fn RasterPaintDef(self, p Paint, box shapes.Rect) String {
+        const id = self.NextId("img")
+        const scale = 2.0
+        const w = numeric.MaxInt(1, values.IntOfF64(box.W * scale))
+        const h = numeric.MaxInt(1, values.IntOfF64(box.H * scale))
+        const surface = drawing.NewPicture(w, h)
+        const cr = surface.Canvas()
+        cr.Scale(scale, scale)
+        cr.Translate(-box.X, -box.Y)
+        RendererSetPaint(cr, p, box, self.Ctx(), NoInk())
+        cr.Paint()
+        const data = SvgWriterPngBase64(surface)
+        self.Defs().Append("<pattern id=\"" + id + "\" patternUnits=\"userSpaceOnUse\" x=\"" + self.N(box.X) + "\" y=\"" + self.N(box.Y) + "\" width=\"" + self.N(box.W) + "\" height=\"" + self.N(box.H) + "\"><image width=\"" + self.N(box.W) + "\" height=\"" + self.N(box.H) + "\" href=\"data:image/png;base64," + data + "\"/></pattern>" + self.Nl())
+        return id
+    }
+
+    fn FilterDef(self, node VectorNode) Option<String> {
+        const parts = cells.NewWriter()
+        const merge = cells.Texts()
+        var k = 0
+        var blurSource = false
+        for e in node.Effects().Items() {
+            if !e.Enabled() || !e.IsRaster() continue
+            k += 1
+            const res = "e" + format.I32(k)
+            const subject = e.Kind()
+            if subject == "drop-shadow" {
+                const c = InkHex(e.GetStr("color", "#000000"))
+                parts.Append("<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"" + self.N(e.GetNum("blur", 5.0) / 2.0) + "\"/>")
+                parts.Append("<feOffset dx=\"" + self.N(e.GetNum("dx", 7.0)) + "\" dy=\"" + self.N(e.GetNum("dy", 7.0)) + "\" result=\"" + res + "o\"/>")
+                parts.Append("<feFlood flood-color=\"" + c.ToHex() + "\" flood-opacity=\"" + self.N(e.GetNum("opacity", 0.6)) + "\"/>")
+                parts.Append("<feComposite in2=\"" + res + "o\" operator=\"in\" result=\"" + res + "\"/>")
+                merge.Add(strings.Copy(res))
+            }
+            if subject == "outer-glow" {
+                const c = InkHex(e.GetStr("color", "#000000"))
+                parts.Append("<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"" + self.N(e.GetNum("blur", 5.0) / 2.0) + "\" result=\"" + res + "b\"/>")
+                parts.Append("<feFlood flood-color=\"" + c.ToHex() + "\" flood-opacity=\"" + self.N(e.GetNum("opacity", 0.75)) + "\"/>")
+                parts.Append("<feComposite in2=\"" + res + "b\" operator=\"in\" result=\"" + res + "\"/>")
+                merge.Add(strings.Copy(res))
+            }
+            if subject == "blur" {
+                parts.Append("<feGaussianBlur in=\"SourceGraphic\" stdDeviation=\"" + self.N(e.GetNum("blur", 5.0) / 2.0) + "\" result=\"src\"/>")
+                blurSource = true
+            }
+            if subject == "feather" {
+                parts.Append("<feGaussianBlur in=\"SourceAlpha\" stdDeviation=\"" + self.N(e.GetNum("blur", 5.0) / 2.0) + "\" result=\"fa\"/><feComposite in=\"SourceGraphic\" in2=\"fa\" operator=\"in\" result=\"src\"/>")
+                blurSource = true
+            }
+            if subject == "inner-glow" {
+                const c = InkHex(e.GetStr("color", "#ffffff"))
+                parts.Append("<feComponentTransfer in=\"SourceAlpha\" result=\"" + res + "i\"><feFuncA type=\"table\" tableValues=\"1 0\"/></feComponentTransfer>")
+                parts.Append("<feGaussianBlur in=\"" + res + "i\" stdDeviation=\"" + self.N(e.GetNum("blur", 5.0) / 2.0) + "\" result=\"" + res + "b\"/>")
+                parts.Append("<feFlood flood-color=\"" + c.ToHex() + "\" flood-opacity=\"" + self.N(e.GetNum("opacity", 0.75)) + "\"/>")
+                parts.Append("<feComposite in2=\"" + res + "b\" operator=\"in\"/>")
+                parts.Append("<feComposite in2=\"SourceAlpha\" operator=\"in\" result=\"" + res + "\"/>")
+                merge.Add("@" + res)
+            }
+        }
+        if k == 0 return .None
+        const id = self.NextId("fx")
+        const m = cells.NewWriterWith("<feMerge>")
+        for r in merge.Items() {
+            if !strings.StartsWith(r, "@") {
+                m.Append("<feMergeNode in=\"" + r + "\"/>")
+            }
+        }
+        m.Append("<feMergeNode in=\"" + ("src" if blurSource else "SourceGraphic") + "\"/>")
+        for r2 in merge.Items() {
+            if strings.StartsWith(r2, "@") {
+                m.Append("<feMergeNode in=\"" + cells.Substring(r2, 1, -1) + "\"/>")
+            }
+        }
+        m.Append("</feMerge>")
+        self.Defs().Append("<filter id=\"" + id + "\" x=\"-50%\" y=\"-50%\" width=\"200%\" height=\"200%\" color-interpolation-filters=\"sRGB\">" + parts.Text() + m.Text() + "</filter>" + self.Nl())
+        return .Some(strings.Copy(id))
+    }
+
+    fn Common(self, node VectorNode) String {
+        const b = cells.NewWriter()
+        if node.Name() != "" && !self.Opts().Minify() {
+            b.Append(" id=\"" + self.Esc(self.SafeId(node.Name())) + "\"")
+        }
+        const props = cells.TextTable()
+        if node.Opacity() < 1.0 {
+            props.Set("opacity", self.N(node.Opacity()))
+        }
+        if node.Blend() != BlendMode.Normal {
+            props.Set("mix-blend-mode", node.Blend().ToId())
+        }
+        if node.Isolate() {
+            props.Set("isolation", "isolate")
+        }
+        if node.Hidden() {
+            props.Set("display", "none")
+        }
+        b.Append(self.StyleAttrs(props))
+        const f = self.FilterDef(node)
+        if !f.IsNone() {
+            b.Append(" filter=\"url(#" + cells.OrEmpty(f) + ")\"")
+        }
+        if !node.Mask().IsNull() {
+            b.Append(" mask=\"url(#" + self.MaskDef(node) + ")\"")
+        }
+        return b.Text()
+    }
+
+    fn SafeId(self, name String) String {
+        const b = cells.NewWriter()
+        var c u32 = 0
+        var i = 0
+        while cells.NextChar(name, &i, &c) {
+            b.AppendChar(c if cells.IsAlphanumeric(c) || c == 45 || c == 95 else 95)
+        }
+        var r = b.Text()
+        if r == "" || cells.IsDigit(cells.CharAt(r, 0)) {
+            r = "n" + r
+        }
+        self.SetIds(self.Ids() + 1)
+        return r + "-" + format.I32(self.Ids())
+    }
+
+    fn MaskDef(self, node VectorNode) String {
+        const id = self.NextId("mask")
+        const inner = self.NodeSvg(node.Mask(), 2)
+        var content = strings.Copy(inner)
+        if node.MaskInvert() {
+            const fid = self.NextId("inv")
+            self.Defs().Append("<filter id=\"" + fid + "\"><feColorMatrix type=\"matrix\" values=\"-1 0 0 0 1 0 -1 0 0 1 0 0 -1 0 1 0 0 0 1 0\"/></filter>" + self.Nl())
+            const b = node.VisualBounds().Union(node.Mask().VisualBounds())
+            content = "<g filter=\"url(#" + fid + ")\"><rect x=\"" + self.N(b.X) + "\" y=\"" + self.N(b.Y) + "\" width=\"" + self.N(b.W) + "\" height=\"" + self.N(b.H) + "\" fill=\"#000000\"/>" + inner + "</g>"
+        } else {
+            if !node.MaskClip() {
+                const b = node.VisualBounds()
+                content = "<rect x=\"" + self.N(b.X) + "\" y=\"" + self.N(b.Y) + "\" width=\"" + self.N(b.W) + "\" height=\"" + self.N(b.H) + "\" fill=\"#ffffff\"/>" + inner
+            }
+        }
+        self.Defs().Append("<mask id=\"" + id + "\" maskUnits=\"userSpaceOnUse\" x=\"-100000\" y=\"-100000\" width=\"200000\" height=\"200000\">" + content + "</mask>" + self.Nl())
+        return id
+    }
+
+    fn Indent(self, depth i32) String {
+        if self.Opts().Minify() return ""
+        return values.RepeatText(32, depth)
+    }
+
+    fn LayerProps(self, l PaintLayer, box shapes.Rect, evenOdd bool) cells.Map<String, String> {
+        const props = cells.TextTable()
+        if l.Stroke() {
+            props.Set("fill", "none")
+            props.Set("stroke", self.PaintRef(l.Paint(), box.Inflate(l.Width())))
+            props.Set("stroke-width", self.N(l.Width()))
+            if l.Cap() == shapes.CapKind.Round {
+                props.Set("stroke-linecap", "round")
+            } else {
+                if l.Cap() == shapes.CapKind.Square {
+                    props.Set("stroke-linecap", "square")
+                }
+            }
+            if l.Join() == shapes.JoinKind.Round {
+                props.Set("stroke-linejoin", "round")
+            } else {
+                if l.Join() == shapes.JoinKind.Bevel {
+                    props.Set("stroke-linejoin", "bevel")
+                } else {
+                    if l.Miter() != 4.0 {
+                        props.Set("stroke-miterlimit", self.N(l.Miter()))
+                    }
+                }
+            }
+            if l.Dashes().Size() > 0 {
+                var parts = cells.Texts()
+                for d in l.Dashes().Items() {
+                    parts.Add(self.N(d))
+                }
+                props.Set("stroke-dasharray", cells.Join(" ", parts))
+                if l.DashOffset() != 0.0 {
+                    props.Set("stroke-dashoffset", self.N(l.DashOffset()))
+                }
+            }
+            if l.Paint().Kind() == PaintKind.Solid && l.Opacity() < 1.0 {
+                props.Set("stroke-opacity", self.N(l.Opacity()))
+            }
+        } else {
+            props.Set("fill", self.PaintRef(l.Paint(), box))
+            if evenOdd {
+                props.Set("fill-rule", "evenodd")
+            }
+            if l.Paint().Kind() == PaintKind.Solid && l.Opacity() < 1.0 {
+                props.Set("fill-opacity", self.N(l.Opacity()))
+            }
+        }
+        if l.Blend() != BlendMode.Normal {
+            props.Set("mix-blend-mode", l.Blend().ToId())
+        }
+        if l.Paint().Kind() != PaintKind.Solid && l.Opacity() < 1.0 {
+            props.Set("opacity", self.N(l.Opacity()))
+        }
+        return props
+    }
+
+    fn PathLayers(self, node VectorNode, geometry shapes.PathData, evenOdd bool, depth i32, overrideColor Ink) String {
+        const b = cells.NewWriter()
+        const box = geometry.Bounds()
+        const visible = cells.Handles<PaintLayer>()
+        for l in node.Appearance().Items() {
+            if l.Visible() && l.Paint().Visible() {
+                visible.Add(l.Clone())
+            }
+        }
+        if visible.Size() == 0 return ""
+        if visible.Size() == 2 && !visible.At(0).Stroke() && visible.At(1).Stroke() && overrideColor.IsNull() && SvgWriterSimpleLayer(visible.At(0)) && SvgWriterSimpleLayer(visible.At(1)) && !(visible.At(1).Align() != shapes.StrokeAlign.Center && shapes.PathOpsAllClosed(geometry)) {
+            const props = self.LayerProps(visible.At(0), box, evenOdd)
+            const table = self.LayerProps(visible.At(1), box, false)
+            for key in table.Keys().Items() {
+                const entry = table.At(key)
+                if key != "fill" {
+                    props.Set(strings.Copy(key), strings.Copy(entry))
+                }
+            }
+            return self.Indent(depth) + "<path d=\"" + geometry.ToSvg(self.Opts().Decimals()) + "\"" + self.StyleAttrs(props) + "/>" + self.Nl()
+        }
+        for l2 in visible.Items() {
+            const geo = RendererVectorEffects(geometry, l2.Effects())
+            var layer = l2.Clone()
+            if !overrideColor.IsNull() && l2.Paint().Kind() == PaintKind.Solid && !l2.Stroke() {
+                layer = l2.Copy()
+                layer.SetPaint(NewPaintSolid(overrideColor))
+            }
+            if l2.Stroke() && (l2.Brush() != "" || l2.Profile().Size() > 0 || l2.Align() != shapes.StrokeAlign.Center && shapes.PathOpsAllClosed(geo) || l2.ArrowStart() != "" || l2.ArrowEnd() != "") {
+                if l2.Brush() != "" {
+                    const brush = self.Doc().FindBrush(l2.Brush())
+                    if !brush.IsNull() {
+                        const expanded = BrushesExpand(geo, l2, brush, self.Ctx())
+                        for c in expanded.Children().Items() {
+                            b.Append(self.NodeSvg(c, depth))
+                        }
+                        continue
+                    }
+                }
+                var outline = shapes.NoPathData()
+                if l2.Profile().Size() > 0 {
+                    outline = shapes.CurveOffsetVariable(geo, l2.Width(), l2.Profile(), l2.Cap())
+                } else {
+                    outline = shapes.CurveOffsetStroke(shapes.CurveOffsetDash(geo, l2.Dashes(), l2.DashOffset()) if l2.Dashes().Size() > 0 else geo.Clone(), l2.Width(), l2.Join(), l2.Cap(), l2.Miter(), l2.Align())
+                }
+                const fillLayer = NewPaintLayerFill(layer.Paint().Copy())
+                fillLayer.SetOpacity(l2.Opacity())
+                fillLayer.SetBlend(l2.Blend())
+                b.Append(self.Indent(depth) + "<path d=\"" + outline.ToSvg(self.Opts().Decimals()) + "\"" + self.StyleAttrs(self.LayerProps(fillLayer, outline.Bounds(), false)) + "/>" + self.Nl())
+                continue
+            }
+            b.Append(self.Indent(depth) + "<path d=\"" + geo.ToSvg(self.Opts().Decimals()) + "\"" + self.StyleAttrs(self.LayerProps(layer, box, evenOdd)) + "/>" + self.Nl())
+        }
+        return b.Text()
+    }
+
+    fn Wrap(self, node VectorNode, inner String, depth i32, extra String) String {
+        const c = self.Common(node)
+        if c == "" && extra == "" return strings.Copy(inner)
+        return self.Indent(depth) + "<g" + c + extra + ">" + self.Nl() + inner + self.Indent(depth) + "</g>" + self.Nl()
+    }
+
+    fn NodeSvg(self, node VectorNode, depth i32) String {
+        if self.Opts().Only().IsNull() && !self.Opts().Native() && node.Hidden() return ""
+        const g = node.AsGroupNode()
+        if !g.IsNull() {
+            const gen = g.Generated(self.Doc())
+            const inner = cells.NewWriter()
+            var extra = ""
+            if g.IsLayer() && self.Opts().Native() {
+                extra = " data-layer=\"" + self.Esc(g.base.Name()) + "\""
+            }
+            if !gen.IsNull() {
+                for c in gen.Children().Items() {
+                    inner.Append(self.NodeSvg(c, depth + 1))
+                }
+            } else {
+                if g.Clip() && g.Children().Size() > 0 {
+                    const cp = g.Children().At(0).Outline()
+                    const cid = self.NextId("clip")
+                    const cpn = g.Children().At(0).AsPathNode()
+                    self.Defs().Append("<clipPath id=\"" + cid + "\"><path d=\"" + (cp.ToSvg(self.Opts().Decimals()) if !cp.IsNull() else "") + "\"" + (" clip-rule=\"evenodd\"" if !cpn.IsNull() && cpn.EvenOdd() else "") + "/></clipPath>" + self.Nl())
+                    const clipped = cells.NewWriter()
+                    var i = 1
+                    while i < g.Children().Size() {
+                        clipped.Append(self.NodeSvg(g.Children().At(i), depth + 2))
+                        i += 1
+                    }
+                    inner.Append(self.Indent(depth + 1) + "<g clip-path=\"url(#" + cid + ")\">" + self.Nl() + clipped.Text() + self.Indent(depth + 1) + "</g>" + self.Nl())
+                    if !cp.IsNull() {
+                        inner.Append(self.PathLayers(g.Children().At(0), cp, !cpn.IsNull() && cpn.EvenOdd(), depth + 1, NoInk()))
+                    }
+                } else {
+                    for c in g.Children().Items() {
+                        inner.Append(self.NodeSvg(c, depth + 1))
+                    }
+                }
+            }
+            const c = self.Common(node)
+            return self.Indent(depth) + "<g" + c + extra + ">" + self.Nl() + inner.Text() + self.Indent(depth) + "</g>" + self.Nl()
+        }
+        const pn = node.AsPathNode()
+        if !pn.IsNull() {
+            if pn.Guide() return ""
+            const geo = RendererVectorEffects(pn.RenderPath(), node.Effects())
+            return self.Wrap(node, self.PathLayers(node, geo, pn.EvenOdd(), depth + 1, NoInk()), depth, "")
+        }
+        const tn = node.AsTextNode()
+        if !tn.IsNull() return self.TextSvg(tn, depth)
+        const im = node.AsImageNode()
+        if !im.IsNull() return self.Wrap(node, self.ImageSvg(im, depth + 1), depth, "")
+        const sy = node.AsSymbolNode()
+        if !sy.IsNull() return self.SymbolSvg(sy, depth)
+        const me = node.AsMeshNode()
+        if !me.IsNull() return self.Wrap(node, self.MeshSvg(me, depth + 1), depth, "")
+        return ""
+    }
+
+    fn TextSvg(self, tn TextNode, depth i32) String {
+        if self.Opts().TextOutlines() || tn.base.Effects().Size() > 0 {
+            const b = cells.NewWriter()
+            for part in TextLayoutParts(tn).Items() {
+                b.Append(self.PathLayers(tn.base, RendererVectorEffects(part.Path(), tn.base.Effects()), false, depth + 1, part.Color()))
+            }
+            return self.Wrap(tn.base, b.Text(), depth, " aria-label=\"" + self.Esc(tn.Text()) + "\"")
+        }
+        const props = cells.TextTable()
+        props.Set("font-family", tn.Style().Family())
+        props.Set("font-size", self.N(tn.Style().Size()))
+        if tn.Style().Weight() != 400 {
+            props.Set("font-weight", format.I32(tn.Style().Weight()))
+        }
+        if tn.Style().Italic() {
+            props.Set("font-style", "italic")
+        }
+        if tn.Style().Tracking() != 0.0 {
+            props.Set("letter-spacing", self.N(tn.Style().Tracking() / 1000.0 * tn.Style().Size()))
+        }
+        if tn.Style().Underline() || tn.Style().Strike() {
+            props.Set("text-decoration", ("underline " if tn.Style().Underline() else "") + ("line-through" if tn.Style().Strike() else ""))
+        }
+        if tn.Style().Features() != "" {
+            props.Set("font-feature-settings", self.FeaturesCss(tn.Style().Features()))
+        }
+        if tn.Style().Caps() == "small" {
+            props.Set("font-variant", "small-caps")
+        }
+        if tn.Style().Caps() == "all" {
+            props.Set("text-transform", "uppercase")
+        }
+        const fill = tn.base.FirstFill()
+        props.Set("fill", self.PaintRef(fill.Paint(), tn.GeometricBounds()) if !fill.IsNull() && fill.Paint().Visible() else "none")
+        const stroke = tn.base.FirstStroke()
+        if !stroke.IsNull() && stroke.Paint().Visible() {
+            props.Set("stroke", self.PaintRef(stroke.Paint(), tn.GeometricBounds()))
+            props.Set("stroke-width", self.N(stroke.Width()))
+        }
+        const b = cells.NewWriter()
+        if tn.Mode() == "path" && !tn.OnPath().IsNull() {
+            const pid = self.NextId("tp")
+            const path = shapes.PathOpsReversed(tn.OnPath()) if tn.PathFlip() else tn.OnPath()
+            self.Defs().Append("<path id=\"" + pid + "\" d=\"" + path.ToSvg(self.Opts().Decimals()) + "\"/>" + self.Nl())
+            var anchor = " startOffset=\"" + self.N(tn.PathOffset()) + "\""
+            if tn.Para().Align() == "center" {
+                anchor = " text-anchor=\"middle\" startOffset=\"50%\""
+            } else {
+                if tn.Para().Align() == "right" {
+                    anchor = " text-anchor=\"end\" startOffset=\"100%\""
+                }
+            }
+            b.Append(self.Indent(depth) + "<text" + self.StyleAttrs(props) + self.Common(tn.base) + "><textPath href=\"#" + pid + "\"" + anchor + ">" + self.RunsSvg(tn, 0, cells.Length(tn.Text())) + "</textPath></text>" + self.Nl())
+            return b.Text()
+        }
+        const lines = TextLayoutLines(tn)
+        var m = sit.IdentityMatrix() if tn.Mode() == "area" else tn.Matrix()
+        if tn.Style().Hscale() != 1.0 || tn.Style().Vscale() != 1.0 {
+            var s = sit.IdentityMatrix()
+            s.Scale(tn.Style().Hscale(), tn.Style().Vscale())
+            m = TransformsMultiply(s, m)
+        }
+        const head = TextLayoutChainHead(tn) if tn.Mode() == "area" else tn.Clone()
+        b.Append(self.Indent(depth) + "<text xml:space=\"preserve\"" + self.StyleAttrs(props) + self.MatrixAttr(m) + self.Common(tn.base) + ">")
+        for line in lines.Items() {
+            const end = numeric.MinInt(line.Start() + line.Length(), cells.Length(head.Text()))
+            const chunk = self.RunsSvg(head, line.Start(), end)
+            b.Append("<tspan x=\"" + self.N(line.X()) + "\" y=\"" + self.N(line.Y()) + "\">" + chunk + "</tspan>")
+        }
+        b.Append("</text>" + self.Nl())
+        return b.Text()
+    }
+
+    fn FeaturesCss(self, features String) String {
+        var parts = cells.Texts()
+        for f in cells.Split(features, ",", 0).Items() {
+            const kv = cells.Split(cells.Strip(f), "=", 0)
+            if kv.At(0) == "" continue
+            parts.Add("\"" + kv.At(0) + "\" " + (kv.At(1) if kv.Size() > 1 else "1"))
+        }
+        return cells.Join(",", parts)
+    }
+
+    fn RunsSvg(self, tn TextNode, start i32, end i32) String {
+        if end <= start return ""
+        const text = tn.Text()
+        const cuts = cells.IntSet().Ordered(cells.CompareInts)
+        discard cuts.Add(start)
+        discard cuts.Add(end)
+        for r in tn.Runs().Items() {
+            if r.Start() > start && r.Start() < end {
+                discard cuts.Add(r.Start())
+            }
+            if r.End() > start && r.End() < end {
+                discard cuts.Add(r.End())
+            }
+        }
+        const b = cells.NewWriter()
+        var prev = -1
+        for c in cuts.Keys().Items() {
+            if prev >= 0 {
+                const piece = values.Replaced(cells.Substring(text, prev, c - prev), "\n", "")
+                var run = NoTextRun()
+                for r2 in tn.Runs().Items() {
+                    if prev >= r2.Start() && prev < r2.End() {
+                        run = r2.Clone()
+                    }
+                }
+                if run.IsNull() {
+                    b.Append(self.Esc(piece))
+                } else {
+                    const props = cells.TextTable()
+                    const s = run.Style()
+                    if s.Family() != tn.Style().Family() {
+                        props.Set("font-family", s.Family())
+                    }
+                    if s.Size() != tn.Style().Size() {
+                        props.Set("font-size", self.N(s.Size()))
+                    }
+                    if s.Weight() != tn.Style().Weight() {
+                        props.Set("font-weight", format.I32(s.Weight()))
+                    }
+                    if s.Italic() != tn.Style().Italic() {
+                        props.Set("font-style", "italic" if s.Italic() else "normal")
+                    }
+                    if !s.Color().IsNull() {
+                        props.Set("fill", self.Color(s.Color()))
+                    }
+                    if s.Baseline() != 0.0 {
+                        props.Set("baseline-shift", self.N(-s.Baseline()))
+                    }
+                    if s.Tracking() != 0.0 {
+                        props.Set("letter-spacing", self.N(s.Tracking() / 1000.0 * s.Size()))
+                    }
+                    if s.Underline() {
+                        props.Set("text-decoration", "underline")
+                    }
+                    b.Append("<tspan" + self.StyleAttrs(props) + ">" + self.Esc(piece) + "</tspan>")
+                }
+            }
+            prev = c
+        }
+        return b.Text()
+    }
+
+    fn ImageSvg(self, im ImageNode, depth i32) String {
+        var href Option<String> = .None
+        if im.Link() != "" && self.Opts().LinkImages() {
+            href = .Some(platform.FileForPath(im.Link()).GetUri())
+        } else {
+            if self.Doc().Assets().Has(im.Asset()) {
+                href = .Some("data:" + values.ValueOr<Asset>(self.Doc().Assets().Get(im.Asset()), NoAsset()).Mime() + ";base64," + values.EncodeBase64(values.ValueOr<Asset>(self.Doc().Assets().Get(im.Asset()), NoAsset()).Data()))
+            } else {
+                if im.Link() != "" {
+                    var failure Option<values.Fault> = .None
+                    while true {
+                        var data = values.NoOctets()
+                        const got = values.ReadFile(im.Link()) else fault {
+                            failure = .Some(fault)
+                            break
+                        }
+                        data = got.Clone()
+                        href = .Some("data:" + im.Mime() + ";base64," + values.EncodeBase64(data))
+                        break
+                    }
+                    match failure {
+                        Some(e): {
+                            href = .Some(platform.FileForPath(im.Link()).GetUri())
+                        }
+                        None: {}
+                    }
+                } else {
+                    return ""
+                }
+            }
+        }
+        return self.Indent(depth) + "<image width=\"" + format.I32(im.PixelWidth()) + "\" height=\"" + format.I32(im.PixelHeight()) + "\" preserveAspectRatio=\"none\"" + self.MatrixAttr(im.Matrix()) + " href=\"" + cells.OrEmpty(href) + "\"/>" + self.Nl()
+    }
+
+    fn SymbolSvg(self, sy SymbolNode, depth i32) String {
+        const def = self.Doc().FindSymbol(sy.Symbol())
+        if def.IsNull() return ""
+        if sy.Overrides().Size() > 0 {
+            const art = sy.Resolve(self.Doc())
+            return self.Wrap(sy.base, self.NodeSvg(art.base, depth + 1), depth, "") if !art.IsNull() else ""
+        }
+        const sid = "sym-" + def.IdValue()
+        if !self.SymbolsWritten().Has(sid) {
+            discard self.SymbolsWritten().Add(strings.Copy(sid))
+            const inner = cells.NewWriter()
+            for c in def.Art().Children().Items() {
+                inner.Append(self.NodeSvg(c, 2))
+            }
+            self.Defs().Append("<symbol id=\"" + sid + "\" overflow=\"visible\">" + ("<title>" + self.Esc(def.Name()) + "</title>" if self.Opts().Native() && !self.Opts().Minify() else "") + inner.Text() + "</symbol>" + self.Nl())
+        }
+        return self.Indent(depth) + "<use href=\"#" + sid + "\"" + self.MatrixAttr(sy.Matrix()) + self.Common(sy.base) + "/>" + self.Nl()
+    }
+
+    fn MeshSvg(self, me MeshNode, depth i32) String {
+        const box = me.GeometricBounds()
+        const scale = 2.0
+        const w = numeric.MaxInt(1, values.IntOfF64(box.W * scale))
+        const h = numeric.MaxInt(1, values.IntOfF64(box.H * scale))
+        const surface = drawing.NewPicture(w, h)
+        const cr = surface.Canvas()
+        cr.Scale(scale, scale)
+        cr.Translate(-box.X, -box.Y)
+        RendererDrawMesh(cr, me)
+        return self.Indent(depth) + "<image x=\"" + self.N(box.X) + "\" y=\"" + self.N(box.Y) + "\" width=\"" + self.N(box.W) + "\" height=\"" + self.N(box.H) + "\" preserveAspectRatio=\"none\" href=\"data:image/png;base64," + SvgWriterPngBase64(surface) + "\"/>" + self.Nl()
+    }
+}
+
+fn NoSvgWriter() SvgWriter { SvgWriter { cell = cells.NullCell<svgWriterData>() } }
+
+fn svgWriterFields() svgWriterData {
+
+    svgWriterData {
+        doc = NoVectorDocument()
+        opts = NoSvgOptions()
+        defs = cells.NewWriter()
+        css = cells.NewWriter()
+        classes = cells.TextTable()
+        symbolsWritten = cells.TextSet()
+        patternsWritten = cells.TextSet()
+        ids = 0
+        ctx = NoRenderContext()
+    }
+}
+
+fn freshSvgWriter() SvgWriter {
+
+    SvgWriter { cell = cells.NewCell(svgWriterFields()) }
+}
+
+fn NewSvgWriter(doc VectorDocument, opts SvgOptions) SvgWriter {
+    const made = freshSvgWriter()
+    made.SetDoc(doc.Clone())
+    made.SetOpts(opts.Clone())
+    made.SetCtx(NewRenderContext(doc))
+    made.Ctx().SetPrint(true)
+    made
+}
+
+fn SvgWriterNs() String { "urn:singularityos:vector:1" }
+
+fn SvgWriterWrite(doc VectorDocument, options SvgOptions) String {
+    const found = options.Clone()
+    const w = NewSvgWriter(doc, found.Clone() if !found.IsNull() else NewSvgOptions())
+    return w.Document()
+}
+
+fn SvgWriterSelectionSvg(doc VectorDocument, nodes cells.List<VectorNode>) String {
+    const o = NewSvgOptions()
+    o.SetNative(false)
+    o.SetOnly(nodes.Clone())
+    var box = shapes.NewRect(0.0, 0.0, -1.0, -1.0)
+    var first = true
+    for n in nodes.Items() {
+        const b = n.VisualBounds()
+        if b.W < 0.0 continue
+        box = b if first else box.Union(b)
+        first = false
+    }
+    o.SetArea(.Some(shapes.NewRect(0.0, 0.0, 1.0, 1.0)) if first else .Some(box))
+    return SvgWriterWrite(doc, o)
+}
+
+fn SvgWriterPngBase64(surface drawing.Picture) String {
+    return values.EncodeBase64(surface.Png())
+}
+
+fn SvgWriterSimpleLayer(l PaintLayer) bool {
+    return l.Effects().Size() == 0 && l.Brush() == "" && l.Profile().Size() == 0 && l.ArrowStart() == "" && l.ArrowEnd() == "" && l.Blend() == BlendMode.Normal && (l.Opacity() >= 1.0 || l.Paint().Kind() == PaintKind.Solid)
+}
+
+struct gzipData {
+    made bool
+}
+
+struct Gzip implements cells.Handle<Gzip> {
+    cell cells.Cell<gzipData>
+
+    fn Clone(self) Gzip { Gzip { cell = self.cell.Clone() } }
+
+    fn Same(self, other Gzip) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoGzip() Gzip { Gzip { cell = cells.NullCell<gzipData>() } }
+
+fn gzipFields() gzipData {
+
+    gzipData {
+        made = true
+    }
+}
+
+fn freshGzip() Gzip {
+
+    Gzip { cell = cells.NewCell(gzipFields()) }
+}
+
+fn NewGzip() Gzip {
+    const made = freshGzip()
+    made
+}
+
+fn GzipCompress(data values.Octets) values.Octets {
+    var failure Option<values.Fault> = .None
+    while true {
+        const conv = streams.ZipSettings { Format = streams.ZipFormat.Gzip Level = 9 }
+        const mem = streams.NewMemoryOutput()
+        const stream = streams.DeflateOutput(mem, conv.Format, conv.Level)
+        var count i64 = 0
+        const got = stream.WriteAll(data, &count, streams.NoCancellable()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const got2 = stream.Close(streams.NoCancellable()) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const bytes = mem.StealData()
+        return bytes.Copy()
+    }
+    match failure {
+        Some(e): {
+            return data.Copy()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn GzipDecompress(data values.Octets) Result<values.Octets, values.Fault> {
+    const conv = streams.ZipSettings { Format = streams.ZipFormat.Gzip Level = -1 }
+    const mem = streams.NewMemoryOutput()
+    const input = streams.InflateInput(streams.InputFromOctets(data.Copy()), conv.Format)
+    const got = mem.Splice(input, true, true, streams.NoCancellable()) else fault { return .Err(fault) }
+    const bytes = mem.StealData()
+    return .Ok(bytes.Copy())
+}

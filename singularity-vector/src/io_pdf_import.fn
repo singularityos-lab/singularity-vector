@@ -1,0 +1,1061 @@
+package main
+
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.imaging
+import sinty.numeric
+import sinty.pdfengine
+import sinty.shapes
+import sinty.values
+import sit
+import sit.gio as gio
+import std.format
+import std.process
+import std.text as strings
+
+struct gStateData {
+    ctm sit.Matrix
+    fill Ink
+    stroke Ink
+    fillKind PaintKind
+    fillPaint Paint
+    fillAlpha f64
+    strokeAlpha f64
+    width f64
+    cap i32
+    join i32
+    miter f64
+    dash cells.List<f64>
+    dashPhase f64
+    blend BlendMode
+    clip shapes.PathData
+    clipEvenOdd bool
+    fillSpace String
+    strokeSpace String
+    fillSpot String
+    strokeSpot String
+}
+
+struct GState implements cells.Handle<GState> {
+    cell cells.Cell<gStateData>
+
+    fn Clone(self) GState { GState { cell = self.cell.Clone() } }
+
+    fn Same(self, other GState) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Ctm(self) sit.Matrix { cells.Read(self.cell, fn(data gStateData) sit.Matrix { data.ctm }) }
+
+    fn SetCtm(self, value sit.Matrix) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.ctm = value }) }
+
+    fn Fill(self) Ink { cells.Read(self.cell, fn(data gStateData) Ink { data.fill.Clone() }) }
+
+    fn SetFill(self, value Ink) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fill = value.Clone() }) }
+
+    fn Stroke(self) Ink { cells.Read(self.cell, fn(data gStateData) Ink { data.stroke.Clone() }) }
+
+    fn SetStroke(self, value Ink) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.stroke = value.Clone() }) }
+
+    fn FillKind(self) PaintKind { cells.Read(self.cell, fn(data gStateData) PaintKind { data.fillKind }) }
+
+    fn SetFillKind(self, value PaintKind) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fillKind = value }) }
+
+    fn FillPaint(self) Paint { cells.Read(self.cell, fn(data gStateData) Paint { data.fillPaint.Clone() }) }
+
+    fn SetFillPaint(self, value Paint) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fillPaint = value.Clone() }) }
+
+    fn FillAlpha(self) f64 { cells.Read(self.cell, fn(data gStateData) f64 { data.fillAlpha }) }
+
+    fn SetFillAlpha(self, value f64) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fillAlpha = value }) }
+
+    fn StrokeAlpha(self) f64 { cells.Read(self.cell, fn(data gStateData) f64 { data.strokeAlpha }) }
+
+    fn SetStrokeAlpha(self, value f64) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.strokeAlpha = value }) }
+
+    fn Width(self) f64 { cells.Read(self.cell, fn(data gStateData) f64 { data.width }) }
+
+    fn SetWidth(self, value f64) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.width = value }) }
+
+    fn Cap(self) i32 { cells.Read(self.cell, fn(data gStateData) i32 { data.cap }) }
+
+    fn SetCap(self, value i32) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.cap = value }) }
+
+    fn Join(self) i32 { cells.Read(self.cell, fn(data gStateData) i32 { data.join }) }
+
+    fn SetJoin(self, value i32) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.join = value }) }
+
+    fn Miter(self) f64 { cells.Read(self.cell, fn(data gStateData) f64 { data.miter }) }
+
+    fn SetMiter(self, value f64) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.miter = value }) }
+
+    fn Dash(self) cells.List<f64> { cells.Read(self.cell, fn(data gStateData) cells.List<f64> { data.dash.Clone() }) }
+
+    fn SetDash(self, value cells.List<f64>) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.dash = value.Clone() }) }
+
+    fn DashPhase(self) f64 { cells.Read(self.cell, fn(data gStateData) f64 { data.dashPhase }) }
+
+    fn SetDashPhase(self, value f64) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.dashPhase = value }) }
+
+    fn Blend(self) BlendMode { cells.Read(self.cell, fn(data gStateData) BlendMode { data.blend }) }
+
+    fn SetBlend(self, value BlendMode) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.blend = value }) }
+
+    fn Clip(self) shapes.PathData { cells.Read(self.cell, fn(data gStateData) shapes.PathData { data.clip.Clone() }) }
+
+    fn SetClip(self, value shapes.PathData) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.clip = value.Clone() }) }
+
+    fn ClipEvenOdd(self) bool { cells.Read(self.cell, fn(data gStateData) bool { data.clipEvenOdd }) }
+
+    fn SetClipEvenOdd(self, value bool) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.clipEvenOdd = value }) }
+
+    fn FillSpace(self) String { cells.Read(self.cell, fn(data gStateData) String { strings.Copy(data.fillSpace) }) }
+
+    fn SetFillSpace(self, value String) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fillSpace = strings.Copy(value) }) }
+
+    fn StrokeSpace(self) String { cells.Read(self.cell, fn(data gStateData) String { strings.Copy(data.strokeSpace) }) }
+
+    fn SetStrokeSpace(self, value String) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.strokeSpace = strings.Copy(value) }) }
+
+    fn FillSpot(self) String { cells.Read(self.cell, fn(data gStateData) String { strings.Copy(data.fillSpot) }) }
+
+    fn SetFillSpot(self, value String) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fillSpot = strings.Copy(value) }) }
+
+    fn StrokeSpot(self) String { cells.Read(self.cell, fn(data gStateData) String { strings.Copy(data.strokeSpot) }) }
+
+    fn SetStrokeSpot(self, value String) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.strokeSpot = strings.Copy(value) }) }
+
+    fn Copy(self) GState {
+        const g = NewGState()
+        g.SetCtm(self.Ctm())
+        g.SetFill(self.Fill().Copy())
+        g.SetStroke(self.Stroke().Copy())
+        g.SetFillKind(self.FillKind())
+        g.SetFillPaint(self.FillPaint())
+        g.SetFillAlpha(self.FillAlpha())
+        g.SetStrokeAlpha(self.StrokeAlpha())
+        g.SetWidth(self.Width())
+        g.SetCap(self.Cap())
+        g.SetJoin(self.Join())
+        g.SetMiter(self.Miter())
+        g.SetDash(self.Dash().Copy())
+        g.SetDashPhase(self.DashPhase())
+        g.SetBlend(self.Blend())
+        g.SetClip(self.Clip())
+        g.SetClipEvenOdd(self.ClipEvenOdd())
+        g.SetFillSpace(self.FillSpace())
+        g.SetStrokeSpace(self.StrokeSpace())
+        g.SetFillSpot(self.FillSpot())
+        g.SetStrokeSpot(self.StrokeSpot())
+        return g
+    }
+}
+
+fn NoGState() GState { GState { cell = cells.NullCell<gStateData>() } }
+
+fn gStateFields() gStateData {
+
+    gStateData {
+        ctm = sit.IdentityMatrix()
+        fill = NewInk()
+        stroke = NewInk()
+        fillKind = PaintKind.Solid
+        fillPaint = NoPaint()
+        fillAlpha = 1.0
+        strokeAlpha = 1.0
+        width = 1.0
+        cap = 0
+        join = 0
+        miter = 10.0
+        dash = cells.Reals()
+        dashPhase = 0.0
+        blend = BlendMode.Normal
+        clip = shapes.NoPathData()
+        clipEvenOdd = false
+        fillSpace = "DeviceGray"
+        strokeSpace = "DeviceGray"
+        fillSpot = ""
+        strokeSpot = ""
+    }
+}
+
+fn freshGState() GState {
+
+    GState { cell = cells.NewCell(gStateFields()) }
+}
+
+fn NewGState() GState {
+    const made = freshGState()
+    made
+}
+
+struct pdfImportData {
+    pdf pdfengine.Document
+    doc VectorDocument
+    target GroupNode
+    pageH f64
+    offsetY f64
+    depth i32
+    lastClip shapes.PathData
+    clipGroup GroupNode
+    baseMatrix sit.Matrix
+}
+
+struct PdfImport implements cells.Handle<PdfImport> {
+    cell cells.Cell<pdfImportData>
+
+    fn Clone(self) PdfImport { PdfImport { cell = self.cell.Clone() } }
+
+    fn Same(self, other PdfImport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Pdf(self) pdfengine.Document { cells.Read(self.cell, fn(data pdfImportData) pdfengine.Document { data.pdf.Clone() }) }
+
+    fn SetPdf(self, value pdfengine.Document) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.pdf = value.Clone() }) }
+
+    fn Doc(self) VectorDocument { cells.Read(self.cell, fn(data pdfImportData) VectorDocument { data.doc.Clone() }) }
+
+    fn SetDoc(self, value VectorDocument) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.doc = value.Clone() }) }
+
+    fn Target(self) GroupNode { cells.Read(self.cell, fn(data pdfImportData) GroupNode { data.target.Clone() }) }
+
+    fn SetTarget(self, value GroupNode) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.target = value.Clone() }) }
+
+    fn PageH(self) f64 { cells.Read(self.cell, fn(data pdfImportData) f64 { data.pageH }) }
+
+    fn SetPageH(self, value f64) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.pageH = value }) }
+
+    fn OffsetY(self) f64 { cells.Read(self.cell, fn(data pdfImportData) f64 { data.offsetY }) }
+
+    fn SetOffsetY(self, value f64) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.offsetY = value }) }
+
+    fn Depth(self) i32 { cells.Read(self.cell, fn(data pdfImportData) i32 { data.depth }) }
+
+    fn SetDepth(self, value i32) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.depth = value }) }
+
+    fn LastClip(self) shapes.PathData { cells.Read(self.cell, fn(data pdfImportData) shapes.PathData { data.lastClip.Clone() }) }
+
+    fn SetLastClip(self, value shapes.PathData) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.lastClip = value.Clone() }) }
+
+    fn ClipGroup(self) GroupNode { cells.Read(self.cell, fn(data pdfImportData) GroupNode { data.clipGroup.Clone() }) }
+
+    fn SetClipGroup(self, value GroupNode) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.clipGroup = value.Clone() }) }
+
+    fn BaseMatrix(self) sit.Matrix { cells.Read(self.cell, fn(data pdfImportData) sit.Matrix { data.baseMatrix }) }
+
+    fn SetBaseMatrix(self, value sit.Matrix) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.baseMatrix = value }) }
+
+    fn Read(self, pdf pdfengine.Document, title String) Result<VectorDocument, values.Fault> {
+        self.SetPdf(pdf.Clone())
+        self.SetDoc(NewVectorDocument())
+        self.Doc().SetTitle(strings.Copy(title))
+        const pages = pdf.PageCount()
+        if pages == 0 {
+            return .Err(values.NewFault("GLib.IOError.INVALID_DATA", i18n.Tr("The PDF has no pages.")))
+        }
+        const layer = self.Doc().NewLayer(i18n.Tr("Layer 1"))
+        self.Doc().Layers().Add(layer.Clone())
+        self.Doc().SetActiveLayer(layer.Clone())
+        self.SetOffsetY(0.0)
+        var p = 0
+        while p < pages && p < 200 {
+            var box = pdf.PageBox(p, "CropBox")
+            if box.Size() < 4 {
+                box = pdf.PageBox(p, "MediaBox")
+            }
+            const x1 = numeric.Min(box.At(0), box.At(2))
+            const y1 = numeric.Min(box.At(1), box.At(3))
+            const w = numeric.Abs(box.At(2) - box.At(0))
+            const h = numeric.Abs(box.At(3) - box.At(1))
+            const s = 96.0 / 72.0
+            const a = NewArtboard(i18n.Fill1(i18n.Tr("Page %d"), format.I32(p + 1)) if pages > 1 else i18n.Tr("Artboard 1"), 0.0, self.OffsetY(), w * s, h * s)
+            self.Doc().AddArtboard(a)
+            const pageGroup = NewGroupNode()
+            pageGroup.base.SetName(a.Name())
+            self.SetTarget(pageGroup.Clone())
+            self.SetLastClip(shapes.NoPathData())
+            self.SetClipGroup(NoGroupNode())
+            const baseM = sit.NewMatrix(s, 0.0, 0.0, -s, -x1 * s, self.OffsetY() + (y1 + h) * s)
+            const gs = NewGState()
+            gs.SetCtm(baseM)
+            const ops = pdfengine.Parse(pdf.PageContent(p))
+            self.Run(ops, pdf.PageResources(p, false), gs)
+            self.ImportText(p, baseM)
+            if pages > 1 {
+                layer.Add(pageGroup.base, -1)
+            } else {
+                const kids = cells.Handles<VectorNode>()
+                kids.AddAll(pageGroup.Children())
+                for k in kids.Items() {
+                    pageGroup.Remove(k)
+                    layer.Add(k, -1)
+                }
+            }
+            self.SetOffsetY(self.OffsetY() + (h * s + 60.0))
+            p += 1
+        }
+        self.Doc().DefaultSwatches()
+        self.Doc().DefaultBrushes()
+        self.Doc().Relink()
+        self.Doc().EnsureIds()
+        self.Doc().SetModified(false)
+        return .Ok(self.Doc())
+    }
+
+    fn PdfMatrix(self, op pdfengine.Op) sit.Matrix {
+        return sit.NewMatrix(op.Num(0), op.Num(1), op.Num(2), op.Num(3), op.Num(4), op.Num(5))
+    }
+
+    fn ColorFrom(self, args cells.List<pdfengine.Obj>, space String, &spot String) Ink {
+        spot = ""
+        var n = 0
+        for a in args.Items() {
+            if a.IsNumber() {
+                n += 1
+            }
+        }
+        var v = cells.Reals()
+        for a2 in args.Items() {
+            if a2.IsNumber() {
+                v.Add(a2.AsNumber(0.0))
+            }
+        }
+        if strings.StartsWith(space, "Separation:") {
+            spot = cells.Substring(space, 11, -1)
+            const parts = cells.Split(spot, "|", 0)
+            spot = parts.At(0)
+            const t = v.At(0) if v.Size() > 0 else 1.0
+            const alt = InkHex(parts.At(1)) if parts.Size() > 1 else NewInkRgb(0.0, 0.0, 0.0)
+            const ink = NewInkRgb(1.0 - (1.0 - alt.R()) * t, 1.0 - (1.0 - alt.G()) * t, 1.0 - (1.0 - alt.B()) * t)
+            ink.SetSpot(strings.Copy(spot))
+            ink.SetTint(1.0)
+            return ink
+        }
+        if n == 4 return NewInkCmyk(v.At(0), v.At(1), v.At(2), v.At(3))
+        if n == 3 return NewInkRgb(v.At(0), v.At(1), v.At(2))
+        if n >= 1 return NewInkRgb(v.At(0), v.At(0), v.At(0))
+        return NewInk()
+    }
+
+    fn SpaceOf(self, res pdfengine.Obj, name String) String {
+        if name == "DeviceRGB" || name == "DeviceCMYK" || name == "DeviceGray" || name == "Pattern" return strings.Copy(name)
+        const spaces = self.Pdf().Lookup(res, "ColorSpace")
+        if !spaces.IsDict() return strings.Copy(name)
+        const cs = self.Pdf().Resolve(spaces.Get(name))
+        if cs.IsArray() && cs.Length() > 0 {
+            const kind = self.Pdf().Resolve(cs.At(0))
+            if kind.IsName(.Some("Separation")) && cs.Length() >= 4 {
+                const found = self.Pdf().Resolve(cs.At(1)).Name()
+                const spot = strings.Copy(found) if !false else "Spot"
+                const fnValue = self.Pdf().Resolve(cs.At(3))
+                var altHex = "#000000"
+                const c1 = self.Pdf().Resolve(fnValue.Get("C1"))
+                if !c1.IsNull() && c1.IsArray() {
+                    var v = cells.Reals()
+                    for i in range(0, c1.Length(), 1) {
+                        v.Add(self.Pdf().Resolve(c1.At(i)).AsNumber(0.0))
+                    }
+                    const alt = NewInkCmyk(v.At(0), v.At(1), v.At(2), v.At(3)) if v.Size() == 4 else (NewInkRgb(v.At(0), v.At(1), v.At(2)) if v.Size() == 3 else NewInkRgb(v.At(0) if v.Size() > 0 else 0.0, v.At(0) if v.Size() > 0 else 0.0, v.At(0) if v.Size() > 0 else 0.0))
+                    altHex = alt.ToHex()
+                }
+                return "Separation:" + spot + "|" + altHex
+            }
+            if kind.IsName(.Some("Pattern")) return "Pattern"
+            if kind.IsName(.Some("ICCBased")) && cs.Length() >= 2 {
+                const stream = self.Pdf().Resolve(cs.At(1))
+                const ncomp = self.Pdf().Resolve(stream.Get("N")).AsInt(3) if !stream.Get("N").IsNull() else 3
+                return "DeviceCMYK" if ncomp == 4 else ("DeviceGray" if ncomp == 1 else "DeviceRGB")
+            }
+        }
+        return strings.Copy(name)
+    }
+
+    fn PatternPaint(self, res pdfengine.Obj, name String, ctmAtUse sit.Matrix) Paint {
+        const pats = self.Pdf().Lookup(res, "Pattern")
+        if !pats.IsDict() return NoPaint()
+        const p = self.Pdf().Resolve(pats.Get(name))
+        if !p.IsDict() return NoPaint()
+        const typeValue = self.Pdf().Resolve(p.Get("PatternType")).AsInt(1) if !p.Get("PatternType").IsNull() else 1
+        if typeValue != 2 return NoPaint()
+        var m = sit.IdentityMatrix()
+        const mo = self.Pdf().Resolve(p.Get("Matrix"))
+        if !mo.IsNull() && mo.IsArray() && mo.Length() == 6 {
+            m = sit.NewMatrix(self.Pdf().Resolve(mo.At(0)).AsNumber(0.0), self.Pdf().Resolve(mo.At(1)).AsNumber(0.0), self.Pdf().Resolve(mo.At(2)).AsNumber(0.0), self.Pdf().Resolve(mo.At(3)).AsNumber(0.0), self.Pdf().Resolve(mo.At(4)).AsNumber(0.0), self.Pdf().Resolve(mo.At(5)).AsNumber(0.0))
+        }
+        return self.ShadingPaint(self.Pdf().Resolve(p.Get("Shading")), TransformsMultiply(m, self.BaseMatrix()))
+    }
+
+    fn ShadingPaint(self, sh pdfengine.Obj, m sit.Matrix) Paint {
+        if !sh.IsDict() return NoPaint()
+        const typeValue = self.Pdf().Resolve(sh.Get("ShadingType")).AsInt(0)
+        if typeValue != 2 && typeValue != 3 return NoPaint()
+        const coords = self.Pdf().Resolve(sh.Get("Coords"))
+        if !coords.IsArray() return NoPaint()
+        var c = cells.Reals()
+        for i in range(0, coords.Length(), 1) {
+            c.Add(self.Pdf().Resolve(coords.At(i)).AsNumber(0.0))
+        }
+        const paint = NewPaint()
+        paint.SetKind(PaintKind.Linear if typeValue == 2 else PaintKind.Radial)
+        const cs = self.Pdf().Resolve(sh.Get("ColorSpace"))
+        var ncomp = 3
+        if cs.IsName(.Some("DeviceCMYK")) {
+            ncomp = 4
+        } else {
+            if cs.IsName(.Some("DeviceGray")) {
+                ncomp = 1
+            }
+        }
+        self.AddFunctionStops(paint.Gradient(), self.Pdf().Resolve(sh.Get("Function")), 0.0, 1.0, ncomp)
+        if paint.Gradient().Stops().Size() < 2 return NoPaint()
+        const g = paint.Gradient()
+        if typeValue == 2 && c.Size() >= 4 {
+            var x1 = c.At(0)
+            var y1 = c.At(1)
+            var x2 = c.At(2)
+            var y2 = c.At(3)
+            const moved = m.TransformPoint(x1, y1)
+            x1 = moved[0]
+            y1 = moved[1]
+            const moved2 = m.TransformPoint(x2, y2)
+            x2 = moved2[0]
+            y2 = moved2[1]
+            g.SetX1(x1)
+            g.SetY1(y1)
+            g.SetX2(x2)
+            g.SetY2(y2)
+        } else {
+            if c.Size() >= 6 {
+                var fx = c.At(0)
+                var fy = c.At(1)
+                var cx = c.At(3)
+                var cy = c.At(4)
+                var rx = c.At(3) + c.At(5)
+                var ry = c.At(4)
+                const moved = m.TransformPoint(fx, fy)
+                fx = moved[0]
+                fy = moved[1]
+                const moved2 = m.TransformPoint(cx, cy)
+                cx = moved2[0]
+                cy = moved2[1]
+                const moved3 = m.TransformPoint(rx, ry)
+                rx = moved3[0]
+                ry = moved3[1]
+                g.SetX1(cx)
+                g.SetY1(cy)
+                g.SetX2(rx)
+                g.SetY2(ry)
+                g.SetFx(fx)
+                g.SetFy(fy)
+            }
+        }
+        return paint
+    }
+
+    fn AddFunctionStops(self, g Gradient, fnValue pdfengine.Obj, t0 f64, t1 f64, ncomp i32) void {
+        if !fnValue.IsDict() return
+        const typeValue = self.Pdf().Resolve(fnValue.Get("FunctionType")).AsInt(-1)
+        if typeValue == 2 {
+            const c0 = self.Pdf().Resolve(fnValue.Get("C0"))
+            const c1 = self.Pdf().Resolve(fnValue.Get("C1"))
+            g.Stops().Add(NewGradientStop(t0, self.InkOf(c0, ncomp, 0.0), 1.0))
+            g.Stops().Add(NewGradientStop(t1, self.InkOf(c1, ncomp, 1.0), 1.0))
+        } else {
+            if typeValue == 3 {
+                const fns = self.Pdf().Resolve(fnValue.Get("Functions"))
+                const bounds = self.Pdf().Resolve(fnValue.Get("Bounds"))
+                if !fns.IsArray() return
+                var prev = t0
+                for i in range(0, fns.Length(), 1) {
+                    const next = self.Pdf().Resolve(bounds.At(i)).AsNumber(0.0) if i < bounds.Length() else t1
+                    self.AddFunctionStops(g, self.Pdf().Resolve(fns.At(i)), prev, next, ncomp)
+                    prev = next
+                }
+            } else {
+                if typeValue == 0 {
+                    g.Stops().Add(NewGradientStop(t0, NewInkRgb(0.0, 0.0, 0.0), 1.0))
+                    g.Stops().Add(NewGradientStop(t1, NewInkRgb(1.0, 1.0, 1.0), 1.0))
+                }
+            }
+        }
+    }
+
+    fn InkOf(self, arr pdfengine.Obj, ncomp i32, fallback f64) Ink {
+        if arr.IsNull() || !arr.IsArray() return NewInkRgb(fallback, fallback, fallback)
+        var v = cells.Reals()
+        for i in range(0, arr.Length(), 1) {
+            v.Add(self.Pdf().Resolve(arr.At(i)).AsNumber(0.0))
+        }
+        if ncomp == 4 && v.Size() >= 4 return NewInkCmyk(v.At(0), v.At(1), v.At(2), v.At(3))
+        if v.Size() >= 3 return NewInkRgb(v.At(0), v.At(1), v.At(2))
+        if v.Size() >= 1 return NewInkRgb(v.At(0), v.At(0), v.At(0))
+        return NewInk()
+    }
+
+    fn Emit(self, n VectorNode, gs GState) void {
+        if gs.Clip().IsNull() {
+            self.SetLastClip(shapes.NoPathData())
+            self.SetClipGroup(NoGroupNode())
+            self.Target().Add(n, -1)
+            return
+        }
+        if !gs.Clip().Same(self.LastClip()) || self.ClipGroup().IsNull() {
+            self.SetClipGroup(NewGroupNode())
+            self.ClipGroup().SetClip(true)
+            const cp = NewPathNodeWithPath(gs.Clip().Copy())
+            cp.SetEvenOdd(gs.ClipEvenOdd())
+            self.ClipGroup().Add(cp.base, -1)
+            self.Target().Add(self.ClipGroup().base, -1)
+            self.SetLastClip(gs.Clip())
+        }
+        self.ClipGroup().Add(n, -1)
+    }
+
+    fn PaintPath(self, path shapes.PathData, gs GState, fill bool, stroke bool, evenOdd bool) void {
+        if path.IsEmpty() return
+        const pn = NewPathNodeWithPath(path.Transformed(gs.Ctm()))
+        pn.SetEvenOdd(evenOdd)
+        if fill {
+            var p = NoPaint()
+            if gs.FillKind() == PaintKind.Solid || gs.FillPaint().IsNull() {
+                const ink = gs.Fill().Copy()
+                p = NewPaintSolid(ink)
+            } else {
+                p = gs.FillPaint().Copy()
+            }
+            const l = NewPaintLayerFill(p)
+            l.SetOpacity(gs.FillAlpha())
+            pn.base.Appearance().Add(l.Clone())
+        }
+        if stroke {
+            const s = TransformsScaleFactor(gs.Ctm())
+            const l = NewPaintLayerLine(NewPaintSolid(gs.Stroke().Copy()), numeric.Max(gs.Width() * s, 0.25))
+            l.SetOpacity(gs.StrokeAlpha())
+            l.SetCap(shapes.CapKindOf(numeric.ClampInt(gs.Cap(), 0, 2)))
+            l.SetJoin(shapes.JoinKindOf(numeric.ClampInt(gs.Join(), 0, 2)))
+            l.SetMiter(gs.Miter())
+            if gs.Dash().Size() > 0 {
+                var d = cells.Reals()
+                for v in gs.Dash().Items() {
+                    d.Add(v * s)
+                }
+                l.SetDashes(d.Copy())
+                l.SetDashOffset(gs.DashPhase() * s)
+            }
+            pn.base.Appearance().Add(l.Clone())
+        }
+        pn.base.SetBlend(gs.Blend())
+        self.Emit(pn.base, gs)
+    }
+
+    fn Run(self, ops cells.List<pdfengine.Op>, res pdfengine.Obj, start GState) void {
+        self.SetDepth(self.Depth() + 1)
+        if self.Depth() > 24 {
+            self.SetDepth(self.Depth() - 1)
+            return
+        }
+        var gs = start.Clone()
+        const stack = cells.Handles<GState>()
+        var path = shapes.NewPathData()
+        var cx = 0.0
+        var cy = 0.0
+        var pendingClip = false
+        var pendingEo = false
+        var inText = false
+        for op in ops.Items() {
+            const subject = op.Name()
+            if subject == "q" {
+                stack.Add(gs.Copy())
+            }
+            if subject == "Q" {
+                if stack.Size() > 0 {
+                    gs = stack.RemoveAt(stack.Size() - 1)
+                }
+            }
+            if subject == "cm" {
+                gs.SetCtm(TransformsMultiply(self.PdfMatrix(op), gs.Ctm()))
+            }
+            if subject == "w" {
+                gs.SetWidth(op.Num(0))
+            }
+            if subject == "J" {
+                gs.SetCap(values.IntOfF64(op.Num(0)))
+            }
+            if subject == "j" {
+                gs.SetJoin(values.IntOfF64(op.Num(0)))
+            }
+            if subject == "M" {
+                gs.SetMiter(op.Num(0))
+            }
+            if subject == "d" {
+                if op.Args().Size() > 0 && op.Args().At(0).IsArray() {
+                    var d = cells.Reals()
+                    var i = 0
+                    while i < op.Args().At(0).Length() {
+                        d.Add(op.Args().At(0).At(i).AsNumber(0.0))
+                        i += 1
+                    }
+                    gs.SetDash(d.Copy())
+                    gs.SetDashPhase(op.Num(1))
+                }
+            }
+            if subject == "gs" {
+                const states = self.Pdf().Lookup(res, "ExtGState")
+                if states.IsDict() && op.Args().Size() > 0 {
+                    const found = op.Args().At(0).Name()
+                    const st = self.Pdf().Resolve(states.Get(strings.Copy(found) if !false else ""))
+                    if st.IsDict() {
+                        if !st.Get("ca").IsNull() {
+                            gs.SetFillAlpha(self.Pdf().Resolve(st.Get("ca")).AsNumber(1.0))
+                        }
+                        if !st.Get("CA").IsNull() {
+                            gs.SetStrokeAlpha(self.Pdf().Resolve(st.Get("CA")).AsNumber(1.0))
+                        }
+                        if !st.Get("LW").IsNull() {
+                            gs.SetWidth(self.Pdf().Resolve(st.Get("LW")).AsNumber(1.0))
+                        }
+                        const bm = self.Pdf().Resolve(st.Get("BM")) if !st.Get("BM").IsNull() else pdfengine.NoObj()
+                        if !bm.IsNull() && bm.IsName(.None) {
+                            gs.SetBlend(BlendModeFromId(.Some(PdfImportPdfBlend(bm.Name()))))
+                        }
+                    }
+                }
+            }
+            if subject == "m" {
+                path.MoveTo(op.Num(0), op.Num(1))
+                cx = op.Num(0)
+                cy = op.Num(1)
+            }
+            if subject == "l" {
+                path.LineTo(op.Num(0), op.Num(1))
+                cx = op.Num(0)
+                cy = op.Num(1)
+            }
+            if subject == "c" {
+                path.CurveTo(op.Num(0), op.Num(1), op.Num(2), op.Num(3), op.Num(4), op.Num(5))
+                cx = op.Num(4)
+                cy = op.Num(5)
+            }
+            if subject == "v" {
+                path.CurveTo(cx, cy, op.Num(0), op.Num(1), op.Num(2), op.Num(3))
+                cx = op.Num(2)
+                cy = op.Num(3)
+            }
+            if subject == "y" {
+                path.CurveTo(op.Num(0), op.Num(1), op.Num(2), op.Num(3), op.Num(2), op.Num(3))
+                cx = op.Num(2)
+                cy = op.Num(3)
+            }
+            if subject == "h" {
+                path.Close()
+            }
+            if subject == "re" {
+                path.MoveTo(op.Num(0), op.Num(1))
+                path.LineTo(op.Num(0) + op.Num(2), op.Num(1))
+                path.LineTo(op.Num(0) + op.Num(2), op.Num(1) + op.Num(3))
+                path.LineTo(op.Num(0), op.Num(1) + op.Num(3))
+                path.Close()
+            }
+            if subject == "S" || subject == "s" || subject == "f" || subject == "F" || subject == "f*" || subject == "B" || subject == "B*" || subject == "b" || subject == "b*" || subject == "n" {
+                if op.Name() == "s" || op.Name() == "b" || op.Name() == "b*" {
+                    path.Close()
+                }
+                const fill = strings.StartsWith(op.Name(), "f") || op.Name() == "F" || strings.StartsWith(op.Name(), "B") || strings.StartsWith(op.Name(), "b")
+                const stroke = op.Name() == "S" || op.Name() == "s" || strings.StartsWith(op.Name(), "B") || strings.StartsWith(op.Name(), "b")
+                const eo = strings.EndsWith(op.Name(), "*")
+                if op.Name() != "n" {
+                    self.PaintPath(path, gs, fill, stroke, eo)
+                }
+                if pendingClip {
+                    gs.SetClip(path.Transformed(gs.Ctm()) if gs.Clip().IsNull() else shapes.CurveBooleanApply(gs.Clip(), path.Transformed(gs.Ctm()), shapes.BoolOp.Intersect, gs.ClipEvenOdd(), pendingEo))
+                    gs.SetClipEvenOdd(pendingEo && gs.Clip().IsNull())
+                    pendingClip = false
+                }
+                path = shapes.NewPathData()
+            }
+            if subject == "W" || subject == "W*" {
+                pendingClip = true
+                pendingEo = op.Name() == "W*"
+            }
+            if subject == "g" {
+                var result String = ""
+                const outcome = self.ColorFrom(op.Args(), "DeviceGray", &result)
+                gs.SetFillSpot(strings.Copy(result))
+                gs.SetFill(outcome.Clone())
+                gs.SetFillKind(PaintKind.Solid)
+            }
+            if subject == "G" {
+                var result String = ""
+                const outcome = self.ColorFrom(op.Args(), "DeviceGray", &result)
+                gs.SetStrokeSpot(strings.Copy(result))
+                gs.SetStroke(outcome.Clone())
+            }
+            if subject == "rg" {
+                var result String = ""
+                const outcome = self.ColorFrom(op.Args(), "DeviceRGB", &result)
+                gs.SetFillSpot(strings.Copy(result))
+                gs.SetFill(outcome.Clone())
+                gs.SetFillKind(PaintKind.Solid)
+            }
+            if subject == "RG" {
+                var result String = ""
+                const outcome = self.ColorFrom(op.Args(), "DeviceRGB", &result)
+                gs.SetStrokeSpot(strings.Copy(result))
+                gs.SetStroke(outcome.Clone())
+            }
+            if subject == "k" {
+                var result String = ""
+                const outcome = self.ColorFrom(op.Args(), "DeviceCMYK", &result)
+                gs.SetFillSpot(strings.Copy(result))
+                gs.SetFill(outcome.Clone())
+                gs.SetFillKind(PaintKind.Solid)
+            }
+            if subject == "K" {
+                var result String = ""
+                const outcome = self.ColorFrom(op.Args(), "DeviceCMYK", &result)
+                gs.SetStrokeSpot(strings.Copy(result))
+                gs.SetStroke(outcome.Clone())
+            }
+            if subject == "cs" {
+                var chosen String = ""
+                if op.Args().Size() > 0 {
+                    const found = op.Args().At(0).Name()
+                    chosen = self.SpaceOf(res, strings.Copy(found) if !false else "")
+                } else {
+                    chosen = "DeviceGray"
+                }
+                gs.SetFillSpace(strings.Copy(chosen))
+            }
+            if subject == "CS" {
+                var chosen String = ""
+                if op.Args().Size() > 0 {
+                    const found = op.Args().At(0).Name()
+                    chosen = self.SpaceOf(res, strings.Copy(found) if !false else "")
+                } else {
+                    chosen = "DeviceGray"
+                }
+                gs.SetStrokeSpace(strings.Copy(chosen))
+            }
+            if subject == "sc" || subject == "scn" {
+                if gs.FillSpace() == "Pattern" && op.Args().Size() > 0 && op.Args().At(op.Args().Size() - 1).IsName(.None) {
+                    self.SetBaseMatrix(gs.Ctm())
+                    const pp = self.PatternPaint(res, op.Args().At(op.Args().Size() - 1).Name(), gs.Ctm())
+                    if !pp.IsNull() {
+                        gs.SetFillPaint(pp.Clone())
+                        gs.SetFillKind(pp.Kind())
+                    }
+                } else {
+                    var result String = ""
+                    const outcome = self.ColorFrom(op.Args(), gs.FillSpace(), &result)
+                    gs.SetFillSpot(strings.Copy(result))
+                    gs.SetFill(outcome.Clone())
+                    gs.SetFillKind(PaintKind.Solid)
+                }
+            }
+            if subject == "SC" || subject == "SCN" {
+                var result String = ""
+                const outcome = self.ColorFrom(op.Args(), gs.StrokeSpace(), &result)
+                gs.SetStrokeSpot(strings.Copy(result))
+                gs.SetStroke(outcome.Clone())
+            }
+            if subject == "sh" {
+                const shadings = self.Pdf().Lookup(res, "Shading")
+                if shadings.IsDict() && op.Args().Size() > 0 {
+                    const found = op.Args().At(0).Name()
+                    const paint = self.ShadingPaint(self.Pdf().Resolve(shadings.Get(strings.Copy(found) if !false else "")), gs.Ctm())
+                    if !paint.IsNull() {
+                        var area = shapes.NoPathData()
+                        if !gs.Clip().IsNull() {
+                            area = gs.Clip().Copy()
+                        } else {
+                            const a = self.Doc().CurrentArtboard()
+                            area = shapes.NewPathDataRect(a.X(), self.OffsetY(), a.W(), a.H())
+                        }
+                        const pn = NewPathNodeWithPath(area)
+                        pn.base.Appearance().Add(NewPaintLayerFill(paint))
+                        pn.base.SetOpacity(gs.FillAlpha())
+                        self.Target().Add(pn.base, -1)
+                        self.SetLastClip(shapes.NoPathData())
+                        self.SetClipGroup(NoGroupNode())
+                    }
+                }
+            }
+            if subject == "BT" {
+                inText = true
+            }
+            if subject == "ET" {
+                inText = false
+            }
+            if subject == "Do" {
+                while true {
+                    const xobjects = self.Pdf().Lookup(res, "XObject")
+                    if !xobjects.IsDict() || op.Args().Size() == 0 break
+                    const found = op.Args().At(0).Name()
+                    const xo = self.Pdf().Resolve(xobjects.Get(strings.Copy(found) if !false else ""))
+                    if !xo.IsDict() break
+                    const subtype = xo.Get("Subtype")
+                    if !subtype.IsNull() && self.Pdf().Resolve(subtype).IsName(.Some("Form")) {
+                        var fm = sit.IdentityMatrix()
+                        const mo = xo.Get("Matrix")
+                        if !mo.IsNull() {
+                            const ma = self.Pdf().Resolve(mo)
+                            if ma.IsArray() && ma.Length() == 6 {
+                                fm = sit.NewMatrix(self.Pdf().Resolve(ma.At(0)).AsNumber(0.0), self.Pdf().Resolve(ma.At(1)).AsNumber(0.0), self.Pdf().Resolve(ma.At(2)).AsNumber(0.0), self.Pdf().Resolve(ma.At(3)).AsNumber(0.0), self.Pdf().Resolve(ma.At(4)).AsNumber(0.0), self.Pdf().Resolve(ma.At(5)).AsNumber(0.0))
+                            }
+                        }
+                        const childGs = gs.Copy()
+                        childGs.SetCtm(TransformsMultiply(fm, gs.Ctm()))
+                        const fres = self.Pdf().Resolve(xo.Get("Resources")) if !xo.Get("Resources").IsNull() else res.Clone()
+                        var failure Option<values.Fault> = .None
+                        while true {
+                            const data = self.Pdf().StreamData(xo)
+                            self.Run(pdfengine.Parse(data), fres, childGs)
+                            break
+                        }
+                    } else {
+                        if !subtype.IsNull() && self.Pdf().Resolve(subtype).IsName(.Some("Image")) {
+                            const pix = pdfengine.ImagesDecode(self.Pdf(), xo) else { break }
+                            const packed = imaging.EncodePng(pix) else { break }
+                            const bytes = packed.ToBytes() else { break }
+                            const im = NewImageNode()
+                            im.SetAsset(self.Doc().StoreAsset(values.OctetsOfBytes(bytes), "image/png"))
+                            im.SetPixelWidth(pix.Width)
+                            im.SetPixelHeight(pix.Height)
+                            const unit = sit.NewMatrix(1.0 / f64.From(pix.Width), 0.0, 0.0, -1.0 / f64.From(pix.Height), 0.0, 1.0)
+                            im.SetMatrix(TransformsMultiply(unit, gs.Ctm()))
+                            im.base.SetOpacity(gs.FillAlpha())
+                            self.Emit(im.base, gs)
+                        }
+                    }
+                    break
+                }
+            }
+        }
+        self.SetDepth(self.Depth() - 1)
+    }
+
+    fn ImportText(self, page i32, baseM sit.Matrix) void {
+        const interp = pdfengine.NewInterpreter()
+        interp.RunPage(self.Pdf(), page)
+        for item in interp.Items().Items() {
+            if item.Kind() != pdfengine.ItemKind.Text || item.RenderMode() == 3 continue
+            const text = cells.Strip(item.Text())
+            if text == "" || item.GlyphCount() == 0 continue
+            const tm = item.TextMatrix()
+            const ctm = item.Ctm()
+            const full = tm.Multiply(ctm)
+            const ox = full.X(0.0, item.Rise())
+            const oy = full.Y(0.0, item.Rise())
+            const scaleY = numeric.Hypot(full.C, full.D)
+            const angle = numeric.Atan2(full.B, full.A)
+            var dx = ox
+            var dy = oy
+            const moved = baseM.TransformPoint(dx, dy)
+            dx = moved[0]
+            dy = moved[1]
+            const s = TransformsScaleFactor(baseM)
+            const t = NewTextNode()
+            t.SetText(item.Text())
+            t.Style().SetSize(numeric.Max(item.FontSize() * scaleY * s, 1.0))
+            const font = pdfengine.ItemFont(interp, item)
+            if !font.IsNull() {
+                const fam = font.FamilyHint()
+                if fam != "" {
+                    t.Style().SetFamily(strings.Copy(fam))
+                }
+                const bf = values.Down(font.BaseFont())
+                if strings.Contains(bf, "bold") {
+                    t.Style().SetWeight(700)
+                }
+                if strings.Contains(bf, "italic") || strings.Contains(bf, "oblique") {
+                    t.Style().SetItalic(true)
+                }
+            }
+            if item.HScale() != 1.0 && item.HScale() > 0.0 {
+                t.Style().SetHscale(item.HScale() / 100.0 if item.HScale() / 100.0 > 0.05 else 1.0)
+            }
+            var m = sit.IdentityMatrix()
+            m.Rotate(-angle)
+            t.SetMatrix(TransformsMultiply(m, TransformsTranslate(dx, dy)))
+            t.base.Appearance().Add(NewPaintLayerFill(NewPaintSolid(NewInkRgb(item.FillRgb().At(0), item.FillRgb().At(1), item.FillRgb().At(2)))))
+            self.Target().Add(t.base, -1)
+        }
+    }
+}
+
+fn NoPdfImport() PdfImport { PdfImport { cell = cells.NullCell<pdfImportData>() } }
+
+fn pdfImportFields() pdfImportData {
+
+    pdfImportData {
+        pdf = pdfengine.NoDocument()
+        doc = NoVectorDocument()
+        target = NoGroupNode()
+        pageH = 0.0
+        offsetY = 0.0
+        depth = 0
+        lastClip = shapes.NoPathData()
+        clipGroup = NoGroupNode()
+        baseMatrix = sit.IdentityMatrix()
+    }
+}
+
+fn freshPdfImport() PdfImport {
+
+    PdfImport { cell = cells.NewCell(pdfImportFields()) }
+}
+
+fn NewPdfImport() PdfImport {
+    const made = freshPdfImport()
+    made
+}
+
+fn PdfImportLoad(path String) Result<VectorDocument, values.Fault> {
+    const reader = NewPdfImport()
+    const got = pdfengine.DocumentOpenFile(path, "") else fault { return .Err(fault) }
+    const got2 = reader.Read(got, values.BaseName(path)) else fault { return .Err(fault) }
+    return .Ok(got2.Clone())
+}
+
+fn PdfImportLoadAi(path String) Result<VectorDocument, values.Fault> {
+    const whole = values.ReadFile(path) else {
+        return .Err(values.NewFault("GLib.IOError.NOT_FOUND", i18n.Tr("Couldn't read the file.")))
+    }
+    const head = values.NewOctets(8)
+    head.Write(0, whole, 0, numeric.MinInt(8, whole.Size()))
+    if i32.From(head.At(0)) == 37 && i32.From(head.At(1)) == 80 && i32.From(head.At(2)) == 68 && i32.From(head.At(3)) == 70 {
+        const got = PdfImportLoad(path) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    if i32.From(head.At(0)) == 37 && i32.From(head.At(1)) == 33 {
+        const got = PdfImportLoadPostscript(path) else fault { return .Err(fault) }
+        return .Ok(got.Clone())
+    }
+    return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Tr("This Illustrator file was saved without PDF compatibility, so its private data cannot be read. Save it again with Create PDF Compatible File turned on, or export SVG or PDF.")))
+}
+
+fn PdfImportGhostscript() Option<String> {
+    const env = values.EnvironmentText("SINGULARITY_VECTOR_GHOSTSCRIPT")
+    if !env.IsNone() && !cells.IsText(env, "") && values.IsExecutable(cells.OrEmpty(env)) return env
+    const found = gio.FindProgramInPath("gs")
+    if found == "" return .None
+    return .Some(found)
+}
+
+fn ghostscriptFault(problem process.Error) values.Fault {
+    values.NewFault("GLib.SpawnError.FAILED", i18n.Tr("could not be started"))
+}
+
+/// Runs the program to its end and returns its exit status.
+fn runGhostscript(argv cells.List<String>) Result<i32, values.Fault> {
+    const opened = process.Open(argv.At(0), process.DefaultOptions()) else problem { return .Err(ghostscriptFault(problem)) }
+    var command = opened
+    for i in range(1, argv.Size(), 1) {
+        command.AddArgument(argv.At(i)) else problem { return .Err(ghostscriptFault(problem)) }
+    }
+    const output = command.Capture() else problem { return .Err(ghostscriptFault(problem)) }
+    .Ok(output.ExitCode)
+}
+
+fn PdfImportLoadPostscript(path String) Result<VectorDocument, values.Fault> {
+    const gs = PdfImportGhostscript()
+    if !gs.IsNone() {
+        const tmp = values.JoinPath([values.TemporaryDirectory(), "vector-eps-" + format.U32(values.RandomUint()) + ".pdf"])
+        const argv = cells.TextsOf([cells.OrEmpty(gs), "-q", "-dNOPAUSE", "-dBATCH", "-dSAFER", "-sDEVICE=pdfwrite", "-dEPSCrop", "-sOutputFile=" + tmp, strings.Copy(path)])
+        const status = runGhostscript(argv) else fault { return .Err(fault) }
+        var left Option<values.Fault> = .None
+        while true {
+            if status == 0 && values.FileExists(tmp) {
+                const got = PdfImportLoad(tmp) else fault {
+                    left = .Some(fault)
+                    break
+                }
+                const d = got.Clone()
+                d.SetTitle(values.BaseName(path))
+                const result = d.Clone()
+                discard values.RemoveFile(tmp)
+                return .Ok(result)
+            }
+            break
+        }
+        discard values.RemoveFile(tmp)
+        match left {
+            Some(raised): {
+                return .Err(raised)
+            }
+            None: {}
+        }
+    }
+    const preview = PdfImportEpsPreview(path)
+    if !preview.IsNull() {
+        const d = VectorDocumentBlank(f64.From(preview.Width()), f64.From(preview.Height()))
+        var png = values.NoOctets()
+        png = preview.Png()
+        const im = NewImageNode()
+        im.SetAsset(d.StoreAsset(png.Copy(), "image/png"))
+        im.SetPixelWidth(preview.Width())
+        im.SetPixelHeight(preview.Height())
+        d.ActiveLayer().Add(im.base, -1)
+        d.EnsureIds()
+        d.SetTitle(values.BaseName(path))
+        d.SetModified(false)
+        return .Ok(d)
+    }
+    return .Err(values.NewFault("GLib.IOError.NOT_SUPPORTED", i18n.Tr("Opening PostScript artwork needs Ghostscript, and this file has no preview image to show instead.")))
+}
+
+fn PdfImportEpsPreview(path String) drawing.Picture {
+    var failure Option<values.Fault> = .None
+    while true {
+        var data = values.NoOctets()
+        const got = values.ReadFile(path) else fault {
+            failure = .Some(fault)
+            break
+        }
+        data = got.Clone()
+        if data.Size() < 30 || i32.From(data.At(0)) != 0xC5 || i32.From(data.At(1)) != 0xD0 || i32.From(data.At(2)) != 0xD3 || i32.From(data.At(3)) != 0xC6 return drawing.NoPicture()
+        const tiffOff = values.UintOfI32(((i32.From(data.At(20)) | (i32.From(data.At(21)) << 8)) | (i32.From(data.At(22)) << 16)) | values.ShlI32(i32.From(data.At(23)), 24))
+        const tiffLen = values.UintOfI32(((i32.From(data.At(24)) | (i32.From(data.At(25)) << 8)) | (i32.From(data.At(26)) << 16)) | values.ShlI32(i32.From(data.At(27)), 24))
+        if tiffOff == 0 || tiffLen == 0 || values.AddU32(tiffOff, tiffLen) > values.UintOfI32(data.Size()) return drawing.NoPicture()
+        const loader = drawing.NewPictureLoader()
+        loader.Write(data.Slice(values.IntOfU32(tiffOff), values.IntOfU32(values.AddU32(tiffOff, tiffLen))))
+        const done = loader.Close() else fault {
+            failure = .Some(fault)
+            break
+        }
+        discard done
+        return loader.Picture()
+    }
+    match failure {
+        Some(e): {
+            return drawing.NoPicture()
+        }
+        None: {}
+    }
+    panic("not reached")
+}
+
+fn PdfImportPdfBlend(name String) String {
+    if name == "Multiply" return "multiply"
+    if name == "Screen" return "screen"
+    if name == "Overlay" return "overlay"
+    if name == "Darken" return "darken"
+    if name == "Lighten" return "lighten"
+    if name == "ColorDodge" return "color-dodge"
+    if name == "ColorBurn" return "color-burn"
+    if name == "HardLight" return "hard-light"
+    if name == "SoftLight" return "soft-light"
+    if name == "Difference" return "difference"
+    if name == "Exclusion" return "exclusion"
+    if name == "Hue" return "hue"
+    if name == "Saturation" return "saturation"
+    if name == "Color" return "color"
+    if name == "Luminosity" return "luminosity"
+    return "normal"
+}
