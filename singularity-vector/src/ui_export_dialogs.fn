@@ -112,26 +112,26 @@ fn ExportDialogsSvg(win VectorWindow) void {
                 o.SetNative(false)
             }
         }
-        const win2 = win2.Clone()
-        const doc2 = doc2.Clone()
+        const win2Held4 = win2.Clone()
+        const doc2Held4 = doc2.Clone()
         const o2 = o.Clone()
-        fibers.Start(fn() void capture($win2, $doc2, $o2) {
-            const outcome = ExportDialogsChooseSave(win2, Tr("Export SVG"), win2.BaseName(), "svg", Tr("SVG"))
+        fibers.Start(fn() void capture($win2Held4, $doc2Held4, $o2) {
+            const outcome = ExportDialogsChooseSave(win2Held4, Tr("Export SVG"), win2Held4.BaseName(), "svg", Tr("SVG"))
             const path = cells.CopyOption(outcome)
             if path.IsNone() return
             var failure Option<values.Fault> = .None
             while true {
-                const done = FormatsExportSvg(doc2, cells.OrEmpty(path), o2) else fault {
+                const done = FormatsExportSvg(doc2Held4, cells.OrEmpty(path), o2) else fault {
                     failure = .Some(fault)
                     break
                 }
                 discard done
-                win2.Toast(i18n.Fill1(Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+                win2Held4.Toast(i18n.Fill1(Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
                 break
             }
             match failure {
                 Some(e): {
-                    FormsMessage(win2.base().Window, Tr("Can't Export"), e.Message)
+                    FormsMessage(win2Held4.base().Window, Tr("Can't Export"), e.Message)
                 }
                 None: {}
             }
@@ -180,66 +180,66 @@ fn ExportDialogsScreens(win VectorWindow) void {
     const scope2 = scope.Clone()
     const transparent2 = transparent.Clone()
     const dlg = FormsForm(win.base().Window, Tr("Export for Screens"), Tr("Export"), body, NewDone(fn() void capture($win2, $s052, $s12, $s22, $s32, $png2, $jpg2, $webp2, $svgF2, $pdf2, $doc2, $prefix2, $scope2, $transparent2) {
-        const win2 = win2.Clone()
-        const s052 = s052.Clone()
-        const s12 = s12.Clone()
-        const s22 = s22.Clone()
-        const s32 = s32.Clone()
-        const png2 = png2.Clone()
-        const jpg2 = jpg2.Clone()
-        const webp2 = webp2.Clone()
-        const svgF2 = svgF2.Clone()
-        const pdf2 = pdf2.Clone()
-        const doc2 = doc2.Clone()
-        const prefix2 = prefix2.Clone()
-        const scope2 = scope2.Clone()
-        const transparent2 = transparent2.Clone()
-        fibers.Start(fn() void capture($win2, $s052, $s12, $s22, $s32, $png2, $jpg2, $webp2, $svgF2, $pdf2, $doc2, $prefix2, $scope2, $transparent2) {
-            const outcome = ExportDialogsChooseFolder(win2)
+        const win2Held3 = win2.Clone()
+        const s052Held = s052.Clone()
+        const s12Held = s12.Clone()
+        const s22Held = s22.Clone()
+        const s32Held = s32.Clone()
+        const png2Held = png2.Clone()
+        const jpg2Held = jpg2.Clone()
+        const webp2Held = webp2.Clone()
+        const svgF2Held = svgF2.Clone()
+        const pdf2Held = pdf2.Clone()
+        const doc2Held3 = doc2.Clone()
+        const prefix2Held = prefix2.Clone()
+        const scope2Held2 = scope2.Clone()
+        const transparent2Held2 = transparent2.Clone()
+        fibers.Start(fn() void capture($win2Held3, $s052Held, $s12Held, $s22Held, $s32Held, $png2Held, $jpg2Held, $webp2Held, $svgF2Held, $pdf2Held, $doc2Held3, $prefix2Held, $scope2Held2, $transparent2Held2) {
+            const outcome = ExportDialogsChooseFolder(win2Held3)
             const dir = cells.CopyOption(outcome)
             if dir.IsNone() return
             var scales = cells.Reals()
-            if values.Must(s052.Get()).GetActive() {
+            if values.Must(s052Held.Get()).GetActive() {
                 scales.Add(0.5)
             }
-            if values.Must(s12.Get()).GetActive() {
+            if values.Must(s12Held.Get()).GetActive() {
                 scales.Add(1.0)
             }
-            if values.Must(s22.Get()).GetActive() {
+            if values.Must(s22Held.Get()).GetActive() {
                 scales.Add(2.0)
             }
-            if values.Must(s32.Get()).GetActive() {
+            if values.Must(s32Held.Get()).GetActive() {
                 scales.Add(3.0)
             }
             var formats = cells.Texts()
-            if values.Must(png2.Get()).GetActive() {
+            if values.Must(png2Held.Get()).GetActive() {
                 formats.Add("png")
             }
-            if values.Must(jpg2.Get()).GetActive() {
+            if values.Must(jpg2Held.Get()).GetActive() {
                 formats.Add("jpeg")
             }
-            if values.Must(webp2.Get()).GetActive() {
+            if values.Must(webp2Held.Get()).GetActive() {
                 formats.Add("webp")
             }
-            if values.Must(svgF2.Get()).GetActive() {
+            if values.Must(svgF2Held.Get()).GetActive() {
                 formats.Add("svg")
             }
-            if values.Must(pdf2.Get()).GetActive() {
+            if values.Must(pdf2Held.Get()).GetActive() {
                 formats.Add("pdf")
             }
             var failure Option<values.Fault> = .None
             while true {
-                const got = ScreenExportRun(doc2, win2.Canvas(), cells.OrEmpty(dir), values.Must(prefix2.Get()).GetText(), values.IntOfU32(values.Must(scope2.Get()).Selected()), scales, formats, values.Must(transparent2.Get()).GetActive()) else fault {
+                const got = ScreenExportRun(doc2Held3, win2Held3.Canvas(), cells.OrEmpty(dir), values.Must(prefix2Held.Get()).GetText(), values.IntOfU32(values.Must(scope2Held2.Get()).Selected()), scales, formats, values.Must(transparent2Held2.Get()).GetActive()) else fault {
                     failure = .Some(fault)
                     break
                 }
                 const count = got
-                win2.Toast(i18n.Fill1(TrN("%d file exported", "%d files exported", count), format.I32(count)))
+                win2Held3.Toast(i18n.Fill1(TrN("%d file exported", "%d files exported", count), format.I32(count)))
                 break
             }
             match failure {
                 Some(e): {
-                    FormsMessage(win2.base().Window, Tr("Can't Export"), e.Message)
+                    FormsMessage(win2Held3.base().Window, Tr("Can't Export"), e.Message)
                 }
                 None: {}
             }
@@ -290,25 +290,25 @@ fn ExportDialogsPdf(win VectorWindow) void {
         o.SetBleed(values.Must(bleed2.Get()).GetValue() * 96.0 / 25.4)
         const std = cells.TextsOf(["none", "PDF/X-1a", "PDF/X-3", "PDF/X-4"])
         o.SetStandard(std.At(values.IntOfU32(values.Must(standard2.Get()).Selected())))
-        const win2 = win2.Clone()
-        const doc2 = doc2.Clone()
+        const win2Held2 = win2.Clone()
+        const doc2Held2 = doc2.Clone()
         const o2 = o.Clone()
-        fibers.Start(fn() void capture($win2, $doc2, $o2) {
-            const outcome = ExportDialogsChooseSave(win2, Tr("Export PDF"), win2.BaseName(), "pdf", Tr("PDF"))
+        fibers.Start(fn() void capture($win2Held2, $doc2Held2, $o2) {
+            const outcome = ExportDialogsChooseSave(win2Held2, Tr("Export PDF"), win2Held2.BaseName(), "pdf", Tr("PDF"))
             const path = cells.CopyOption(outcome)
             if path.IsNone() return
             var failure Option<values.Fault> = .None
             while true {
-                const got = ExportSavePdf(doc2, cells.OrEmpty(path), o2) else fault {
+                const got = ExportSavePdf(doc2Held2, cells.OrEmpty(path), o2) else fault {
                     failure = .Some(fault)
                     break
                 }
-                win2.Toast(i18n.Fill1(Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+                win2Held2.Toast(i18n.Fill1(Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
                 break
             }
             match failure {
                 Some(e): {
-                    FormsMessage(win2.base().Window, Tr("Can't Export"), e.Message)
+                    FormsMessage(win2Held2.base().Window, Tr("Can't Export"), e.Message)
                 }
                 None: {}
             }
@@ -349,35 +349,35 @@ fn ExportDialogsRaster(win VectorWindow) void {
     const dlg = FormsForm(win.base().Window, Tr("Export Image"), Tr("Export"), body, NewDone(fn() void capture($formats2, $formatValue2, $win2, $scope2, $doc2, $dpi2, $transparent2, $quality2, $color2, $aa2) {
         const fmt = formats2.At(values.IntOfU32(values.Must(formatValue2.Get()).Selected()))
         const suffix = "jpg" if fmt == "jpeg" else ("tif" if fmt == "tiff" else strings.Copy(fmt))
-        const win2 = win2.Clone()
+        const win2Held = win2.Clone()
         const suffix2 = strings.Copy(suffix)
         const fmt2 = strings.Copy(fmt)
-        const scope2 = scope2.Clone()
-        const doc2 = doc2.Clone()
-        const dpi2 = dpi2.Clone()
-        const transparent2 = transparent2.Clone()
-        const quality2 = quality2.Clone()
-        const color2 = color2.Clone()
-        const aa2 = aa2.Clone()
-        fibers.Start(fn() void capture($win2, $suffix2, $fmt2, $scope2, $doc2, $dpi2, $transparent2, $quality2, $color2, $aa2) {
-            const outcome = ExportDialogsChooseSave(win2, Tr("Export Image"), win2.BaseName(), suffix2, values.Up(fmt2))
+        const scope2Held = scope2.Clone()
+        const doc2Held = doc2.Clone()
+        const dpi2Held = dpi2.Clone()
+        const transparent2Held = transparent2.Clone()
+        const quality2Held = quality2.Clone()
+        const color2Held = color2.Clone()
+        const aa2Held = aa2.Clone()
+        fibers.Start(fn() void capture($win2Held, $suffix2, $fmt2, $scope2Held, $doc2Held, $dpi2Held, $transparent2Held, $quality2Held, $color2Held, $aa2Held) {
+            const outcome = ExportDialogsChooseSave(win2Held, Tr("Export Image"), win2Held.BaseName(), suffix2, values.Up(fmt2))
             const path = cells.CopyOption(outcome)
             if path.IsNone() return
             var failure Option<values.Fault> = .None
             while true {
-                const only = CommandsOrdered(win2.Canvas()) if values.Must(scope2.Get()).Selected() == 2 else cells.NullList<VectorNode>()
-                const area = doc2.CurrentArtboard().Rect() if values.Must(scope2.Get()).Selected() == 0 else (doc2.ContentBounds() if values.Must(scope2.Get()).Selected() == 1 else ExportAreaFor(doc2, -1, only))
-                const done = ExportSaveRaster(doc2, cells.OrEmpty(path), area, values.Must(dpi2.Get()).GetValue() / 96.0, fmt2, values.Must(transparent2.Get()).GetActive(), only, values.IntOfF64(values.Must(quality2.Get()).GetValue()), values.Must(color2.Get()).Selected() == 1, values.Must(aa2.Get()).GetActive()) else fault {
+                const only = CommandsOrdered(win2Held.Canvas()) if values.Must(scope2Held.Get()).Selected() == 2 else cells.NullList<VectorNode>()
+                const area = doc2Held.CurrentArtboard().Rect() if values.Must(scope2Held.Get()).Selected() == 0 else (doc2Held.ContentBounds() if values.Must(scope2Held.Get()).Selected() == 1 else ExportAreaFor(doc2Held, -1, only))
+                const done = ExportSaveRaster(doc2Held, cells.OrEmpty(path), area, values.Must(dpi2Held.Get()).GetValue() / 96.0, fmt2, values.Must(transparent2Held.Get()).GetActive(), only, values.IntOfF64(values.Must(quality2Held.Get()).GetValue()), values.Must(color2Held.Get()).Selected() == 1, values.Must(aa2Held.Get()).GetActive()) else fault {
                     failure = .Some(fault)
                     break
                 }
                 discard done
-                win2.Toast(i18n.Fill1(Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+                win2Held.Toast(i18n.Fill1(Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
                 break
             }
             match failure {
                 Some(e): {
-                    FormsMessage(win2.base().Window, Tr("Can't Export"), e.Message)
+                    FormsMessage(win2Held.base().Window, Tr("Can't Export"), e.Message)
                 }
                 None: {}
             }

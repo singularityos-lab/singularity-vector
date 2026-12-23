@@ -5,11 +5,13 @@ import sinty.cells
 import sinty.fibers
 import sinty.i18n
 import sinty.numeric
+import sinty.samples
 import sinty.platform
 import sinty.shapes
 import sinty.streams
 import sinty.values
 import sit
+import std.bytes
 import std.format
 import std.text as strings
 
@@ -164,11 +166,10 @@ fn CommandsClearIds(n VectorNode) void {
 fn CommandsCopy(c VectorCanvas, cut bool) void {
     if c.Selection().Size() == 0 return
     const data = NativeFormatNodesToString(CommandsOrdered(c), c.Doc())
-    const items = cells.NewList<sit.ContentProvider>(fn(value sit.ContentProvider) sit.ContentProvider { value }, fn(left sit.ContentProvider, right sit.ContentProvider) bool { false })
-    items.Add(sit.NewContentProviderForBytes("application/x-singularity-vector", values.OctetsOfText(data)))
-    items.Add(sit.NewContentProviderForBytes("image/svg+xml", values.OctetsOfText(SvgWriterSelectionSvg(c.Doc(), CommandsOrdered(c)))))
-    items.Add(sit.NewContentProviderForValue(strings.Copy(data)))
-    const provider = sit.NewContentProviderUnion(items.Clone())
+    const native = sit.NewContentProviderForBytes("application/x-singularity-vector", bytes.FromText(data))
+    const drawn = sit.NewContentProviderForBytes("image/svg+xml", bytes.FromText(SvgWriterSelectionSvg(c.Doc(), CommandsOrdered(c))))
+    const written = sit.NewContentProviderForValue(sit.ContentValueOfString(data))
+    const provider = sit.NewContentProviderUnion([native, drawn, written])
     discard c.base().GetClipboard().SetContent(provider)
     if cut {
         CommandsDeleteSelection(c)
@@ -992,7 +993,7 @@ fn CommandsOutlineNode(pn PathNode) GroupNode {
             if l.Profile().Size() > 0 {
                 outline = shapes.CurveOffsetVariable(geo, l.Width(), l.Profile(), l.Cap())
             } else {
-                const src = shapes.CurveOffsetDash(geo, l.Dashes(), l.DashOffset()) if l.Dashes().Size() > 0 else geo.Clone()
+                const src = shapes.CurveOffsetDash(geo, samples.DoublesFrom(l.Dashes()), l.DashOffset()) if l.Dashes().Size() > 0 else geo.Clone()
                 outline = shapes.CurveOffsetStroke(src, l.Width(), l.Join(), l.Cap(), l.Miter(), l.Align())
             }
             r.SetPath(outline.Clone())

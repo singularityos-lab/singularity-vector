@@ -5,6 +5,7 @@ import sinty.drawing
 import sinty.i18n
 import sinty.numeric
 import sinty.platform
+import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -255,7 +256,7 @@ struct EraserTool implements cells.Handle<EraserTool> {
         for i in range(0, self.Trail().Size(), 1) {
             widths.Set(i, self.Size())
         }
-        const eraser = shapes.StrokeOutlineToPath(shapes.StrokeOutlineBuild(self.Trail(), widths, true))
+        const eraser = shapes.StrokeOutlineToPath(shapes.StrokeOutlineBuild(self.Trail(), samples.DoublesFrom(widths), true))
         const targets = cells.Handles<PathNode>()
         const pool = self.base.Canvas().Selection() if self.base.Canvas().Selection().Size() > 0 else self.base.Canvas().SelectableRoots()
         for n in pool.Items() {
@@ -1746,8 +1747,8 @@ fn NewArtboardTool() ArtboardTool {
 }
 
 struct perspectivePlaneData {
-    h cells.List<f64>
-    inv cells.List<f64>
+    h samples.Doubles
+    inv samples.Doubles
     r f64
     g f64
     b f64
@@ -1765,13 +1766,13 @@ struct PerspectivePlane implements cells.Handle<PerspectivePlane> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn H(self) cells.List<f64> { cells.Read(self.cell, fn(data perspectivePlaneData) cells.List<f64> { data.h.Clone() }) }
+    fn H(self) samples.Doubles { cells.Read(self.cell, fn(data perspectivePlaneData) samples.Doubles { data.h.Clone() }) }
 
-    fn SetH(self, value cells.List<f64>) void { self.cell.Edit(fn(&data perspectivePlaneData) void capture(value) { data.h = value.Clone() }) }
+    fn SetH(self, value samples.Doubles) void { self.cell.Edit(fn(&data perspectivePlaneData) void capture(value) { data.h = value.Clone() }) }
 
-    fn Inv(self) cells.List<f64> { cells.Read(self.cell, fn(data perspectivePlaneData) cells.List<f64> { data.inv.Clone() }) }
+    fn Inv(self) samples.Doubles { cells.Read(self.cell, fn(data perspectivePlaneData) samples.Doubles { data.inv.Clone() }) }
 
-    fn SetInv(self, value cells.List<f64>) void { self.cell.Edit(fn(&data perspectivePlaneData) void capture(value) { data.inv = value.Clone() }) }
+    fn SetInv(self, value samples.Doubles) void { self.cell.Edit(fn(&data perspectivePlaneData) void capture(value) { data.inv = value.Clone() }) }
 
     fn R(self) f64 { cells.Read(self.cell, fn(data perspectivePlaneData) f64 { data.r }) }
 
@@ -1795,8 +1796,8 @@ fn NoPerspectivePlane() PerspectivePlane { PerspectivePlane { cell = cells.NullC
 fn perspectivePlaneFields() perspectivePlaneData {
 
     perspectivePlaneData {
-        h = cells.NullList<f64>()
-        inv = cells.NullList<f64>()
+        h = samples.NoDoubles()
+        inv = samples.NoDoubles()
         r = 0.0
         g = 0.0
         b = 0.0

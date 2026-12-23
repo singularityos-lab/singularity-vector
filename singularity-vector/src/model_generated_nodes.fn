@@ -658,15 +658,15 @@ struct Shape3DNode implements cells.Handle<Shape3DNode> {
                 zsum += r.Z
             }
             if rot.Size() < 3 continue
-            const a Option<V3> = .Some(rot.At(0))
-            const b Option<V3> = .Some(rot.At(1))
-            const c Option<V3> = .Some(rot.At(rot.Size() - 1))
-            const ux = valueV3(b).X - valueV3(a).X
-            const uy = valueV3(b).Y - valueV3(a).Y
-            const uz = valueV3(b).Z - valueV3(a).Z
-            const vx = valueV3(c).X - valueV3(a).X
-            const vy = valueV3(c).Y - valueV3(a).Y
-            const vz = valueV3(c).Z - valueV3(a).Z
+            const a = rot.At(0)
+            const b = rot.At(1)
+            const c = rot.At(rot.Size() - 1)
+            const ux = b.X - a.X
+            const uy = b.Y - a.Y
+            const uz = b.Z - a.Z
+            const vx = c.X - a.X
+            const vy = c.Y - a.Y
+            const vz = c.Z - a.Z
             var nx = uy * vz - uz * vy
             var ny = uz * vx - ux * vz
             var nz = ux * vy - uy * vx

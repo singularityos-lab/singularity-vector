@@ -55,9 +55,9 @@ fn NativeFormatNum(o jsondoc.Object, key String, fallback f64) f64 {
     const n = o.GetMember(key)
     if n.GetNodeType() != jsondoc.NodeType.Value return fallback
     const t = n.GetValueKind()
-    if t.Same(jsondoc.ValueKind.Real) return n.GetDouble()
-    if t.Same(jsondoc.ValueKind.Int) return values.RealOfI64(n.GetInt())
-    if t.Same(jsondoc.ValueKind.Bool) {
+    if t == jsondoc.ValueKind.Real return n.GetDouble()
+    if t == jsondoc.ValueKind.Int return values.RealOfI64(n.GetInt())
+    if t == jsondoc.ValueKind.Bool {
         return 1.0 if n.GetBoolean() else 0.0
     }
     return fallback
@@ -484,16 +484,16 @@ fn NativeFormatNodeOut(n VectorNode) jsondoc.Object {
         }
         if pn.Corners().Size() > 0 {
             const co = NativeFormatObj()
-            const table = pn.Corners()
-            for key in table.Keys().Items() {
-                const entry = table.At(key)
+            const table2 = pn.Corners()
+            for key in table2.Keys().Items() {
+                const entry = table2.At(key)
                 co.SetDoubleMember(format.I32(key), entry)
             }
             o.SetObjectMember("corners", co)
             const ck = NativeFormatObj()
-            const table2 = pn.CornerKinds()
-            for key2 in table2.Keys().Items() {
-                const entry2 = table2.At(key2)
+            const table3 = pn.CornerKinds()
+            for key2 in table3.Keys().Items() {
+                const entry2 = table3.At(key2)
                 ck.SetIntMember(format.I32(key2), i64.From(entry2))
             }
             o.SetObjectMember("corner_kinds", ck)
@@ -615,9 +615,9 @@ fn NativeFormatNodeOut(n VectorNode) jsondoc.Object {
         o.SetStringMember("symbol", sy.Symbol())
         o.SetArrayMember("matrix", NativeFormatMatrixOut(sy.Matrix()))
         const ov = NativeFormatObj()
-        const table = sy.Overrides()
-        for key in table.Keys().Items() {
-            const entry = table.At(key)
+        const table3 = sy.Overrides()
+        for key in table3.Keys().Items() {
+            const entry = table3.At(key)
             ov.SetStringMember(key, entry)
         }
         o.SetObjectMember("overrides", ov)
@@ -1257,7 +1257,7 @@ fn NativeFormatDocumentIn(d VectorDocument, o jsondoc.Object, withAssets bool) R
 }
 
 fn NativeFormatToString(d VectorDocument, withAssets bool, pretty bool) String {
-    const root = jsondoc.NewNode(jsondoc.NodeType.Object)
+    var root = jsondoc.NewNode(jsondoc.NodeType.Object)
     root.SetObject(NativeFormatDocumentOut(d, withAssets))
     const gen = jsondoc.NewGenerator()
     gen.SetPretty(pretty)
@@ -1328,7 +1328,7 @@ fn NativeFormatNodesToString(nodes cells.List<VectorNode>, d VectorDocument) Str
         syms.AddObjectElement(so)
     }
     o.SetArrayMember("symbols", syms)
-    const root = jsondoc.NewNode(jsondoc.NodeType.Object)
+    var root = jsondoc.NewNode(jsondoc.NodeType.Object)
     root.SetObject(o)
     const gen = jsondoc.NewGenerator()
     gen.SetRoot(root)

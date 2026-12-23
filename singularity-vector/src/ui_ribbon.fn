@@ -87,10 +87,10 @@ struct VectorRibbon implements cells.Handle<VectorRibbon> {
                     continue
                 }
                 const name = strings.Copy(e.Action)
-                const owner = owner.Clone()
+                const ownerHeld = owner.Clone()
                 const name2 = strings.Copy(name)
-                menu.AddItem(e.Label, "", fn() void capture($owner, $name2) {
-                    owner.Win().ActivateNamed(name2, appcore.NoVariant())
+                menu.AddItem(e.Label, "", fn() void capture($ownerHeld, $name2) {
+                    ownerHeld.Win().ActivateNamed(name2, appcore.NoVariant())
                 })
             }
         })

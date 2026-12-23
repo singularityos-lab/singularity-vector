@@ -316,7 +316,7 @@ fn InterpolateEqualize(list cells.List<shapes.Bezier>, count i32) void {
         var left = shapes.ZeroBezier()
         var right = shapes.ZeroBezier()
         list.At(longest).Split(0.5, &left, &right)
-        list.Set(longest, .Some(left))
+        list.Set(longest, left)
         list.Insert(longest + 1, right)
     }
 }

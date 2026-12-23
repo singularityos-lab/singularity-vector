@@ -2,6 +2,7 @@ package main
 
 import sinty.cells
 import sinty.numeric
+import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -700,7 +701,7 @@ struct BlobBrushTool implements cells.Handle<BlobBrushTool> {
         for i in range(0, pts.Size(), 1) {
             widths.Set(i, self.Size())
         }
-        const outline = shapes.StrokeOutlineToPath(shapes.StrokeOutlineBuild(pts, widths, true))
+        const outline = shapes.StrokeOutlineToPath(shapes.StrokeOutlineBuild(pts, samples.DoublesFrom(widths), true))
         var color = self.base.base.Canvas().Style().Stroke().Copy()
         if color.Kind() != PaintKind.Solid {
             color = NewPaintHex("#000000")

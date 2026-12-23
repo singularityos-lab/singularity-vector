@@ -288,7 +288,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
     fn Choice(self, title String, labels cells.List<String>, selected i32) sinty.ChoiceButton {
         const holder = sinty.NewPreferencesGroup("")
         const d = FormsChoice(holder, title, labels, selected)
-        const row = values.Must(holder.Rows().Get(0))
+        const row = holder.RowAt(0)
         holder.RemoveRow(row)
         self.base().AddRow(row)
         return d
@@ -323,9 +323,9 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                 owner.Paint().Freeform().Clear()
             }
             owner.Emit()
-            const owner = owner.Clone()
-            discard sit.AddIdle(200, fn() bool capture($owner) {
-                owner.Rebuild()
+            const ownerHeld = owner.Clone()
+            discard sit.AddIdle(200, fn() bool capture($ownerHeld) {
+                ownerHeld.Rebuild()
                 return false
             })
         })
@@ -348,9 +348,9 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
             const owner3 = self.Clone()
             discard bar.OnStopSelected(fn(i i32) void capture($owner3) {
                 owner3.SetSelectedStop(i)
-                const owner3 = owner3.Clone()
-                discard sit.AddIdle(200, fn() bool capture($owner3) {
-                    owner3.Rebuild()
+                const owner3Held = owner3.Clone()
+                discard sit.AddIdle(200, fn() bool capture($owner3Held) {
+                    owner3Held.Rebuild()
                     return false
                 })
             })
@@ -471,7 +471,7 @@ struct PaintEditor implements cells.Handle<PaintEditor> {
                 i += 1
             }
             const owner2 = self.Clone()
-            discard FormsAction(self.base().AsWidget(), Tr("Color Points"), .None, Tr("Add"), NewDone(fn() void capture($owner2) {
+            discard FormsAction(self.base(), Tr("Color Points"), .None, Tr("Add"), NewDone(fn() void capture($owner2) {
                 const cv = owner2.Win().Canvas()
                 const b = cv.SelectionBounds(false) if !cv.IsNull() else shapes.NewRect(0.0, 0.0, 100.0, 100.0)
                 owner2.Paint().Freeform().Add(NewFreeformPoint(b.Cx() + (values.RandomReal() - 0.5) * b.W / 2.0, b.Cy() + (values.RandomReal() - 0.5) * b.H / 2.0, InkHex("#3aaa35")))

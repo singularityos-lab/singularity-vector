@@ -24,7 +24,7 @@ fn VectorIntentsNum(args jsondoc.Object, key String, fallback f64) f64 {
 }
 
 fn VectorIntentsObj(o jsondoc.Object) jsondoc.Node {
-    const node = jsondoc.NewNode(jsondoc.NodeType.Object)
+    var node = jsondoc.NewNode(jsondoc.NodeType.Object)
     node.SetObject(o)
     return node
 }
@@ -317,9 +317,9 @@ fn VectorIntentsDelete(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node,
     const doomed = cells.Handles<VectorNode>()
     for id in args.GetArrayMember("ids").GetElements().Items() {
         const o = jsondoc.NewObject()
-        o.SetStringMember("id", id.GetString())
+        o.SetStringMember("id", cells.OrEmpty(id.GetString()))
         const n = VectorIntentsFind(w, o) else fault { return .Err(fault) }
-        doomed.Add(n)
+        doomed.Add($n)
     }
     w.Canvas().ClearSelection()
     w.Doc().Begin(Tr("Delete"))

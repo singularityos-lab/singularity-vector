@@ -77,7 +77,7 @@ fn NoColorManager() ColorManager { ColorManager { cell = cells.NullCell<colorMan
 
 fn NewColorManager() ColorManager {
     const profile = ColorManagerFindProfile()
-    const handle = cmsHandle { value = cmsOpen(cells.OrEmpty(profile)) }
+    const handle = own cmsHandle { value = cmsOpen(cells.OrEmpty(profile)) }
     ColorManager { cell = cells.NewCell(colorManagerData { handle = $handle profilePath = profile }) }
 }
 

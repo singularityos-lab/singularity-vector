@@ -128,7 +128,8 @@ fn PalettesImportGpl(doc VectorDocument, path String) Result<i32, values.Fault> 
             if v.Size() < 3 {
                 v.Add(numeric.ParseInt(p))
             } else {
-                name += ("" if name == "" else " ") + p
+                if name != "" { name += " " }
+                name += p
             }
         }
         if v.Size() < 3 continue

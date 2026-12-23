@@ -938,7 +938,7 @@ struct VectorCanvas implements cells.Handle<VectorCanvas> {
                 const table = self.Anchors()
                 for key in table.Keys().Items() {
                     const entry = table.At(key)
-                    PathEditMoveAnchors(key, entry, dx, dy)
+                    PathEditMoveAnchors(key, entry.Keys(), dx, dy)
                 }
                 self.Doc().Commit()
             } else {

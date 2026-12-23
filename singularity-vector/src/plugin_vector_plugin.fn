@@ -31,7 +31,7 @@ struct Host implements cells.Handle<Host> {
     fn Id(self) u64 { self.cell.Id() }
 
     fn Ask(self, request HostRequest, value String) String {
-        self.cell.With(fn(data hostData) String capture(request, value) { askHost(data.reply, request, value) })
+        cells.Read<hostData, String>(self.cell, fn(data hostData) String capture(request, value) { askHost(data.reply, request, value) })
     }
 }
 

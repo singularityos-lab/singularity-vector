@@ -1,6 +1,7 @@
 package main
 
 import sinty.cells
+import sinty.drawing
 import sinty.i18n
 import sinty.numeric
 import sinty.platform
@@ -382,9 +383,9 @@ struct SvgReader implements cells.Handle<SvgReader> {
         }
         const style = n.Prop("style")
         if !style.IsNone() {
-            const table = SvgReaderDeclarations(cells.OrEmpty(style))
-            for key in table.Keys().Items() {
-                const entry = table.At(key)
+            const table2 = SvgReaderDeclarations(cells.OrEmpty(style))
+            for key in table2.Keys().Items() {
+                const entry = table2.At(key)
                 props.Set(strings.Copy(key), strings.Copy(entry))
             }
         }

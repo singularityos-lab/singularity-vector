@@ -744,9 +744,9 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         const owner3 = self.Clone()
         const weights2 = weights.Clone()
         discard weight.OnSelected(fn(chosen u32) void capture($owner3, $weights2, weight) {
-            const weights2 = weights2.Clone()
-            owner3.ApplyChar(NewCharEdit(fn(s CharStyle) void capture($weights2, weight) {
-                s.SetWeight(numeric.ParseInt(weights2.At(values.IntOfU32(weight.Selected()))))
+            const weights2Held = weights2.Clone()
+            owner3.ApplyChar(NewCharEdit(fn(s CharStyle) void capture($weights2Held, weight) {
+                s.SetWeight(numeric.ParseInt(weights2Held.At(values.IntOfU32(weight.Selected()))))
             }))
         })
         const italic = FormsToggle(g, Tr("Italic"), tn.Style().Italic(), .None)
@@ -843,9 +843,9 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         const owner13 = self.Clone()
         const aligns2 = aligns.Clone()
         discard align.OnSelected(fn(chosen u32) void capture($owner13, $aligns2, align) {
-            const aligns2 = aligns2.Clone()
-            owner13.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture($aligns2, align) {
-                pa.SetAlign(aligns2.At(values.IntOfU32(align.Selected())))
+            const aligns2Held = aligns2.Clone()
+            owner13.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture($aligns2Held, align) {
+                pa.SetAlign(aligns2Held.At(values.IntOfU32(align.Selected())))
             }))
         })
         const first = FormsSpin(p, Tr("First Line Indent"), -1000.0, 1000.0, 1.0, tn.Para().IndentFirst(), 1, .None)
@@ -1442,18 +1442,18 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         const owner9 = self.Clone()
         const arrows2 = arrows.Clone()
         discard start.OnSelected(fn(chosen u32) void capture($owner9, $arrows2, start) {
-            const arrows2 = arrows2.Clone()
-            owner9.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture($arrows2, start) {
-                l.SetArrowStart(arrows2.At(values.IntOfU32(start.Selected())))
+            const arrows2Held = arrows2.Clone()
+            owner9.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture($arrows2Held, start) {
+                l.SetArrowStart(arrows2Held.At(values.IntOfU32(start.Selected())))
             }))
         })
         const end = FormsChoice(s, Tr("End Arrowhead"), ArrowsLabels(), ea)
         const owner10 = self.Clone()
         const arrows3 = arrows.Clone()
         discard end.OnSelected(fn(chosen u32) void capture($owner10, $arrows3, end) {
-            const arrows3 = arrows3.Clone()
-            owner10.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture($arrows3, end) {
-                l.SetArrowEnd(arrows3.At(values.IntOfU32(end.Selected())))
+            const arrows3Held = arrows3.Clone()
+            owner10.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture($arrows3Held, end) {
+                l.SetArrowEnd(arrows3Held.At(values.IntOfU32(end.Selected())))
             }))
         })
         const profiles = cells.TextsOf([Tr("Uniform"), Tr("Taper Both Ends"), Tr("Taper Start"), Tr("Taper End"), Tr("Bulge"), Tr("Custom")])
@@ -1495,9 +1495,9 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         const brush = FormsChoice(s, Tr("Brush"), brushNames, bi)
         const owner12 = self.Clone()
         discard brush.OnSelected(fn(chosen u32) void capture($owner12, brush) {
-            const owner12 = owner12.Clone()
-            owner12.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(brush, $owner12) {
-                l.SetBrush("" if brush.Selected() == 0 else owner12.Doc().Brushes().At(values.IntOfU32(brush.Selected()) - 1).IdValue())
+            const owner12Held = owner12.Clone()
+            owner12Held.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(brush, $owner12Held) {
+                l.SetBrush("" if brush.Selected() == 0 else owner12Held.Doc().Brushes().At(values.IntOfU32(brush.Selected()) - 1).IdValue())
             }))
         })
         self.base().Append(s.AsWidget())
@@ -1641,9 +1641,9 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         discard FormsMenuRow(g, Tr("Shape Modes"), .None, Tr("Apply"), NewMenuFill(fn(m sinty.ContextMenu) void capture($modes2, $modeOps2, $owner) {
             for i in range(0, modes2.Size(), 1) {
                 const op = modeOps2.At(i)
-                const owner = owner.Clone()
-                m.AddItem(modes2.At(i), "", fn() void capture($owner, op) {
-                    CommandsPathfinder(owner.Canvas(), op)
+                const ownerHeld2 = owner.Clone()
+                m.AddItem(modes2.At(i), "", fn() void capture($ownerHeld2, op) {
+                    CommandsPathfinder(ownerHeld2.Canvas(), op)
                 })
             }
         }))
@@ -1662,9 +1662,9 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         discard FormsMenuRow(g, Tr("Pathfinders"), .None, Tr("Apply"), NewMenuFill(fn(m sinty.ContextMenu) void capture($finders2, $finderOps2, $owner2) {
             for i in range(0, finders2.Size(), 1) {
                 const op = finderOps2.At(i)
-                const owner2 = owner2.Clone()
-                m.AddItem(finders2.At(i), "", fn() void capture($owner2, op) {
-                    CommandsPathfinder(owner2.Canvas(), op)
+                const owner2Held2 = owner2.Clone()
+                m.AddItem(finders2.At(i), "", fn() void capture($owner2Held2, op) {
+                    CommandsPathfinder(owner2Held2.Canvas(), op)
                 })
             }
         }))
@@ -1681,10 +1681,10 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
             var i = 0
             while i < objects2.Rows() {
                 const actionValue = objects2.At(i, 1)
-                const owner = owner.Clone()
+                const ownerHeld = owner.Clone()
                 const actionValue2 = strings.Copy(actionValue)
-                m.AddItem(objects2.At(i, 0), "", fn() void capture($owner, $actionValue2) {
-                    owner.Win().ActivateNamed(actionValue2, appcore.NoVariant())
+                m.AddItem(objects2.At(i, 0), "", fn() void capture($ownerHeld, $actionValue2) {
+                    ownerHeld.Win().ActivateNamed(actionValue2, appcore.NoVariant())
                 })
                 i += 1
             }
@@ -1695,10 +1695,10 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
             var i = 0
             while i < paths2.Rows() {
                 const actionValue = paths2.At(i, 1)
-                const owner2 = owner2.Clone()
+                const owner2Held = owner2.Clone()
                 const actionValue2 = strings.Copy(actionValue)
-                m.AddItem(paths2.At(i, 0), "", fn() void capture($owner2, $actionValue2) {
-                    owner2.Win().ActivateNamed(actionValue2, appcore.NoVariant())
+                m.AddItem(paths2.At(i, 0), "", fn() void capture($owner2Held, $actionValue2) {
+                    owner2Held.Win().ActivateNamed(actionValue2, appcore.NoVariant())
                 })
                 i += 1
             }

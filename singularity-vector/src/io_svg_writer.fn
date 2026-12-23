@@ -3,6 +3,7 @@ package main
 import sinty.cells
 import sinty.drawing
 import sinty.numeric
+import sinty.samples
 import sinty.platform
 import sinty.shapes
 import sinty.streams
@@ -638,7 +639,7 @@ struct SvgWriter implements cells.Handle<SvgWriter> {
                 if l2.Profile().Size() > 0 {
                     outline = shapes.CurveOffsetVariable(geo, l2.Width(), l2.Profile(), l2.Cap())
                 } else {
-                    outline = shapes.CurveOffsetStroke(shapes.CurveOffsetDash(geo, l2.Dashes(), l2.DashOffset()) if l2.Dashes().Size() > 0 else geo.Clone(), l2.Width(), l2.Join(), l2.Cap(), l2.Miter(), l2.Align())
+                    outline = shapes.CurveOffsetStroke(shapes.CurveOffsetDash(geo, samples.DoublesFrom(l2.Dashes()), l2.DashOffset()) if l2.Dashes().Size() > 0 else geo.Clone(), l2.Width(), l2.Join(), l2.Cap(), l2.Miter(), l2.Align())
                 }
                 const fillLayer = NewPaintLayerFill(layer.Paint().Copy())
                 fillLayer.SetOpacity(l2.Opacity())

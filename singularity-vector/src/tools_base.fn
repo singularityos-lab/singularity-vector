@@ -1984,7 +1984,7 @@ struct DirectTool implements cells.Handle<DirectTool> {
                 const table = self.base.Canvas().Anchors()
                 for key in table.Keys().Items() {
                     const entry = table.At(key)
-                    PathEditMoveAnchors(key, entry, dx, dy)
+                    PathEditMoveAnchors(key, entry.Keys(), dx, dy)
                 }
             } else {
                 const m = TransformsTranslate(dx, dy)

@@ -108,32 +108,32 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         const n2 = n.Clone()
         const owner = self.Clone()
         discard FormsHeaderMenu(g, Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($n2, $owner) {
-            const owner = owner.Clone()
-            const n2 = n2.Clone()
-            m.AddItem(Tr("Fill"), "", fn() void capture($owner, $n2) {
-                const n2 = n2.Clone()
-                owner.Edit(n2, NewChange(fn() void capture($n2) {
-                    n2.Appearance().Insert(0, NewPaintLayerFill(NewPaintHex("#cccccc")))
+            const ownerHeld4 = owner.Clone()
+            const n2Held3 = n2.Clone()
+            m.AddItem(Tr("Fill"), "", fn() void capture($ownerHeld4, $n2Held3) {
+                const n2Held2 = n2Held3.Clone()
+                ownerHeld4.Edit(n2Held2.Clone(), NewChange(fn() void capture($n2Held2) {
+                    n2Held2.Appearance().Insert(0, NewPaintLayerFill(NewPaintHex("#cccccc")))
                 }))
             })
             const owner2 = owner.Clone()
             const n3 = n2.Clone()
             m.AddItem(Tr("Stroke"), "", fn() void capture($owner2, $n3) {
-                const n3 = n3.Clone()
-                owner2.Edit(n3, NewChange(fn() void capture($n3) {
-                    n3.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 2.0))
+                const n3Held3 = n3.Clone()
+                owner2.Edit(n3Held3.Clone(), NewChange(fn() void capture($n3Held3) {
+                    n3Held3.Appearance().Add(NewPaintLayerLine(NewPaintHex("#000000"), 2.0))
                 }))
             })
             m.AddSeparator()
             const owner3 = owner.Clone()
             const n4 = n2.Clone()
             m.AddStyledItem(Tr("Clear Appearance"), "", "destructive-action", fn() void capture($owner3, $n4) {
-                const n4 = n4.Clone()
-                owner3.Edit(n4, NewChange(fn() void capture($n4) {
-                    n4.Appearance().Clear()
-                    n4.Effects().Clear()
-                    n4.Appearance().Add(NewPaintLayerFill(NewPaint()))
-                    n4.Appearance().Add(NewPaintLayerLine(NewPaint(), 1.0))
+                const n4Held5 = n4.Clone()
+                owner3.Edit(n4Held5.Clone(), NewChange(fn() void capture($n4Held5) {
+                    n4Held5.Appearance().Clear()
+                    n4Held5.Effects().Clear()
+                    n4Held5.Appearance().Add(NewPaintLayerFill(NewPaint()))
+                    n4Held5.Appearance().Add(NewPaintLayerLine(NewPaint(), 1.0))
                 }))
             })
         }))
@@ -153,16 +153,16 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             for k in AppearancePanelEffectKinds().Items() {
                 const kind = strings.Copy(k)
                 const kind2 = strings.Copy(kind)
-                const owner2 = owner2.Clone()
-                const n3 = n3.Clone()
-                m.AddItem(NewEffect(kind).Label(), "", fn() void capture($kind2, $owner2, $n3) {
+                const owner2Held = owner2.Clone()
+                const n3Held2 = n3.Clone()
+                m.AddItem(NewEffect(kind).Label(), "", fn() void capture($kind2, $owner2Held, $n3Held2) {
                     const e = AppearancePanelDefaultEffect(kind2)
-                    const n3 = n3.Clone()
+                    const n3Held = n3Held2.Clone()
                     const e2 = e.Clone()
-                    owner2.Edit(n3, NewChange(fn() void capture($n3, $e2) {
-                        n3.Effects().Add(e2.Clone())
+                    owner2Held.Edit(n3Held.Clone(), NewChange(fn() void capture($n3Held, $e2) {
+                        n3Held.Effects().Add(e2.Clone())
                     }))
-                    DialogsEffect(owner2.Win(), n3, e)
+                    DialogsEffect(owner2Held.Win(), n3Held2, e)
                 })
             }
         }))
@@ -234,9 +234,9 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         const n3 = n.Clone()
         const l4 = l.Clone()
         discard vis.OnToggled(fn() void capture($owner2, $n3, $l4, vis) {
-            const l4 = l4.Clone()
-            owner2.Edit(n3, NewChange(fn() void capture($l4, vis) {
-                l4.SetVisible(vis.GetActive())
+            const l4Held = l4.Clone()
+            owner2.Edit(n3, NewChange(fn() void capture($l4Held, vis) {
+                l4Held.SetVisible(vis.GetActive())
             }))
         })
         row.AddSuffix(vis)
@@ -246,59 +246,59 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         const l5 = l.Clone()
         const owner3 = self.Clone()
         more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $n4, $l5, index, $owner3) {
-            const n4 = n4.Clone()
-            const l5 = l5.Clone()
-            const owner3 = owner3.Clone()
-            FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($n4, $l5, $owner3, index) {
-                const owner3 = owner3.Clone()
-                const n4 = n4.Clone()
-                const l5 = l5.Clone()
-                m.AddItem(Tr("Edit…"), "document-edit-symbolic", fn() void capture($owner3, $n4, $l5) {
-                    DialogsPaintLayer(owner3.Win(), n4, l5)
+            const n4Held4 = n4.Clone()
+            const l5Held2 = l5.Clone()
+            const owner3Held4 = owner3.Clone()
+            FormsPopup(values.Must(more2.Get()).AsWidget(), NewMenuFill(fn(m sinty.ContextMenu) void capture($n4Held4, $l5Held2, $owner3Held4, index) {
+                const owner3Held3 = owner3Held4.Clone()
+                const n4Held3 = n4Held4.Clone()
+                const l5Held = l5Held2.Clone()
+                m.AddItem(Tr("Edit…"), "document-edit-symbolic", fn() void capture($owner3Held3, $n4Held3, $l5Held) {
+                    DialogsPaintLayer(owner3Held3.Win(), n4Held3, l5Held)
                 })
-                const owner4 = owner3.Clone()
-                const n5 = n4.Clone()
-                const l6 = l5.Clone()
+                const owner4 = owner3Held4.Clone()
+                const n5 = n4Held4.Clone()
+                const l6 = l5Held2.Clone()
                 m.AddItem(Tr("Duplicate"), "edit-copy-symbolic", fn() void capture($owner4, $n5, index, $l6) {
-                    const n5 = n5.Clone()
-                    const l6 = l6.Clone()
-                    owner4.Edit(n5, NewChange(fn() void capture($n5, index, $l6) {
-                        n5.Appearance().Insert(index + 1, l6.Copy())
+                    const n5Held = n5.Clone()
+                    const l6Held = l6.Clone()
+                    owner4.Edit(n5Held.Clone(), NewChange(fn() void capture($n5Held, index, $l6Held) {
+                        n5Held.Appearance().Insert(index + 1, l6Held.Copy())
                     }))
                 })
-                if index + 1 < n4.Appearance().Size() {
-                    const owner5 = owner3.Clone()
-                    const n6 = n4.Clone()
-                    const l7 = l5.Clone()
+                if index + 1 < n4Held4.Appearance().Size() {
+                    const owner5 = owner3Held4.Clone()
+                    const n6 = n4Held4.Clone()
+                    const l7 = l5Held2.Clone()
                     m.AddItem(Tr("Move Up"), "go-up-symbolic", fn() void capture($owner5, $n6, index, $l7) {
-                        const n6 = n6.Clone()
-                        const l7 = l7.Clone()
-                        owner5.Edit(n6, NewChange(fn() void capture($n6, index, $l7) {
-                            discard n6.Appearance().RemoveAt(index)
-                            n6.Appearance().Insert(index + 1, l7.Clone())
+                        const n6Held3 = n6.Clone()
+                        const l7Held2 = l7.Clone()
+                        owner5.Edit(n6Held3.Clone(), NewChange(fn() void capture($n6Held3, index, $l7Held2) {
+                            discard n6Held3.Appearance().RemoveAt(index)
+                            n6Held3.Appearance().Insert(index + 1, l7Held2.Clone())
                         }))
                     })
                 }
                 if index > 0 {
-                    const owner5 = owner3.Clone()
-                    const n6 = n4.Clone()
-                    const l7 = l5.Clone()
+                    const owner5 = owner3Held4.Clone()
+                    const n6 = n4Held4.Clone()
+                    const l7 = l5Held2.Clone()
                     m.AddItem(Tr("Move Down"), "go-down-symbolic", fn() void capture($owner5, $n6, index, $l7) {
-                        const n6 = n6.Clone()
-                        const l7 = l7.Clone()
-                        owner5.Edit(n6, NewChange(fn() void capture($n6, index, $l7) {
-                            discard n6.Appearance().RemoveAt(index)
-                            n6.Appearance().Insert(index - 1, l7.Clone())
+                        const n6Held2 = n6.Clone()
+                        const l7Held = l7.Clone()
+                        owner5.Edit(n6Held2.Clone(), NewChange(fn() void capture($n6Held2, index, $l7Held) {
+                            discard n6Held2.Appearance().RemoveAt(index)
+                            n6Held2.Appearance().Insert(index - 1, l7Held.Clone())
                         }))
                     })
                 }
                 m.AddSeparator()
-                const owner5 = owner3.Clone()
-                const n6 = n4.Clone()
+                const owner5 = owner3Held4.Clone()
+                const n6 = n4Held4.Clone()
                 m.AddStyledItem(Tr("Remove"), "list-remove-symbolic", "destructive-action", fn() void capture($owner5, $n6, index) {
-                    const n6 = n6.Clone()
-                    owner5.Edit(n6, NewChange(fn() void capture($n6, index) {
-                        discard n6.Appearance().RemoveAt(index)
+                    const n6Held = n6.Clone()
+                    owner5.Edit(n6Held.Clone(), NewChange(fn() void capture($n6Held, index) {
+                        discard n6Held.Appearance().RemoveAt(index)
                     }))
                 })
             }))
@@ -317,9 +317,9 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         const n2 = n.Clone()
         const e2 = e.Clone()
         discard on.OnNotify("active", fn() void capture($owner, $n2, $e2, on) {
-            const e2 = e2.Clone()
-            owner.Edit(n2, NewChange(fn() void capture($e2, on) {
-                e2.SetEnabled(on.GetActive())
+            const e2Held = e2.Clone()
+            owner.Edit(n2, NewChange(fn() void capture($e2Held, on) {
+                e2Held.SetEnabled(on.GetActive())
             }))
         })
         row.AddSuffix(on)
@@ -336,25 +336,25 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
         const list2 = list.Clone()
         const owner3 = self.Clone()
         more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $n4, $e4, $list2, index, $owner3) {
-            const n4 = n4.Clone()
-            const e4 = e4.Clone()
-            const owner3 = owner3.Clone()
-            const list2 = list2.Clone()
-            FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($n4, $e4, $owner3, $list2, index) {
-                const owner3 = owner3.Clone()
-                const n4 = n4.Clone()
-                const e4 = e4.Clone()
-                m.AddItem(Tr("Options…"), "document-edit-symbolic", fn() void capture($owner3, $n4, $e4) {
-                    DialogsEffect(owner3.Win(), n4, e4)
+            const n4Held2 = n4.Clone()
+            const e4Held2 = e4.Clone()
+            const owner3Held2 = owner3.Clone()
+            const list2Held3 = list2.Clone()
+            FormsPopup(values.Must(more2.Get()).AsWidget(), NewMenuFill(fn(m sinty.ContextMenu) void capture($n4Held2, $e4Held2, $owner3Held2, $list2Held3, index) {
+                const owner3Held = owner3Held2.Clone()
+                const n4Held = n4Held2.Clone()
+                const e4Held = e4Held2.Clone()
+                m.AddItem(Tr("Options…"), "document-edit-symbolic", fn() void capture($owner3Held, $n4Held, $e4Held) {
+                    DialogsEffect(owner3Held.Win(), n4Held, e4Held)
                 })
                 m.AddSeparator()
-                const owner4 = owner3.Clone()
-                const n5 = n4.Clone()
-                const list2 = list2.Clone()
-                m.AddStyledItem(Tr("Remove"), "list-remove-symbolic", "destructive-action", fn() void capture($owner4, $n5, $list2, index) {
-                    const list2 = list2.Clone()
-                    owner4.Edit(n5, NewChange(fn() void capture($list2, index) {
-                        discard list2.RemoveAt(index)
+                const owner4 = owner3Held2.Clone()
+                const n5 = n4Held2.Clone()
+                const list2Held2 = list2Held3.Clone()
+                m.AddStyledItem(Tr("Remove"), "list-remove-symbolic", "destructive-action", fn() void capture($owner4, $n5, $list2Held2, index) {
+                    const list2Held = list2Held2.Clone()
+                    owner4.Edit(n5, NewChange(fn() void capture($list2Held, index) {
+                        discard list2Held.RemoveAt(index)
                     }))
                 })
             }))
@@ -399,32 +399,32 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
             const doc3 = doc.Clone()
             const owner = self.Clone()
             more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $n2, $style3, $doc3, $owner) {
-                const n2 = n2.Clone()
-                const style3 = style3.Clone()
-                const owner = owner.Clone()
-                const doc3 = doc3.Clone()
-                FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($n2, $style3, $owner, $doc3) {
-                    if !n2.IsNull() {
-                        const owner = owner.Clone()
-                        const style3 = style3.Clone()
-                        m.AddItem(Tr("Apply"), "object-select-symbolic", fn() void capture($owner, $style3) {
-                            CommandsApplyStyle(owner.Win().Canvas(), style3)
+                const n2Held = n2.Clone()
+                const style3Held3 = style3.Clone()
+                const ownerHeld3 = owner.Clone()
+                const doc3Held2 = doc3.Clone()
+                FormsPopup(values.Must(more2.Get()).AsWidget(), NewMenuFill(fn(m sinty.ContextMenu) void capture($n2Held, $style3Held3, $ownerHeld3, $doc3Held2) {
+                    if !n2Held.IsNull() {
+                        const ownerHeld2 = ownerHeld3.Clone()
+                        const style3Held2 = style3Held3.Clone()
+                        m.AddItem(Tr("Apply"), "object-select-symbolic", fn() void capture($ownerHeld2, $style3Held2) {
+                            CommandsApplyStyle(ownerHeld2.Win().Canvas(), style3Held2)
                         })
-                        const owner2 = owner.Clone()
-                        const style4 = style3.Clone()
+                        const owner2 = ownerHeld3.Clone()
+                        const style4 = style3Held3.Clone()
                         m.AddItem(Tr("Redefine from Selection"), "view-refresh-symbolic", fn() void capture($owner2, $style4) {
                             CommandsRedefineStyle(owner2.Win().Canvas(), style4)
                         })
                         m.AddSeparator()
                     }
-                    const doc3 = doc3.Clone()
-                    const style3 = style3.Clone()
-                    const owner = owner.Clone()
-                    m.AddStyledItem(Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture($doc3, $style3, $owner) {
-                        doc3.Begin(Tr("Delete Graphic Style"))
-                        discard doc3.Styles().Remove(style3)
-                        doc3.Commit()
-                        owner.Refresh()
+                    const doc3Held = doc3Held2.Clone()
+                    const style3Held = style3Held3.Clone()
+                    const ownerHeld = ownerHeld3.Clone()
+                    m.AddStyledItem(Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture($doc3Held, $style3Held, $ownerHeld) {
+                        doc3Held.Begin(Tr("Delete Graphic Style"))
+                        discard doc3Held.Styles().Remove(style3Held)
+                        doc3Held.Commit()
+                        ownerHeld.Refresh()
                     })
                 }))
             }))))

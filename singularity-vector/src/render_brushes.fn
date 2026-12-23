@@ -3,6 +3,7 @@ package main
 import sinty.cells
 import sinty.numeric
 import sinty.platform
+import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -202,7 +203,7 @@ fn BrushesCalligraphic(path shapes.PathData, brush BrushDef, scale f64) shapes.P
             centers.Add(s.Point)
             widths.Add(numeric.Max(w, 0.2))
         }
-        const outline = shapes.StrokeOutlineBuild(centers, widths, true)
+        const outline = shapes.StrokeOutlineBuild(centers, samples.DoublesFrom(widths), true)
         if outline.Size() > 2 {
             result.Append(shapes.StrokeOutlineToPath(outline))
         }

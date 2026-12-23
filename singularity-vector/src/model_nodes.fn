@@ -1268,15 +1268,15 @@ struct PathNode implements cells.Handle<PathNode> {
             t.Modes().Set(key, entry)
         }
         t.Corners().Clear()
-        const table = self.Corners()
-        for key in table.Keys().Items() {
-            const entry = table.At(key)
+        const table2 = self.Corners()
+        for key in table2.Keys().Items() {
+            const entry = table2.At(key)
             t.Corners().Set(key, entry)
         }
         t.CornerKinds().Clear()
-        const table = self.CornerKinds()
-        for key in table.Keys().Items() {
-            const entry = table.At(key)
+        const table3 = self.CornerKinds()
+        for key in table3.Keys().Items() {
+            const entry = table3.At(key)
             t.CornerKinds().Set(key, entry)
         }
         t.SetGuide(self.Guide())

@@ -3,6 +3,7 @@ package main
 import sinty.cells
 import sinty.drawing
 import sinty.numeric
+import sinty.samples
 import sinty.shapes
 import sinty.values
 import sit
@@ -584,7 +585,7 @@ fn RendererDrawStroke(cr sit.Canvas, n VectorNode, geo shapes.PathData, l PaintL
         path = ArrowsTrim(geo, l)
     }
     if l.Profile().Size() > 0 {
-        const outline = shapes.CurveOffsetVariable(shapes.CurveOffsetDash(path, l.Dashes(), l.DashOffset()) if l.Dashes().Size() > 0 else path.Clone(), l.Width(), l.Profile(), l.Cap())
+        const outline = shapes.CurveOffsetVariable(shapes.CurveOffsetDash(path, samples.DoublesFrom(l.Dashes()), l.DashOffset()) if l.Dashes().Size() > 0 else path.Clone(), l.Width(), l.Profile(), l.Cap())
         cr.NewPath()
         outline.ToCairo(cr)
         cr.SetFillRule(sit.FillRule.Winding)

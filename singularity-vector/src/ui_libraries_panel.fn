@@ -66,13 +66,13 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
                 for s in p2.Gradient().Stops().Items() {
                     pat.AddStop(s.Offset(), s.Color().R(), s.Color().G(), s.Color().B(), 1.0)
                 }
-                cr.SetSource(values.Must(pat.Clone()))
+                pat.Apply(cr)
             } else {
                 if p2.Kind() == PaintKind.Pattern {
                     const ctx = NewRenderContext(owner.Win().Doc())
                     const src = RendererPatternSource(p2, ctx)
                     if !src.IsNull() {
-                        cr.SetSource(values.Must(src.Clone()))
+                        src.Apply(cr)
                     } else {
                         cr.SetSourceRgb(0.7, 0.7, 0.7)
                     }
@@ -182,9 +182,9 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
         }
         const owner = self.Clone()
         discard FormsHeaderMenu(g, Tr("Add"), NewMenuFill(fn(m sinty.ContextMenu) void capture($owner) {
-            const owner = owner.Clone()
-            m.AddItem(Tr("New Swatch…"), "list-add-symbolic", fn() void capture($owner) {
-                DialogsNewSwatch(owner.Win())
+            const ownerHeld2 = owner.Clone()
+            m.AddItem(Tr("New Swatch…"), "list-add-symbolic", fn() void capture($ownerHeld2) {
+                DialogsNewSwatch(ownerHeld2.Win())
             })
             const owner2 = owner.Clone()
             m.AddItem(Tr("Add Used Colors"), "color-select-symbolic", fn() void capture($owner2) {
@@ -368,23 +368,23 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             const def3 = def.Clone()
             const owner2 = self.Clone()
             more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $def3, $owner2) {
-                const def3 = def3.Clone()
-                const owner2 = owner2.Clone()
-                FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($def3, $owner2) {
-                    const owner2 = owner2.Clone()
-                    const def3 = def3.Clone()
-                    m.AddItem(Tr("Place Instance"), "list-add-symbolic", fn() void capture($owner2, $def3) {
-                        owner2.Place(def3)
+                const def3Held2 = def3.Clone()
+                const owner2Held2 = owner2.Clone()
+                FormsPopup(values.Must(more2.Get()).AsWidget(), NewMenuFill(fn(m sinty.ContextMenu) void capture($def3Held2, $owner2Held2) {
+                    const owner2Held = owner2Held2.Clone()
+                    const def3Held = def3Held2.Clone()
+                    m.AddItem(Tr("Place Instance"), "list-add-symbolic", fn() void capture($owner2Held, $def3Held) {
+                        owner2Held.Place(def3Held)
                     })
-                    const owner3 = owner2.Clone()
-                    const def4 = def3.Clone()
+                    const owner3 = owner2Held2.Clone()
+                    const def4 = def3Held2.Clone()
                     m.AddItem(Tr("Spray This Symbol"), "vector-symbol-sprayer-symbolic", fn() void capture($owner3, $def4) {
                         const t = values.ValueOr<Tool>(owner3.Win().Canvas().Tools().Get("symbol-sprayer"), NoTool()).AsSymbolSprayerTool()
                         t.SetSymbol(def4.IdValue())
                         owner3.Win().Canvas().ApplyTool("symbol-sprayer")
                     })
-                    const owner4 = owner2.Clone()
-                    const def5 = def3.Clone()
+                    const owner4 = owner2Held2.Clone()
+                    const def5 = def3Held2.Clone()
                     m.AddItem(Tr("Symbol Options…"), "document-edit-symbolic", fn() void capture($owner4, $def5) {
                         DialogsSymbolOptions(owner4.Win(), def5)
                     })
@@ -444,16 +444,16 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             const brush4 = brush.Clone()
             const owner3 = self.Clone()
             more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $brush4, $owner3) {
-                const brush4 = brush4.Clone()
-                const owner3 = owner3.Clone()
-                FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($brush4, $owner3) {
-                    const owner3 = owner3.Clone()
-                    const brush4 = brush4.Clone()
-                    m.AddItem(Tr("Apply to Selection"), "object-select-symbolic", fn() void capture($owner3, $brush4) {
-                        CommandsApplyBrush(owner3.Win().Canvas(), brush4.IdValue())
+                const brush4Held2 = brush4.Clone()
+                const owner3Held4 = owner3.Clone()
+                FormsPopup(values.Must(more2.Get()).AsWidget(), NewMenuFill(fn(m sinty.ContextMenu) void capture($brush4Held2, $owner3Held4) {
+                    const owner3Held3 = owner3Held4.Clone()
+                    const brush4Held = brush4Held2.Clone()
+                    m.AddItem(Tr("Apply to Selection"), "object-select-symbolic", fn() void capture($owner3Held3, $brush4Held) {
+                        CommandsApplyBrush(owner3Held3.Win().Canvas(), brush4Held.IdValue())
                     })
-                    const owner4 = owner3.Clone()
-                    const brush5 = brush4.Clone()
+                    const owner4 = owner3Held4.Clone()
+                    const brush5 = brush4Held2.Clone()
                     m.AddItem(Tr("Brush Options…"), "document-edit-symbolic", fn() void capture($owner4, $brush5) {
                         DialogsBrushOptions(owner4.Win(), brush5)
                     })
@@ -468,14 +468,14 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             const labels = cells.TextsOf([Tr("Calligraphic Brush"), Tr("Scatter Brush"), Tr("Art Brush"), Tr("Pattern Brush")])
             for i in range(0, ids.Size(), 1) {
                 const id = ids.At(i)
-                const owner = owner.Clone()
+                const ownerHeld = owner.Clone()
                 const id2 = strings.Copy(id)
-                m.AddItem(labels.At(i), "", fn() void capture($owner, $id2) {
-                    const nb = CommandsNewBrush(owner.Win().Canvas(), id2, i18n.Fill1(Tr("Brush %d"), format.I32(owner.Doc().Brushes().Size() + 1)))
+                m.AddItem(labels.At(i), "", fn() void capture($ownerHeld, $id2) {
+                    const nb = CommandsNewBrush(ownerHeld.Win().Canvas(), id2, i18n.Fill1(Tr("Brush %d"), format.I32(ownerHeld.Doc().Brushes().Size() + 1)))
                     if nb.IsNull() {
-                        owner.Win().Toast(Tr("Select the artwork to use for this brush."))
+                        ownerHeld.Win().Toast(Tr("Select the artwork to use for this brush."))
                     } else {
-                        DialogsBrushOptions(owner.Win(), nb)
+                        DialogsBrushOptions(ownerHeld.Win(), nb)
                     }
                 })
             }
@@ -504,7 +504,7 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
                 const src = RendererPatternSource(paint, NewRenderContext(owner.Win().Doc()))
                 if src.IsNull() return
                 cr.Rectangle(0.0, 0.0, f64.From(w), f64.From(h))
-                cr.SetSource(values.Must(src.Clone()))
+                src.Apply(cr)
                 cr.Fill()
             })
             row.AddPrefix(preview)
@@ -518,16 +518,16 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
             const pat4 = pat.Clone()
             const owner3 = self.Clone()
             more.Set(.Some(FormsFlatIcon("view-more-symbolic", Tr("More"), NewDone(fn() void capture($more2, $pat4, $owner3) {
-                const pat4 = pat4.Clone()
-                const owner3 = owner3.Clone()
-                FormsPopup(values.Must(more2.Get()), NewMenuFill(fn(m sinty.ContextMenu) void capture($pat4, $owner3) {
-                    const owner3 = owner3.Clone()
-                    const pat4 = pat4.Clone()
-                    m.AddItem(Tr("Apply to Fill"), "object-select-symbolic", fn() void capture($owner3, $pat4) {
-                        owner3.ApplyPattern(pat4)
+                const pat4Held2 = pat4.Clone()
+                const owner3Held2 = owner3.Clone()
+                FormsPopup(values.Must(more2.Get()).AsWidget(), NewMenuFill(fn(m sinty.ContextMenu) void capture($pat4Held2, $owner3Held2) {
+                    const owner3Held = owner3Held2.Clone()
+                    const pat4Held = pat4Held2.Clone()
+                    m.AddItem(Tr("Apply to Fill"), "object-select-symbolic", fn() void capture($owner3Held, $pat4Held) {
+                        owner3Held.ApplyPattern(pat4Held)
                     })
-                    const owner4 = owner3.Clone()
-                    const pat5 = pat4.Clone()
+                    const owner4 = owner3Held2.Clone()
+                    const pat5 = pat4Held2.Clone()
                     m.AddItem(Tr("Pattern Options…"), "document-edit-symbolic", fn() void capture($owner4, $pat5) {
                         DialogsPatternOptions(owner4.Win(), pat5)
                     })

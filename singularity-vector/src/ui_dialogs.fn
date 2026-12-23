@@ -464,9 +464,9 @@ fn DialogsEffect(win VectorWindow, node VectorNode, e Effect) void {
     const win3 = win.Clone()
     discard dlg.Window.OnCloseRequest(fn() bool capture($applied3, $backup3, $e3, $win3) {
         if !applied3.Get() {
-            const table = backup3.Num()
-            for key in table.Keys().Items() {
-                const entry = table.At(key)
+            const table2 = backup3.Num()
+            for key in table2.Keys().Items() {
+                const entry = table2.At(key)
                 e3.Num().Set(strings.Copy(key), entry)
             }
             win3.Doc().EmitChanged()
@@ -589,15 +589,15 @@ fn DialogsPaintLayer(win VectorWindow, n VectorNode, l PaintLayer) void {
         for k in AppearancePanelEffectKinds().Items() {
             const kind = strings.Copy(k)
             const kind2 = strings.Copy(kind)
-            const win3 = win3.Clone()
-            const l3 = l3.Clone()
-            const n3 = n3.Clone()
-            m.AddItem(NewEffect(kind).Label(), "", fn() void capture($kind2, $win3, $l3, $n3, dlg) {
+            const win3Held = win3.Clone()
+            const l3Held = l3.Clone()
+            const n3Held = n3.Clone()
+            m.AddItem(NewEffect(kind).Label(), "", fn() void capture($kind2, $win3Held, $l3Held, $n3Held, dlg) {
                 const e2 = AppearancePanelDefaultEffect(kind2)
-                win3.Doc().Begin(Tr("Add Effect"))
-                l3.Effects().Add(e2.Clone())
-                win3.Doc().Commit()
-                DialogsEffect(win3, n3, e2)
+                win3Held.Doc().Begin(Tr("Add Effect"))
+                l3Held.Effects().Add(e2.Clone())
+                win3Held.Doc().Commit()
+                DialogsEffect(win3Held, n3Held, e2)
                 dlg.CloseDialog()
             })
         }

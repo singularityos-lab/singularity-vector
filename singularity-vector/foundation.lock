@@ -13,7 +13,7 @@ package gvdb 0.1.0 sha256:3ead2e71848fea0c353acf650ba47bbcc084c1e0f31e223a825b34
 package keyfile 0.1.0 sha256:adebcc0ca465c69ffb0e6fcbbbf395b716f3866085805a340e6582ceefa28a26 registry foundation
 package linux 0.2.20 sha256:887a0da74bf6ea129168806b16dbd9c2d13f0626cb306fba11c3186c1b7be5ba registry foundation
 package reals 0.1.5 sha256:d3367b4b3f477dd2f021b2acf5dca46ae6a6b8dfa79ae07d300cbed926de5551 registry foundation
-package sinty 0.1.62 sha256:3e287b3160d262cdf440efd38c93b7de80504bede6671f83e72909cb22286606 path ../../libsinty-own/repo/sinty
+package sinty 0.1.62 sha256:a7f9cf28a81dd2eb1db61f196e6c2d3a084522a1230e30e52920c9f19bacfcac path ../../libsinty-own/repo/sinty
 package sinty.appcore 0.1.0 sha256:32710e49e9a32ecaf15748f0264ba715c39232a9309685270815c02f3976b652 path ../../libsinty-own/repo/appcore
 package sinty.cells 0.1.0 sha256:ec3ba322c23bacaa76c73cd84b7b4bf0b17507ff2def57ade5ee69522e99bbd2 path ../../libsinty-own/repo/cells
 package sinty.collections 0.1.2 sha256:88bdbf198127a2d81d8f094c2f9847a64dd219dced83d58aefc0b7ada103f95e registry foundation
@@ -28,16 +28,16 @@ package sinty.jsondoc 0.1.0 sha256:ef1e2a885c26eca42bda2da79ac696dc80c5cbf657a98
 package sinty.numeric 0.1.4 sha256:29bc3c4cadd767dc16cab0439105aaaa8c2e96ea39746a580a245eb59b58730e path ../../libsinty-own/repo/numeric
 package sinty.pdf 0.1.0 sha256:19dbd4c3179054224dd5dd670b3f16222713b39e8b241289057abeb5b995b63b path ../../libsinty-own/repo/pdf
 package sinty.pdfengine 0.1.0 sha256:f36c852f10c15c6596ca5baf845eee7431520a1ae51a0b87c23892b27dcd143c path ../../libsinty-own/repo/pdfengine
-package sinty.platform 0.1.0 sha256:0c79a5bbf4f51fc1d265fde5b498696273c376499d7b5485e9a451a345872544 path ../../libsinty-own/repo/platform
+package sinty.platform 0.1.0 sha256:ae1e7d86863ca3f9b7076d81aa417ad406516f323582c02c436899ceb5a6ac48 path ../../libsinty-own/repo/platform
 package sinty.print 0.1.3 sha256:64453c839ab1e845e344b423985eb095a9a38d704b98ecf523ddabcc744c343d path ../../libsinty-own/repo/print
-package sinty.printing 0.1.0 sha256:6f2b976b830b66cd4558f12012e9770d5e9a2035619caa4c45a5b8468b2fa8df path ../../libsinty-own/repo/printing
+package sinty.printing 0.1.0 sha256:bad78aa176b9ee02cd15b0786d246e8822d8b920cccbeaf70e8d1024ea743236 path ../../libsinty-own/repo/printing
 package sinty.samples 0.1.0 sha256:e4e8d5e03b8664e59ab578e61a3ae142afc4dfdb3e4ba52409e94d15910b0296 path ../../libsinty-own/repo/samples
 package sinty.shapes 0.1.0 sha256:2b5cb950b700ac31b19cfbcaa67464bd1971cb0358017beeabfd567fdb263531 path ../../libsinty-own/repo/shapes
 package sinty.sqlite 0.1.0 sha256:9dc04b3ba817def961f6364abace3ab0b3b67a58ca3ad3a913f4278cec745cfa path ../../libsinty-own/repo/sqlite
 package sinty.streams 0.1.0 sha256:7106ad071bb766ece1f88f8e60a6e86cf0f418e7eb7fb5d04c0d926291a41484 path ../../libsinty-own/repo/streams
 package sinty.style 0.1.2 sha256:077093773d82de489ea2cb465d8277e1937a04993d8b4506bf6fab55713f4a47 registry foundation
 package sinty.system 0.1.15 sha256:6e4e528a196bd8a417a837fd0a235f8861398dd9dde0a2746941a01095b9f2ba path ../../libsinty-own/repo/system
-package sinty.typeset 0.1.0 sha256:c034cfc60c01a727137e44c5eca36ad7832620bcd7a6511e554ebd1b4ec040f7 path ../../libsinty-own/repo/typeset
+package sinty.typeset 0.1.0 sha256:ea69843818d01f9f6da9ea4e3205a72d1176bb0f9b55cad7b2c8e25e47a725d8 path ../../libsinty-own/repo/typeset
 package sinty.values 0.1.0 sha256:d320c013ff5ee0f14663e5582638965da48dec23f918bf12d0dccf1bc9aaa7d2 path ../../libsinty-own/repo/values
 package sinty.xml 0.1.0 sha256:6bbb8f0acc64ce7400ee6da40487df954afe8688f8ce2ec85b68133f02534e17 path ../../libsinty-own/repo/xml
 package sinty.xmldoc 0.1.0 sha256:d05f308b816d45be4977330a6b992c97e6fb563e691e087827a7dfa5f0aeddc7 path ../../libsinty-own/repo/xmldoc
@@ -94,6 +94,7 @@ edge singularity-vector sinty.pdfengine
 edge singularity-vector sinty.platform
 edge singularity-vector sinty.print
 edge singularity-vector sinty.printing
+edge singularity-vector sinty.samples
 edge singularity-vector sinty.shapes
 edge singularity-vector sinty.streams
 edge singularity-vector sinty.typeset

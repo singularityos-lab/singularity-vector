@@ -418,9 +418,9 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         discard self.Track(self.Ribbon().base().Tabs().Root.AsWidget())
         const owner3 = self.Clone()
         discard self.Track(self.base().AddBubbleIcon("document-save-symbolic", Tr("Save (Ctrl+S)"), fn() void capture($owner3) {
-            const owner3 = owner3.Clone()
-            fibers.Start(fn() void capture($owner3) {
-                discard owner3.Save(false)
+            const owner3Held = owner3.Clone()
+            fibers.Start(fn() void capture($owner3Held) {
+                discard owner3Held.Save(false)
             })
         }).AsWidget())
         self.SetInspectorToggle(sit.NewToggleButton())
@@ -929,12 +929,12 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         const owner = self.Clone()
         discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($then2, $owner) {
             if r == sinty.ConfirmResponse.Primary {
-                const owner = owner.Clone()
-                const then2 = then2.Clone()
-                fibers.Start(fn() void capture($owner, $then2) {
-                    const outcome = owner.Save(false)
+                const ownerHeld = owner.Clone()
+                const then2Held = then2.Clone()
+                fibers.Start(fn() void capture($ownerHeld, $then2Held) {
+                    const outcome = ownerHeld.Save(false)
                     if outcome {
-                        then2.Call()
+                        then2Held.Call()
                     }
                 })
             } else {

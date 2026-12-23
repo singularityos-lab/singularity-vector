@@ -73,6 +73,16 @@ fn NewWindowActions() WindowActions {
     made
 }
 
+fn actionParameter(value Option<gvariant.Variant>) appcore.Variant {
+    match value {
+        Some(found): {
+            const kept = gvariant.FromBytes(found.Type(), found.Bytes()) else { return appcore.NoVariant() }
+            appcore.VariantOf($kept)
+        }
+        None: appcore.NoVariant()
+    }
+}
+
 fn WindowActionsAdd(win VectorWindow, name String, h Handler, needsDoc bool) void {
     const a = sit.NewSimpleAction(name, .None)
     const win2 = win.Clone()
@@ -86,7 +96,7 @@ fn WindowActionsAdd(win VectorWindow, name String, h Handler, needsDoc bool) voi
             discard win2.Canvas().base().GrabFocus()
         }
     }
-    discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+    discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(actionParameter(value)) })
     values.Must(win.base().Window.AsApplicationWindow()).AddAction(a)
     win.Actions().Set(strings.Copy(name), a)
 }
@@ -704,7 +714,7 @@ fn WindowActionsInstall(win VectorWindow) void {
         win2.Canvas().ApplyTool(p.GetString())
         tool.SetState(p.Value())
     }
-    discard tool.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+    discard tool.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(actionParameter(value)) })
     values.Must(win.base().Window.AsApplicationWindow()).AddAction(tool)
 }
 

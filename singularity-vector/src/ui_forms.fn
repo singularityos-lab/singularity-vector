@@ -173,7 +173,7 @@ fn FormsConfirm(parent sit.Window, title String, body String, actionValue String
     dlg.Dialog.Window.SetTransientFor(parent)
     const done2 = done.Clone()
     discard dlg.OnResponse(fn(r sinty.ConfirmResponse) void capture($done2) {
-        if r.Same(sinty.ConfirmResponse.Primary) {
+        if r == sinty.ConfirmResponse.Primary {
             done2.Call()
         }
     })
@@ -256,12 +256,12 @@ fn FormsColor(g sinty.PreferencesGroup, title String, ink Ink) sinty.ColorPicker
     return b
 }
 
-fn FormsInkOf(c sit.Rgba) Ink {
+fn FormsInkOf(c sinty.Color) Ink {
     return NewInkRgb(c.Red, c.Green, c.Blue)
 }
 
-fn FormsRgba(ink Ink) sit.Rgba {
-    sit.Rgba { Red = values.Single(ink.R()) Green = values.Single(ink.G()) Blue = values.Single(ink.B()) Alpha = 1.0 }
+fn FormsRgba(ink Ink) sinty.Color {
+    sinty.Color { Red = values.Single(ink.R()) Green = values.Single(ink.G()) Blue = values.Single(ink.B()) Alpha = 1.0 }
 }
 
 fn FormsIconButton(icon String, tooltip String, actionValue Done) sit.Button {
@@ -363,7 +363,7 @@ fn FormsEmpty(title String, description String) sit.WidgetRef {
     page.SetTitle(title)
     page.SetDescription(description)
     page.Root.SetVexpand(true)
-    return page.AsWidget()
+    return page.Root.AsWidget()
 }
 
 fn FormsHint(text String) sit.Label {
@@ -379,7 +379,12 @@ fn chosenFile($outcome Result<String, sit.DialogError>) Result<platform.File, va
     match outcome {
         Ok(uri): .Ok(platform.FileForUri(uri))
         Err(problem): {
-            if problem == sit.DialogError.Dismissed return .Ok(platform.NoFile())
+            const dismissed = match problem {
+                Dismissed: true
+                Failed(message): false
+                Cancelled: false
+            }
+            if dismissed return .Ok(platform.NoFile())
             .Err(values.NewFault("GLib.IOError.FAILED", sit.DialogErrorMessage(problem)))
         }
     }
@@ -418,6 +423,6 @@ fn FormsSelectFolder(parent sit.Window, dialog sit.FileDialog) Result<platform.F
 /// Returns the lines of a shared list as the texts the widgets take.
 fn PlainTexts(lines cells.List<String>) texts.List {
     var all = texts.NewList()
-    for line in lines.Items() { all.Append(line) }
+    for line in lines.Items() { all.Append(strings.Copy(line)) }
     all
 }

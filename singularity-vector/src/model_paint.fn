@@ -321,7 +321,7 @@ struct Ink implements cells.Handle<Ink> {
         const min = numeric.Min(self.R(), numeric.Min(self.G(), self.B()))
         l = (max + min) / 2.0
         s = 0.0
-        h = s
+        h = 0.0
         if max - min < 1e-9 return
         const d = max - min
         s = d / (2.0 - max - min) if l > 0.5 else d / (max + min)
@@ -863,9 +863,9 @@ struct Effect implements cells.Handle<Effect> {
             const entry = table.At(key)
             e.Num().Set(strings.Copy(key), entry)
         }
-        const table = self.Str()
-        for key in table.Keys().Items() {
-            const entry = table.At(key)
+        const table2 = self.Str()
+        for key in table2.Keys().Items() {
+            const entry = table2.At(key)
             e.Str().Set(strings.Copy(key), strings.Copy(entry))
         }
         return e

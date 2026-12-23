@@ -212,14 +212,14 @@ fn ExportSaveRaster(doc VectorDocument, path String, area shapes.Rect, scale f64
     .Ok(true)
 }
 
-fn encodedRaster(raster imaging.Raster, formatValue String, quality i32) Option<bytes.Bytes> {
+fn encodedRaster(raster imaging.Raster, formatValue String, quality i32) Option<own bytes.Bytes> {
     var packed = imaging.EncodePng(raster) if formatValue != "jpeg" && formatValue != "webp" && formatValue != "tiff" else .None
     if formatValue == "jpeg" { packed = imaging.EncodeJpeg(raster, quality) }
     if formatValue == "webp" { packed = imaging.EncodeWebp(raster, f64.From(quality)) }
     if formatValue == "tiff" { packed = imaging.EncodeTiff(raster) }
     const octets = packed else { return .None }
-    const data = octets.ToBytes() else { return .None }
-    .Some(data)
+    const plain = octets.ToBytes() else { return .None }
+    .Some($plain)
 }
 
 fn ExportWriteCmykTiff(s drawing.Picture, path String, dpi f64) Result<bool, values.Fault> {
@@ -522,8 +522,8 @@ struct Prepress implements cells.Handle<Prepress> {
     }
 
     fn RewriteForms(self, pdf pdfengine.Document, xobjects pdfengine.Obj, depth i32) void {
-        if depth > 8 || xobjects.Dict().IsNull() return
-        for key in xobjects.Dict().Keys().Copy().Items() {
+        if depth > 8 || !xobjects.IsDict() return
+        for key in xobjects.Keys().Copy().Items() {
             const xo = pdf.Resolve(xobjects.Get(key))
             if !xo.IsStream() continue
             const st = xo.Get("Subtype")

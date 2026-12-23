@@ -41,10 +41,12 @@ struct layerRow {
 
 fn copyLayerRow(value layerRow) layerRow { layerRow { row = value.row id = strings.Copy(value.id) stack = value.stack entry = value.entry } }
 
+fn sameRowOf(left sit.ListBoxRow, right sit.ListBoxRow) bool { left.Id().Slot == right.Id().Slot && left.Id().Generation == right.Id().Generation }
+
 fn sameRow(left Option<sit.ListBoxRow>, right Option<sit.ListBoxRow>) bool {
     const a = left else { return right.IsNone() }
     const b = right else { return false }
-    a.Id() == b.Id()
+    sameRowOf(a, b)
 }
 
 struct layerListData {
@@ -179,14 +181,14 @@ struct LayerList implements cells.Handle<LayerList> {
 
     fn partOf(self, r sit.ListBoxRow) Option<layerRow> {
         for part in self.Parts().Items() {
-            if part.row.Id() == r.Id() return .Some(part)
+            if sameRowOf(part.row, r) return .Some(part)
         }
         .None
     }
 
     fn NodeOf(self, r sit.ListBoxRow) VectorNode {
         const part = self.partOf(r) else { return NoVectorNode() }
-        self.ById().Get(part.id) else { NoVectorNode() }
+        values.ValueOr<VectorNode>(self.ById().Get(part.id), NoVectorNode())
     }
 
     fn Pick(self, n VectorNode) void {
@@ -499,17 +501,17 @@ struct LayerList implements cells.Handle<LayerList> {
         const owner4 = self.Clone()
         discard focus.OnLeave(fn() void capture($done4, entry, $n5, $owner4) {
             if !done4.Get() {
-                const done4 = done4.Clone()
-                const owner4 = owner4.Clone()
-                const n5 = n5.Clone()
-                discard sit.AddTimeout(0, 150, fn() bool capture($done4, entry, $owner4, $n5) {
-                    if done4.Get() return false
+                const done4Held = done4.Clone()
+                const owner4Held = owner4.Clone()
+                const n5Held = n5.Clone()
+                discard sit.AddTimeout(0, 150, fn() bool capture($done4Held, entry, $owner4Held, $n5Held) {
+                    if done4Held.Get() return false
                     const root = values.Must(entry.GetRoot()).AsWindow()
                     const inside = (entry.GetStateFlags() & sit.StateFlagsFocusWithin()) != 0
                     if !root.IsNone() && values.Must(root).IsActive() && !inside {
-                        var result bool = done4.Get()
-                        owner4.FinishRename(n5, entry, &result)
-                        done4.Set(result)
+                        var result bool = done4Held.Get()
+                        owner4Held.FinishRename(n5Held, entry, &result)
+                        done4Held.Set(result)
                     }
                     return false
                 })
@@ -759,7 +761,7 @@ struct LayerList implements cells.Handle<LayerList> {
                 CommandsDeleteSelection(owner2.Win().Canvas())
             }
         })
-        const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        var rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
         rect.X = values.IntOfF64(x)
         rect.Y = values.IntOfF64(y)
         rect.Height = 1
@@ -825,7 +827,7 @@ fn NoLayerList() LayerList { LayerList { native = .None cell = cells.NullCell<la
 fn layerListFields() layerListData {
 
     layerListData {
-        parts = cells.NewList<layerRow>(copyLayerRow, fn(left layerRow, right layerRow) bool { left.row.Id() == right.row.Id() })
+        parts = cells.NewList<layerRow>(copyLayerRow, fn(left layerRow, right layerRow) bool { sameRowOf(left.row, right.row) })
         win = NoVectorWindow().Weak()
         list = .None
         expanded = cells.TextSet()

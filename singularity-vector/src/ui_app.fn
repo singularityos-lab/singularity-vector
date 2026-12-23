@@ -19,7 +19,8 @@ fn openVectorWindows() cells.List<VectorWindow> { vectorWindows.With(fn(value ce
 fn VectorWindowOf(window Option<sit.Window>) VectorWindow {
     const wanted = window else { return NoVectorWindow() }
     for w in openVectorWindows().Items() {
-        if w.base().Window.Id() == wanted.Id() return w
+        const id = w.base().Window.Id()
+        if id.Slot == wanted.Id().Slot && id.Generation == wanted.Id().Generation return w
     }
     NoVectorWindow()
 }
@@ -183,6 +184,11 @@ fn NoVectorApp() VectorApp { VectorApp { cell = cells.NullCell<vectorAppData>() 
 fn NewVectorApp(host sinty.AppHost) VectorApp { VectorApp { cell = cells.NewCell<vectorAppData>(vectorAppData { host = .Some(host) }) } }
 
 /// The state that RunApp serves.
+fn emptyModel() sinty.Variant {
+    var fields = sinty.NewVariantBuilder("a{sv}")
+    fields.End()
+}
+
 struct vectorState implements sinty.AppState<vectorState> {
     app VectorApp
 
@@ -223,7 +229,7 @@ struct vectorState implements sinty.AppState<vectorState> {
 
     fn HasMigration(self) bool { false }
 
-    fn SaveModel(&self) sinty.Variant { sinty.NewVariantBuilder("a{sv}").End() }
+    fn SaveModel(&self) sinty.Variant { emptyModel() }
 
     fn RestoreModel(&self, model sinty.Variant) Result<void, sinty.MigrationError> {
         discard model
@@ -237,7 +243,7 @@ struct vectorState implements sinty.AppState<vectorState> {
 
     fn SaveWindow(&self, window sit.Window) sinty.Variant {
         discard window
-        sinty.NewVariantBuilder("a{sv}").End()
+        emptyModel()
     }
 
     fn RebuildWindow(&self, kind String, data sinty.Variant) Option<sit.Window> {
