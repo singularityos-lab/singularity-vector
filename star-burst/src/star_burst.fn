@@ -1,0 +1,71 @@
+package vector.starburst
+
+import sinty.jsondoc
+import sinty.numeric
+import sinty.values
+
+fn number(value f64) String { values.General(value, 6) }
+
+/// One ray of the burst, as a path of the document.
+fn ray(index i32, cx f64, cy f64, r f64) jsondoc.Object {
+    const a = f64.From(index) * numeric.Pi() / 6.0
+    const color = jsondoc.NewObject()
+    color.SetStringMember("hex", "#e5322d" if index % 2 == 0 else "#f39200")
+    const paint = jsondoc.NewObject()
+    paint.SetStringMember("kind", "solid")
+    paint.SetObjectMember("color", color)
+    const stroke = jsondoc.NewObject()
+    stroke.SetBooleanMember("stroke", true)
+    stroke.SetObjectMember("paint", paint)
+    stroke.SetDoubleMember("width", 4.0)
+    stroke.SetIntMember("cap", 1)
+    const appearance = jsondoc.NewArray()
+    appearance.AddObjectElement(stroke)
+    const node = jsondoc.NewObject()
+    node.SetStringMember("t", "path")
+    node.SetStringMember("id", "")
+    node.SetStringMember("d", "M" + number(cx) + " " + number(cy) + " L" + number(cx + numeric.Cos(a) * r) + " " + number(cy + numeric.Sin(a) * r))
+    node.SetArrayMember("appearance", appearance)
+    node
+}
+
+/// Adds twelve rays in the middle of the first artboard to the last layer; 0 when the document has no layer, -1 on failure.
+extern c fn drawBurst(document String) i32 as star_burst_draw {
+    const parser = jsondoc.NewParser()
+    match parser.LoadFromData(document) {
+        Ok(done): { discard done }
+        Err(problem): {
+            give(problem.Message)
+            return -1
+        }
+    }
+    const root = parser.GetRoot().GetObject()
+    const layers = root.GetArrayMember("layers")
+    if layers.GetLength() == 0 return 0
+    const children = layers.GetObjectElement(layers.GetLength() - 1).GetArrayMember("children")
+    const rect = root.GetArrayMember("artboards").GetObjectElement(0).GetArrayMember("rect")
+    const width = rect.GetDoubleElement(2)
+    const height = rect.GetDoubleElement(3)
+    const cx = rect.GetDoubleElement(0) + width / 2.0
+    const cy = rect.GetDoubleElement(1) + height / 2.0
+    const r = (width if width < height else height) * 0.3
+    var index = 0
+    while index < 12 {
+        children.AddObjectElement(ray(index, cx, cy, r))
+        index += 1
+    }
+    give(jsondoc.ToString(parser.GetRoot(), false))
+    1
+}
+
+extern c fn give(value String) void as star_burst_give
+extern c fn runBurst(host *const void, problem *void) i32 as star_burst_run
+extern c fn freeText(memory *void) void as star_burst_release
+
+extern c fn commandId() *const u8 as vector_command_id { cString("star-burst") }
+
+extern c fn commandTitle() *const u8 as vector_command_title { cString("Star Burst") }
+
+extern c fn commandRun(host *const void, problem *void) i32 as vector_command_run { runBurst(host, problem) }
+
+extern c fn release(memory *void) void as vector_plugin_release { freeText(memory) }

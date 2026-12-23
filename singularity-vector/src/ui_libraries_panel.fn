@@ -248,10 +248,13 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
         dialog.SetTitle(i18n.Tr("Import Palette"))
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
-            const outcome = dialog.Open(.Some(owner.Win()), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const answered = FormsOpenFile(owner.Win().base().Window, dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const file = answered.Clone()
                 if file.IsNull() return
                 owner.Doc().Begin(i18n.Tr("Import Palette"))
                 const got = PalettesImportGpl(owner.Doc(), cells.OrEmpty(file.GetPath())) else fault {
@@ -282,10 +285,13 @@ struct LibrariesPanel implements cells.Handle<LibrariesPanel> {
         dialog.SetInitialName(self.Win().BaseName() + ".gpl")
         const owner = self.Clone()
         fibers.Start(fn() void capture(dialog, $owner) {
-            const outcome = dialog.Save(.Some(owner.Win()), .None)
             var failure Option<values.Fault> = .None
             while true {
-                const file = outcome
+                const answered = FormsSaveFile(owner.Win().base().Window, dialog) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const file = answered.Clone()
                 if file.IsNull() return
                 const done = PalettesExportGpl(owner.Doc(), cells.OrEmpty(file.GetPath())) else fault {
                     failure = .Some(fault)

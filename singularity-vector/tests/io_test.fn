@@ -2,6 +2,7 @@ package main
 
 import sinty.cells
 import sinty.drawing
+import sinty.jsondoc
 import sinty.numeric
 import sinty.pdfengine
 import sinty.shapes
@@ -313,4 +314,29 @@ test "dxf and odg" {
         }
     }
     check(items >= 4, "odg items " + format.I32(items))
+}
+
+test "plugins" {
+    const plugins = PluginsGetDefault()
+    check(plugins.Commands().Size() >= 1, "plugin loaded " + format.I32(plugins.Commands().Size()))
+    const document = VectorDocumentBlank(400.0, 300.0)
+    const json = values.NewTextVar(NativeFormatToString(document, false, false))
+    const kept = json.Clone()
+    const host = NewHost(fn(request HostRequest, value String) String capture($kept) {
+        match request {
+            DocumentJson: { return kept.Get() }
+            SetDocumentJson: { kept.Set(strings.Copy(value)) }
+            _: {}
+        }
+        ""
+    })
+    const done = plugins.Commands().At(0).Run(host) else fault { panic(fault.Message) }
+    discard done
+    const parser = jsondoc.NewParser()
+    const loaded = parser.LoadFromData(json.Get()) else fault { panic(fault.Message) }
+    discard loaded
+    const back = NewVectorDocument()
+    const read = NativeFormatDocumentIn(back, parser.GetRoot().GetObject(), false) else fault { panic(fault.Message) }
+    discard read
+    check(back.Layers().At(0).Children().Size() == 12, "plugin added rays")
 }

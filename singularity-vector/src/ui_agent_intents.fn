@@ -268,7 +268,7 @@ fn VectorIntentsAddObject(w VectorWindow, args jsondoc.Object) Result<jsondoc.No
             return .Err(fault)
         }
     }
-    VectorIntentsLayer(w, VectorIntentsText(args, "layer")).Add(n)
+    VectorIntentsLayer(w, VectorIntentsText(args, "layer")).Add(n, -1)
     doc.EnsureIds()
     doc.Commit()
     VectorIntentsRefresh(w, n)
@@ -315,7 +315,7 @@ fn VectorIntentsUpdate(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node,
 }
 
 fn VectorIntentsDelete(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
-    const doomed = NewVectorNodeList()
+    const doomed = cells.Handles<VectorNode>()
     for id in args.GetArrayMember("ids").GetElements().Items() {
         const o = jsondoc.NewObject()
         o.SetStringMember("id", id.GetString())
@@ -342,7 +342,7 @@ fn vectorIntentsSaved(path String) jsondoc.Node {
 fn VectorIntentsExport(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, values.Fault> {
     const doc = w.Doc()
     const path = VectorIntentsText(args, "path")
-    const low = strings.ToLowerAscii(path)
+    const low = values.Down(path)
     const fallback = doc.ActiveArtboard() if doc.Artboards().Size() > 0 else -1
     const board = values.IntOfI64(args.GetIntMember("artboard")) if args.HasMember("artboard") else fallback
     if strings.EndsWith(low, ".svg") || strings.EndsWith(low, ".svgz") {
@@ -359,10 +359,10 @@ fn VectorIntentsExport(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node,
         return .Ok(vectorIntentsSaved(path))
     }
     if strings.EndsWith(low, ".png") || strings.EndsWith(low, ".jpg") || strings.EndsWith(low, ".jpeg") {
-        const area = ExportAreaFor(doc, board, noVectorNodes())
+        const area = ExportAreaFor(doc, board, cells.NullList<VectorNode>())
         if area.W <= 0.0 || area.H <= 0.0 return .Err(values.NewFault("GLib.IOError.FAILED", "there is nothing to export"))
         const clear = args.HasMember("transparent") && args.GetBooleanMember("transparent")
-        const done = ExportSaveRaster(doc, path, area, numeric.Clamp(VectorIntentsNum(args, "scale", 1.0), 0.05, 16.0), "png" if strings.EndsWith(low, ".png") else "jpeg", clear, noVectorNodes(), 92, false, true) else fault { return .Err(fault) }
+        const done = ExportSaveRaster(doc, path, area, numeric.Clamp(VectorIntentsNum(args, "scale", 1.0), 0.05, 16.0), "png" if strings.EndsWith(low, ".png") else "jpeg", clear, cells.NullList<VectorNode>(), 92, false, true) else fault { return .Err(fault) }
         discard done
         return .Ok(vectorIntentsSaved(path))
     }
@@ -381,12 +381,12 @@ fn VectorIntentsSave(w VectorWindow, args jsondoc.Object) Result<jsondoc.Node, v
     var target = VectorIntentsText(args, "path")
     if target == "" { target = cells.Or(doc.Path(), "") }
     if target == "" { target = vectorIntentsPictures() + "/" + w.BaseName() + ".svg" }
-    const low = strings.ToLowerAscii(target)
+    const low = values.Down(target)
     if !strings.EndsWith(low, ".svg") && !strings.EndsWith(low, ".svgz") { target = target + ".svg" }
-    const done = FormatsSaveNative(doc, target, 4) else fault { return .Err(fault) }
+    const done = FormatsSaveNative(doc, target, 3) else fault { return .Err(fault) }
     discard done
     doc.SetPath(.Some(strings.Copy(target)))
-    doc.SetTitle(values.PathBasename(target))
+    doc.SetTitle(values.BaseName(target))
     doc.SetModified(false)
     w.UpdateTitle()
     .Ok(vectorIntentsSaved(target))

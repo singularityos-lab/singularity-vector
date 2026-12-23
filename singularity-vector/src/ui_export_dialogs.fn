@@ -1,0 +1,609 @@
+package main
+
+import sinty.numeric
+import sinty.printing
+import sinty
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct exportDialogsData {
+    made bool
+}
+
+struct ExportDialogs implements cells.Handle<ExportDialogs> {
+    cell cells.Cell<exportDialogsData>
+
+    fn Clone(self) ExportDialogs { ExportDialogs { cell = self.cell.Clone() } }
+
+    fn Same(self, other ExportDialogs) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoExportDialogs() ExportDialogs { ExportDialogs { cell = cells.NullCell<exportDialogsData>() } }
+
+fn exportDialogsFields() exportDialogsData {
+
+    exportDialogsData {
+        made = true
+    }
+}
+
+fn freshExportDialogs() ExportDialogs {
+
+    ExportDialogs { cell = cells.NewCell(exportDialogsFields()) }
+}
+
+fn NewExportDialogs() ExportDialogs {
+    const made = freshExportDialogs()
+    made
+}
+
+fn ExportDialogsChooseSave(win VectorWindow, title String, name String, suffix String, label String) Option<String> {
+    const dialog = sit.NewFileDialog()
+    dialog.SetTitle(title)
+    dialog.SetInitialName(name + "." + suffix)
+    const f = sit.NewFileFilter()
+    f.SetName(label)
+    f.AddSuffix(suffix)
+    dialog.SetFilters([f])
+    const file = FormsSaveFile(win.base().Window, dialog) else { return .None }
+    if file.IsNull() || file.GetPath().IsNone() return .None
+    var p = file.GetPath()
+    if !strings.EndsWith(values.Down(cells.OrEmpty(p)), "." + suffix) {
+        p = .Some(cells.OrEmpty(p) + ("." + suffix))
+    }
+    return p
+}
+
+fn ExportDialogsChooseFolder(win VectorWindow) Option<String> {
+    const dialog = sit.NewFileDialog()
+    dialog.SetTitle(i18n.Tr("Choose Export Folder"))
+    const file = FormsSelectFolder(win.base().Window, dialog) else { return .None }
+    return file.GetPath() if !file.IsNull() else .None
+}
+
+fn ExportDialogsSvg(win VectorWindow) void {
+    const doc = win.Doc()
+    const body = sit.NewBox(sit.Orientation.Vertical, 12)
+    const g = sinty.NewPreferencesGroup(i18n.Tr("SVG Options"))
+    const scope = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const styling = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const decimals = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+    const minify = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const responsive = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const outlines = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const link = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const native = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const decimals2 = decimals.Clone()
+    const styling2 = styling.Clone()
+    const minify2 = minify.Clone()
+    const responsive2 = responsive.Clone()
+    const outlines2 = outlines.Clone()
+    const link2 = link.Clone()
+    const native2 = native.Clone()
+    const scope2 = scope.Clone()
+    const doc2 = doc.Clone()
+    const win2 = win.Clone()
+    const dlg = FormsForm(win.base().Window, i18n.Tr("Export SVG"), i18n.Tr("Export"), body, NewDone(fn() void capture($decimals2, $styling2, $minify2, $responsive2, $outlines2, $link2, $native2, $scope2, $doc2, $win2) {
+        const o = NewSvgOptions()
+        o.SetDecimals(values.IntOfF64(values.Must(decimals2.Get()).GetValue()))
+        o.SetStyling("attributes" if values.Must(styling2.Get()).Selected() == 0 else ("inline" if values.Must(styling2.Get()).Selected() == 1 else "classes"))
+        o.SetMinify(values.Must(minify2.Get()).GetActive())
+        o.SetResponsive(values.Must(responsive2.Get()).GetActive())
+        o.SetTextOutlines(values.Must(outlines2.Get()).GetActive())
+        o.SetLinkImages(values.Must(link2.Get()).GetActive())
+        o.SetNative(values.Must(native2.Get()).GetActive())
+        if values.Must(scope2.Get()).Selected() == 1 {
+            o.SetArtboard(doc2.ActiveArtboard())
+            o.SetAllArtboards(false)
+        } else {
+            if values.Must(scope2.Get()).Selected() == 2 && win2.Canvas().Selection().Size() > 0 {
+                o.SetOnly(CommandsOrdered(win2.Canvas()))
+                o.SetArea(.Some(ExportAreaFor(doc2, -1, o.Only())))
+                o.SetNative(false)
+            }
+        }
+        const win2 = win2.Clone()
+        const doc2 = doc2.Clone()
+        const o2 = o.Clone()
+        fibers.Start(fn() void capture($win2, $doc2, $o2) {
+            const outcome = ExportDialogsChooseSave(win2, i18n.Tr("Export SVG"), win2.BaseName(), "svg", i18n.Tr("SVG"))
+            const path = cells.CopyOption(outcome)
+            if path.IsNone() return
+            var failure Option<values.Fault> = .None
+            while true {
+                const done = FormatsExportSvg(doc2, cells.OrEmpty(path), o2) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                win2.Toast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+                break
+            }
+            match failure {
+                Some(e): {
+                    FormsMessage(win2.base().Window, i18n.Tr("Can't Export"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }), 440)
+    scope.Set(.Some(FormsChoice(g, i18n.Tr("Content"), cells.TextsOf([i18n.Tr("All Artboards"), i18n.Tr("Current Artboard"), i18n.Tr("Selection")]), 0)))
+    styling.Set(.Some(FormsChoice(g, i18n.Tr("Styling"), cells.TextsOf([i18n.Tr("Presentation Attributes"), i18n.Tr("Inline CSS"), i18n.Tr("Internal CSS Classes")]), 0)))
+    decimals.Set(.Some(FormsSpin(g, i18n.Tr("Decimal Places"), 0.0, 8.0, 1.0, f64.From(win.Settings().GetInt("svg-decimals")) if !win.Settings().IsNull() else 3.0, 0, .None)))
+    minify.Set(.Some(FormsToggle(g, i18n.Tr("Minify"), false, .None)))
+    responsive.Set(.Some(FormsToggle(g, i18n.Tr("Responsive"), false, .Some(i18n.Tr("Leave out width and height")))))
+    outlines.Set(.Some(FormsToggle(g, i18n.Tr("Text as Outlines"), false, .None)))
+    link.Set(.Some(FormsToggle(g, i18n.Tr("Link Images"), false, .None)))
+    native.Set(.Some(FormsToggle(g, i18n.Tr("Keep Vector Editing Data"), false, .Some(i18n.Tr("Lets Vector reopen live shapes, effects and symbols")))))
+    body.Append(g.AsWidget())
+    dlg.OpenDialog()
+}
+
+fn ExportDialogsScreens(win VectorWindow) void {
+    const doc = win.Doc()
+    const body = sit.NewBox(sit.Orientation.Vertical, 12)
+    const g = sinty.NewPreferencesGroup(i18n.Tr("Export for Screens"))
+    const scope = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const png = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const jpg = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const webp = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const svgF = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const pdf = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const transparent = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const s1 = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const s2 = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const s3 = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const s05 = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const prefix = values.NewVar<Option<sit.Entry>>(.None, fn(value Option<sit.Entry>) Option<sit.Entry> { value })
+    const win2 = win.Clone()
+    const s052 = s05.Clone()
+    const s12 = s1.Clone()
+    const s22 = s2.Clone()
+    const s32 = s3.Clone()
+    const png2 = png.Clone()
+    const jpg2 = jpg.Clone()
+    const webp2 = webp.Clone()
+    const svgF2 = svgF.Clone()
+    const pdf2 = pdf.Clone()
+    const doc2 = doc.Clone()
+    const prefix2 = prefix.Clone()
+    const scope2 = scope.Clone()
+    const transparent2 = transparent.Clone()
+    const dlg = FormsForm(win.base().Window, i18n.Tr("Export for Screens"), i18n.Tr("Export"), body, NewDone(fn() void capture($win2, $s052, $s12, $s22, $s32, $png2, $jpg2, $webp2, $svgF2, $pdf2, $doc2, $prefix2, $scope2, $transparent2) {
+        const win2 = win2.Clone()
+        const s052 = s052.Clone()
+        const s12 = s12.Clone()
+        const s22 = s22.Clone()
+        const s32 = s32.Clone()
+        const png2 = png2.Clone()
+        const jpg2 = jpg2.Clone()
+        const webp2 = webp2.Clone()
+        const svgF2 = svgF2.Clone()
+        const pdf2 = pdf2.Clone()
+        const doc2 = doc2.Clone()
+        const prefix2 = prefix2.Clone()
+        const scope2 = scope2.Clone()
+        const transparent2 = transparent2.Clone()
+        fibers.Start(fn() void capture($win2, $s052, $s12, $s22, $s32, $png2, $jpg2, $webp2, $svgF2, $pdf2, $doc2, $prefix2, $scope2, $transparent2) {
+            const outcome = ExportDialogsChooseFolder(win2)
+            const dir = cells.CopyOption(outcome)
+            if dir.IsNone() return
+            var scales = cells.Reals()
+            if values.Must(s052.Get()).GetActive() {
+                scales.Add(0.5)
+            }
+            if values.Must(s12.Get()).GetActive() {
+                scales.Add(1.0)
+            }
+            if values.Must(s22.Get()).GetActive() {
+                scales.Add(2.0)
+            }
+            if values.Must(s32.Get()).GetActive() {
+                scales.Add(3.0)
+            }
+            var formats = cells.Texts()
+            if values.Must(png2.Get()).GetActive() {
+                formats.Add("png")
+            }
+            if values.Must(jpg2.Get()).GetActive() {
+                formats.Add("jpeg")
+            }
+            if values.Must(webp2.Get()).GetActive() {
+                formats.Add("webp")
+            }
+            if values.Must(svgF2.Get()).GetActive() {
+                formats.Add("svg")
+            }
+            if values.Must(pdf2.Get()).GetActive() {
+                formats.Add("pdf")
+            }
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = ScreenExportRun(doc2, win2.Canvas(), cells.OrEmpty(dir), values.Must(prefix2.Get()).GetText(), values.IntOfU32(values.Must(scope2.Get()).Selected()), scales, formats, values.Must(transparent2.Get()).GetActive()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                const count = got
+                win2.Toast(i18n.Fill1(i18n.TrN("%d file exported", "%d files exported", count), format.I32(count)))
+                break
+            }
+            match failure {
+                Some(e): {
+                    FormsMessage(win2.base().Window, i18n.Tr("Can't Export"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }), 440)
+    scope.Set(.Some(FormsChoice(g, i18n.Tr("Export"), cells.TextsOf([i18n.Tr("All Artboards"), i18n.Tr("Current Artboard"), i18n.Tr("Selected Objects as Assets")]), 0)))
+    prefix.Set(.Some(FormsEntry(g, i18n.Tr("File Name Prefix"), "")))
+    const sg = sinty.NewPreferencesGroup(i18n.Tr("Scales"))
+    s05.Set(.Some(FormsToggle(sg, "0.5x", false, .None)))
+    s1.Set(.Some(FormsToggle(sg, "1x", true, .None)))
+    s2.Set(.Some(FormsToggle(sg, "2x", true, .None)))
+    s3.Set(.Some(FormsToggle(sg, "3x", false, .None)))
+    const fg = sinty.NewPreferencesGroup(i18n.Tr("Formats"))
+    png.Set(.Some(FormsToggle(fg, "PNG", true, .None)))
+    jpg.Set(.Some(FormsToggle(fg, "JPEG", false, .None)))
+    webp.Set(.Some(FormsToggle(fg, "WebP", false, .None)))
+    svgF.Set(.Some(FormsToggle(fg, "SVG", true, .None)))
+    pdf.Set(.Some(FormsToggle(fg, "PDF", false, .None)))
+    transparent.Set(.Some(FormsToggle(fg, i18n.Tr("Transparent Background"), true, .None)))
+    body.Append(g.AsWidget())
+    body.Append(sg.AsWidget())
+    body.Append(fg.AsWidget())
+    dlg.OpenDialog()
+}
+
+fn ExportDialogsPdf(win VectorWindow) void {
+    const doc = win.Doc()
+    const body = sit.NewBox(sit.Orientation.Vertical, 12)
+    const g = sinty.NewPreferencesGroup(i18n.Tr("PDF Options"))
+    const scope = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const standard = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const bleed = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+    const marks = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const docBleed = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const scope2 = scope.Clone()
+    const doc2 = doc.Clone()
+    const marks2 = marks.Clone()
+    const docBleed2 = docBleed.Clone()
+    const bleed2 = bleed.Clone()
+    const standard2 = standard.Clone()
+    const win2 = win.Clone()
+    const dlg = FormsForm(win.base().Window, i18n.Tr("Export PDF"), i18n.Tr("Export"), body, NewDone(fn() void capture($scope2, $doc2, $marks2, $docBleed2, $bleed2, $standard2, $win2) {
+        const o = NewPdfOptions()
+        o.SetAllArtboards(values.Must(scope2.Get()).Selected() == 0)
+        o.SetArtboard(doc2.ActiveArtboard())
+        o.SetCropMarks(values.Must(marks2.Get()).GetActive())
+        o.SetUseDocBleed(values.Must(docBleed2.Get()).GetActive())
+        o.SetBleed(values.Must(bleed2.Get()).GetValue() * 96.0 / 25.4)
+        const std = cells.TextsOf(["none", "PDF/X-1a", "PDF/X-3", "PDF/X-4"])
+        o.SetStandard(std.At(values.IntOfU32(values.Must(standard2.Get()).Selected())))
+        const win2 = win2.Clone()
+        const doc2 = doc2.Clone()
+        const o2 = o.Clone()
+        fibers.Start(fn() void capture($win2, $doc2, $o2) {
+            const outcome = ExportDialogsChooseSave(win2, i18n.Tr("Export PDF"), win2.BaseName(), "pdf", i18n.Tr("PDF"))
+            const path = cells.CopyOption(outcome)
+            if path.IsNone() return
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = ExportSavePdf(doc2, cells.OrEmpty(path), o2) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                win2.Toast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+                break
+            }
+            match failure {
+                Some(e): {
+                    FormsMessage(win2.base().Window, i18n.Tr("Can't Export"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }), 440)
+    scope.Set(.Some(FormsChoice(g, i18n.Tr("Artboards"), cells.TextsOf([i18n.Tr("All"), i18n.Tr("Current")]), 0)))
+    standard.Set(.Some(FormsChoice(g, i18n.Tr("Standard"), cells.TextsOf([i18n.Tr("None"), "PDF/X-1a:2003", "PDF/X-3:2003", "PDF/X-4"]), 0)))
+    docBleed.Set(.Some(FormsToggle(g, i18n.Tr("Use Document Bleed"), true, .None)))
+    bleed.Set(.Some(FormsSpin(g, i18n.Tr("Bleed"), 0.0, 50.0, 0.5, 3.0, 1, .Some(i18n.Tr("mm")))))
+    marks.Set(.Some(FormsToggle(g, i18n.Tr("Crop Marks"), false, .None)))
+    body.Append(g.AsWidget())
+    g.SetDescription(i18n.Fill1(i18n.Tr("Spot colors become separation colors and overprint settings are kept in the PDF. %s"), (i18n.Fill1(i18n.Tr("CMYK conversion uses %s."), ColorManagerGetDefault().ProfileName()) if ColorManagerGetDefault().HasProfile() else i18n.Tr("No CMYK profile is installed, so a built-in conversion is used."))))
+    dlg.OpenDialog()
+}
+
+fn ExportDialogsRaster(win VectorWindow) void {
+    const doc = win.Doc()
+    const body = sit.NewBox(sit.Orientation.Vertical, 12)
+    const g = sinty.NewPreferencesGroup(i18n.Tr("Image Options"))
+    const formatValue = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const scope = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const color = values.NewVar<Option<sinty.ChoiceButton>>(.None, fn(value Option<sinty.ChoiceButton>) Option<sinty.ChoiceButton> { value })
+    const dpi = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+    const quality = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+    const transparent = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const aa = values.NewVar<Option<sit.Switch>>(.None, fn(value Option<sit.Switch>) Option<sit.Switch> { value })
+    const formats = cells.TextsOf(["png", "jpeg", "webp", "tiff"])
+    const formats2 = formats.Clone()
+    const formatValue2 = formatValue.Clone()
+    const win2 = win.Clone()
+    const scope2 = scope.Clone()
+    const doc2 = doc.Clone()
+    const dpi2 = dpi.Clone()
+    const transparent2 = transparent.Clone()
+    const quality2 = quality.Clone()
+    const color2 = color.Clone()
+    const aa2 = aa.Clone()
+    const dlg = FormsForm(win.base().Window, i18n.Tr("Export Image"), i18n.Tr("Export"), body, NewDone(fn() void capture($formats2, $formatValue2, $win2, $scope2, $doc2, $dpi2, $transparent2, $quality2, $color2, $aa2) {
+        const fmt = formats2.At(values.IntOfU32(values.Must(formatValue2.Get()).Selected()))
+        const suffix = "jpg" if fmt == "jpeg" else ("tif" if fmt == "tiff" else strings.Copy(fmt))
+        const win2 = win2.Clone()
+        const suffix2 = strings.Copy(suffix)
+        const fmt2 = strings.Copy(fmt)
+        const scope2 = scope2.Clone()
+        const doc2 = doc2.Clone()
+        const dpi2 = dpi2.Clone()
+        const transparent2 = transparent2.Clone()
+        const quality2 = quality2.Clone()
+        const color2 = color2.Clone()
+        const aa2 = aa2.Clone()
+        fibers.Start(fn() void capture($win2, $suffix2, $fmt2, $scope2, $doc2, $dpi2, $transparent2, $quality2, $color2, $aa2) {
+            const outcome = ExportDialogsChooseSave(win2, i18n.Tr("Export Image"), win2.BaseName(), suffix2, values.Up(fmt2))
+            const path = cells.CopyOption(outcome)
+            if path.IsNone() return
+            var failure Option<values.Fault> = .None
+            while true {
+                const only = CommandsOrdered(win2.Canvas()) if values.Must(scope2.Get()).Selected() == 2 else cells.NullList<VectorNode>()
+                const area = doc2.CurrentArtboard().Rect() if values.Must(scope2.Get()).Selected() == 0 else (doc2.ContentBounds() if values.Must(scope2.Get()).Selected() == 1 else ExportAreaFor(doc2, -1, only))
+                const done = ExportSaveRaster(doc2, cells.OrEmpty(path), area, values.Must(dpi2.Get()).GetValue() / 96.0, fmt2, values.Must(transparent2.Get()).GetActive(), only, values.IntOfF64(values.Must(quality2.Get()).GetValue()), values.Must(color2.Get()).Selected() == 1, values.Must(aa2.Get()).GetActive()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+                win2.Toast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+                break
+            }
+            match failure {
+                Some(e): {
+                    FormsMessage(win2.base().Window, i18n.Tr("Can't Export"), e.Message)
+                }
+                None: {}
+            }
+        })
+    }), 440)
+    formatValue.Set(.Some(FormsChoice(g, i18n.Tr("Format"), cells.TextsOf(["PNG", "JPEG", "WebP", "TIFF"]), 0)))
+    scope.Set(.Some(FormsChoice(g, i18n.Tr("Area"), cells.TextsOf([i18n.Tr("Current Artboard"), i18n.Tr("All Artwork"), i18n.Tr("Selection")]), 0)))
+    dpi.Set(.Some(FormsSpin(g, i18n.Tr("Resolution"), 10.0, 2400.0, 12.0, 144.0, 0, .Some(i18n.Tr("pixels per inch")))))
+    quality.Set(.Some(FormsSpin(g, i18n.Tr("Quality"), 1.0, 100.0, 1.0, 92.0, 0, .None)))
+    transparent.Set(.Some(FormsToggle(g, i18n.Tr("Transparent Background"), true, .None)))
+    aa.Set(.Some(FormsToggle(g, i18n.Tr("Anti-aliasing"), true, .None)))
+    color.Set(.Some(FormsChoice(g, i18n.Tr("Color"), cells.TextsOf([i18n.Tr("RGB"), i18n.Tr("CMYK (TIFF only)")]), 1 if doc.ColorMode() == "cmyk" else 0)))
+    body.Append(g.AsWidget())
+    dlg.OpenDialog()
+}
+
+fn ExportDialogsOther(win VectorWindow, kind String) void {
+    const doc = win.Doc()
+    const suffix = strings.Copy(kind)
+    const label = values.Up(kind)
+    const win2 = win.Clone()
+    const label2 = strings.Copy(label)
+    const suffix2 = strings.Copy(suffix)
+    const kind2 = strings.Copy(kind)
+    const doc2 = doc.Clone()
+    fibers.Start(fn() void capture($win2, $label2, $suffix2, $kind2, $doc2) {
+        const outcome = ExportDialogsChooseSave(win2, i18n.Fill1(i18n.Tr("Export %s"), label2), win2.BaseName(), suffix2, label2)
+        const path = cells.CopyOption(outcome)
+        if path.IsNone() return
+        var failure Option<values.Fault> = .None
+        while true {
+            if kind2 == "dxf" {
+                const done = DxfWrite(doc2, cells.OrEmpty(path), doc2.CurrentArtboard().Rect()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            }
+            if kind2 == "eps" {
+                const done = ExportSaveEps(doc2, cells.OrEmpty(path), doc2.ActiveArtboard()) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            }
+            if kind2 == "odg" {
+                const done = DrawExchangeExportOdg(doc2, cells.OrEmpty(path), -1) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            }
+            if kind2 == "svgz" {
+                const o = NewSvgOptions()
+                o.SetNative(false)
+                const done = FormatsExportSvg(doc2, cells.OrEmpty(path), o) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                discard done
+            }
+            win2.Toast(i18n.Fill1(i18n.Tr("Exported %s"), values.BaseName(cells.OrEmpty(path))))
+            break
+        }
+        match failure {
+            Some(e): {
+                FormsMessage(win2.base().Window, i18n.Tr("Can't Export"), e.Message)
+            }
+            None: {}
+        }
+    })
+}
+
+fn exportDialogsPrintPage(doc VectorDocument, cr sit.Canvas, page i32, format printing.PageFormat) void {
+    if page < 0 || page >= doc.Artboards().Size() return
+    const a = doc.Artboards().At(page)
+    const pw = format.Width()
+    const ph = format.Height()
+    const fit = numeric.Min(1.0, numeric.Min(pw / (a.W() * 0.75), ph / (a.H() * 0.75)))
+    const s = 0.75 * fit
+    cr.Save()
+    cr.Translate((pw - a.W() * s) / 2.0, (ph - a.H() * s) / 2.0)
+    cr.Scale(s, s)
+    cr.Translate(-a.X(), -a.Y())
+    cr.Rectangle(a.X(), a.Y(), a.W(), a.H())
+    cr.Clip()
+    const ctx = NewRenderContext(doc)
+    ctx.SetPrint(true)
+    ctx.SetHideTemplates(true)
+    RendererDrawDocument(cr, ctx)
+    cr.Restore()
+}
+
+fn ExportDialogsPrint(win VectorWindow) void {
+    const doc = win.Doc()
+    const window = win.base().Window
+    fibers.Start(fn() void capture($doc, window) {
+        const counted = doc.Clone()
+        const drawn = doc.Clone()
+        discard printing.RunCallbacks(.Some(window), doc.Title(), printing.NewPaginateFunc(fn(format printing.PageFormat) i32 capture($counted) {
+            discard format
+            counted.Artboards().Size()
+        }), printing.NewRenderPageFunc(fn(cr sit.Canvas, page i32, format printing.PageFormat) void capture($drawn) {
+            exportDialogsPrintPage(drawn, cr, page, format)
+        }), doc.ActiveArtboard(), false)
+    })
+}
+
+struct screenExportData {
+    made bool
+}
+
+struct ScreenExport implements cells.Handle<ScreenExport> {
+    cell cells.Cell<screenExportData>
+
+    fn Clone(self) ScreenExport { ScreenExport { cell = self.cell.Clone() } }
+
+    fn Same(self, other ScreenExport) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoScreenExport() ScreenExport { ScreenExport { cell = cells.NullCell<screenExportData>() } }
+
+fn screenExportFields() screenExportData {
+
+    screenExportData {
+        made = true
+    }
+}
+
+fn freshScreenExport() ScreenExport {
+
+    ScreenExport { cell = cells.NewCell(screenExportFields()) }
+}
+
+fn NewScreenExport() ScreenExport {
+    const made = freshScreenExport()
+    made
+}
+
+fn ScreenExportRun(doc VectorDocument, canvas VectorCanvas, dir String, prefix String, scope i32, scales cells.List<f64>, formats cells.List<String>, transparent bool) Result<i32, values.Fault> {
+    var count = 0
+    const jobs = cells.Texts()
+    const areas = cells.NewList<shapes.Rect>(fn(value shapes.Rect) shapes.Rect { value }, fn(left shapes.Rect, right shapes.Rect) bool { false })
+    const onlys = cells.Handles<cells.List<VectorNode>>()
+    if scope == 2 {
+        for n in CommandsOrdered(canvas).Items() {
+            const one = cells.Handles<VectorNode>()
+            one.Add(n.Clone())
+            jobs.Add(ScreenExportSafe(n.DisplayName()))
+            areas.Add(n.VisualBounds())
+            onlys.Add(one.Clone())
+        }
+    } else {
+        var i = 0
+        while i < doc.Artboards().Size() {
+            if scope == 1 && i != doc.ActiveArtboard() {
+                i += 1
+                continue
+            }
+            jobs.Add(ScreenExportSafe(doc.Artboards().At(i).Name()))
+            areas.Add(doc.Artboards().At(i).Rect())
+            onlys.Add(cells.NullList<VectorNode>())
+            i += 1
+        }
+    }
+    for j in range(0, jobs.Size(), 1) {
+        const baseName = prefix + jobs.At(j)
+        const area Option<shapes.Rect> = .Some(areas.At(j))
+        for fmt in formats.Items() {
+            if fmt == "svg" || fmt == "pdf" {
+                const path = values.JoinPath([strings.Copy(dir), baseName + "." + fmt])
+                if fmt == "svg" {
+                    const o = NewSvgOptions()
+                    o.SetNative(false)
+                    o.SetArea(area)
+                    o.SetOnly(onlys.At(j))
+                    const done = FormatsExportSvg(doc, path, o) else fault { return .Err(fault) }
+                    discard done
+                } else {
+                    const ab = -1 if scope == 2 else (doc.ActiveArtboard() if scope == 1 else ScreenExportFind(doc, shapes.ValueRect(area)))
+                    const o = NewPdfOptions()
+                    o.SetAllArtboards(false)
+                    o.SetArtboard(ab if ab >= 0 else 0)
+                    const got = ExportSavePdf(doc, path, o) else fault { return .Err(fault) }
+                }
+                count += 1
+                continue
+            }
+            for s in scales.Items() {
+                var suffix = ""
+                if s == 0.5 {
+                    suffix = "@0.5x"
+                } else {
+                    if s != 1.0 {
+                        suffix = "@" + format.I32(values.IntOfF64(s)) + "x"
+                    }
+                }
+                const ext = "jpg" if fmt == "jpeg" else strings.Copy(fmt)
+                const path = values.JoinPath([strings.Copy(dir), baseName + suffix + "." + ext])
+                const done = ExportSaveRaster(doc, path, shapes.ValueRect(area), s, fmt, transparent, onlys.At(j), 92, false, true) else fault { return .Err(fault) }
+                discard done
+                count += 1
+            }
+        }
+    }
+    .Ok(count)
+}
+
+fn ScreenExportFind(doc VectorDocument, r shapes.Rect) i32 {
+    for i in range(0, doc.Artboards().Size(), 1) {
+        const a = doc.Artboards().At(i)
+        if a.X() == r.X && a.Y() == r.Y && a.W() == r.W && a.H() == r.H return i
+    }
+    -1
+}
+
+fn ScreenExportSafe(name String) String {
+    const b = cells.NewWriter()
+    var c u32 = 0
+    var i = 0
+    while cells.NextChar(name, &i, &c) {
+        b.AppendChar(c if cells.IsAlphanumeric(c) || c == 45 || c == 95 else 45)
+    }
+    b.Text() if b.Text() != "" else "artboard"
+}

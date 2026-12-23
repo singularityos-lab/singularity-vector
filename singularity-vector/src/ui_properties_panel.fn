@@ -1,0 +1,1755 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.drawing
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct boolSetData {
+    run fn(bool) void
+}
+
+struct BoolSet implements cells.Handle<BoolSet> {
+    cell cells.Cell<boolSetData>
+
+    fn Clone(self) BoolSet { BoolSet { cell = self.cell.Clone() } }
+
+    fn Same(self, other BoolSet) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, v bool) void { self.cell.With(fn(data boolSetData) void capture(v) { runBoolSet(data.run, v) }) }
+}
+
+fn NoBoolSet() BoolSet { BoolSet { cell = cells.NullCell<boolSetData>() } }
+
+fn NewBoolSet($run fn(bool) void) BoolSet { BoolSet { cell = cells.NewCell<boolSetData>(boolSetData { run = run }) } }
+
+fn runBoolSet(call fn(bool) void, v bool) void { call(v) }
+
+struct charEditData {
+    run fn(CharStyle) void
+}
+
+struct CharEdit implements cells.Handle<CharEdit> {
+    cell cells.Cell<charEditData>
+
+    fn Clone(self) CharEdit { CharEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other CharEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, s CharStyle) void { self.cell.With(fn(data charEditData) void capture(s) { runCharEdit(data.run, s) }) }
+}
+
+fn NoCharEdit() CharEdit { CharEdit { cell = cells.NullCell<charEditData>() } }
+
+fn NewCharEdit($run fn(CharStyle) void) CharEdit { CharEdit { cell = cells.NewCell<charEditData>(charEditData { run = run }) } }
+
+fn runCharEdit(call fn(CharStyle) void, s CharStyle) void { call(s) }
+
+struct paraEditData {
+    run fn(ParaStyle) void
+}
+
+struct ParaEdit implements cells.Handle<ParaEdit> {
+    cell cells.Cell<paraEditData>
+
+    fn Clone(self) ParaEdit { ParaEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other ParaEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, p ParaStyle) void { self.cell.With(fn(data paraEditData) void capture(p) { runParaEdit(data.run, p) }) }
+}
+
+fn NoParaEdit() ParaEdit { ParaEdit { cell = cells.NullCell<paraEditData>() } }
+
+fn NewParaEdit($run fn(ParaStyle) void) ParaEdit { ParaEdit { cell = cells.NewCell<paraEditData>(paraEditData { run = run }) } }
+
+fn runParaEdit(call fn(ParaStyle) void, p ParaStyle) void { call(p) }
+
+struct strokeEditData {
+    run fn(PaintLayer) void
+}
+
+struct StrokeEdit implements cells.Handle<StrokeEdit> {
+    cell cells.Cell<strokeEditData>
+
+    fn Clone(self) StrokeEdit { StrokeEdit { cell = self.cell.Clone() } }
+
+    fn Same(self, other StrokeEdit) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, l PaintLayer) void { self.cell.With(fn(data strokeEditData) void capture(l) { runStrokeEdit(data.run, l) }) }
+}
+
+fn NoStrokeEdit() StrokeEdit { StrokeEdit { cell = cells.NullCell<strokeEditData>() } }
+
+fn NewStrokeEdit($run fn(PaintLayer) void) StrokeEdit { StrokeEdit { cell = cells.NewCell<strokeEditData>(strokeEditData { run = run }) } }
+
+fn runStrokeEdit(call fn(PaintLayer) void, l PaintLayer) void { call(l) }
+
+struct propertiesPanelData {
+    win weakVectorWindow
+    building bool
+    focusStroke bool
+    focusPaintRequested bool
+    relative String
+}
+
+struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
+    native Option<sit.Box>
+    cell cells.Cell<propertiesPanelData>
+
+    fn Clone(self) PropertiesPanel { PropertiesPanel { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other PropertiesPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) VectorWindow { cells.Read(self.cell, fn(data propertiesPanelData) VectorWindow { data.win.Get() }) }
+
+    fn SetWin(self, value VectorWindow) void { self.cell.Edit(fn(&data propertiesPanelData) void capture(value) { data.win = value.Weak() }) }
+
+    fn Building(self) bool { cells.Read(self.cell, fn(data propertiesPanelData) bool { data.building }) }
+
+    fn SetBuilding(self, value bool) void { self.cell.Edit(fn(&data propertiesPanelData) void capture(value) { data.building = value }) }
+
+    fn FocusStroke(self) bool { cells.Read(self.cell, fn(data propertiesPanelData) bool { data.focusStroke }) }
+
+    fn SetFocusStroke(self, value bool) void { self.cell.Edit(fn(&data propertiesPanelData) void capture(value) { data.focusStroke = value }) }
+
+    fn FocusPaintRequested(self) bool { cells.Read(self.cell, fn(data propertiesPanelData) bool { data.focusPaintRequested }) }
+
+    fn SetFocusPaintRequested(self, value bool) void { self.cell.Edit(fn(&data propertiesPanelData) void capture(value) { data.focusPaintRequested = value }) }
+
+    fn Relative(self) String { cells.Read(self.cell, fn(data propertiesPanelData) String { strings.Copy(data.relative) }) }
+
+    fn SetRelative(self, value String) void { self.cell.Edit(fn(&data propertiesPanelData) void capture(value) { data.relative = strings.Copy(value) }) }
+
+    fn Canvas(self) VectorCanvas {
+        return self.Win().Canvas()
+    }
+
+    fn Doc(self) VectorDocument {
+        return self.Win().Doc()
+    }
+
+    fn FocusPaint(self, stroke bool) void {
+        self.SetFocusStroke(stroke)
+        self.SetFocusPaintRequested(true)
+        self.Refresh()
+        self.SetFocusStroke(false)
+    }
+
+    fn RefreshValues(self) void {
+        const root = values.Must(self.base().GetRoot()).AsWindow()
+        if !root.IsNone() {
+            const f = values.Must(root).GetFocus()
+            if !f.IsNone() && values.Must(f).IsAncestor(self.base()) return
+        }
+        self.Refresh()
+    }
+
+    fn Refresh(self) void {
+        if self.Building() return
+        self.SetBuilding(true)
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.base().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.base().Remove(values.Must(c))
+        }
+        if self.Canvas().IsNull() || self.Doc().IsNull() {
+            self.SetBuilding(false)
+            return
+        }
+        const sel = self.Canvas().Selection()
+        if self.Canvas().Tool().IsArtboardTool() || sel.Size() == 0 {
+            self.BuildDocument()
+        } else {
+            self.BuildTransform()
+            if sel.Size() == 1 {
+                self.BuildSpecific(sel.At(0))
+            }
+            self.BuildPaint()
+            self.BuildOpacity()
+            self.BuildAlign()
+            self.BuildPathfinder()
+            self.BuildQuick()
+        }
+        self.SetBuilding(false)
+    }
+
+    fn BuildDocument(self) void {
+        const a = self.Doc().CurrentArtboard()
+        if !a.IsNull() {
+            const g = sinty.NewPreferencesGroup(i18n.Tr("Artboard"))
+            const name = FormsEntry(g, i18n.Tr("Name"), a.Name())
+            const owner = self.Clone()
+            const a2 = a.Clone()
+            discard name.OnActivate(fn() void capture($owner, $a2, name) {
+                owner.Doc().Begin(i18n.Tr("Rename Artboard"))
+                a2.SetName(name.GetText())
+                owner.Doc().Commit()
+                owner.Doc().EmitStructureChanged()
+            })
+            const f = UnitsFactor(self.Doc().Units())
+            const x = FormsSpin(g, i18n.Tr("X"), -100000.0, 100000.0, 1.0, a.X() / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+            const y = FormsSpin(g, i18n.Tr("Y"), -100000.0, 100000.0, 1.0, a.Y() / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+            const w = FormsSpin(g, i18n.Tr("Width"), 0.01, 100000.0, 1.0, a.W() / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+            const h = FormsSpin(g, i18n.Tr("Height"), 0.01, 100000.0, 1.0, a.H() / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+            const bleed = FormsSpin(g, i18n.Tr("Bleed"), 0.0, 1000.0, 1.0, a.Bleed() / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+            const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+            items.Add(x)
+            items.Add(y)
+            items.Add(w)
+            items.Add(h)
+            items.Add(bleed)
+            for s in items.Items() {
+                const owner2 = self.Clone()
+                const a3 = a.Clone()
+                discard s.OnValueChanged(fn() void capture($owner2, $a3, x, f, y, w, h, bleed) {
+                    if owner2.Building() return
+                    owner2.Doc().Begin(i18n.Tr("Artboard Options"))
+                    a3.SetX(x.GetValue() * f)
+                    a3.SetY(y.GetValue() * f)
+                    a3.SetW(w.GetValue() * f)
+                    a3.SetH(h.GetValue() * f)
+                    a3.SetBleed(bleed.GetValue() * f)
+                    owner2.Doc().Commit()
+                })
+            }
+            const presets = cells.TextsOf([i18n.Tr("Custom"), "A4", "A3", "A5", i18n.Tr("US Letter"), i18n.Tr("Icon 16"), i18n.Tr("Icon 32"), i18n.Tr("Icon 256"), "1920 x 1080", "1080 x 1080", "iPhone 390 x 844"])
+            const sizes = values.GridOf<f64>(cells.RealsOf([0.0, 0.0, 793.7, 1122.5, 1122.5, 1587.4, 559.4, 793.7, 816.0, 1056.0, 16.0, 16.0, 32.0, 32.0, 256.0, 256.0, 1920.0, 1080.0, 1080.0, 1080.0, 390.0, 844.0]), 2)
+            const preset = FormsChoice(g, i18n.Tr("Preset"), presets, 0)
+            const owner2 = self.Clone()
+            const a3 = a.Clone()
+            const sizes2 = sizes.Clone()
+            discard preset.OnSelected(fn(chosen u32) void capture(preset, $owner2, $a3, $sizes2) {
+                const i = values.IntOfU32(preset.Selected())
+                if i == 0 return
+                owner2.Doc().Begin(i18n.Tr("Artboard Preset"))
+                a3.SetW(sizes2.At(i, 0))
+                a3.SetH(sizes2.At(i, 1))
+                owner2.Doc().Commit()
+                owner2.Refresh()
+            })
+            const transparent = FormsToggle(g, i18n.Tr("Transparent Background"), a.Background() == "", .None)
+            const owner3 = self.Clone()
+            const a4 = a.Clone()
+            discard transparent.OnNotify("active", fn() void capture($owner3, $a4, transparent) {
+                owner3.Doc().Begin(i18n.Tr("Artboard Background"))
+                a4.SetBackground("" if transparent.GetActive() else "#ffffff")
+                owner3.Doc().Commit()
+            })
+            const owner4 = self.Clone()
+            discard FormsAction(g, i18n.Tr("Fit to Artwork"), .Some(i18n.Tr("Resize the artboard around its content.")), i18n.Tr("Fit"), NewDone(fn() void capture($owner4) {
+                CommandsArtboardFit(owner4.Canvas())
+            }))
+            const owner5 = self.Clone()
+            discard FormsHeaderButton(g, i18n.Tr("Duplicate"), NewDone(fn() void capture($owner5) {
+                owner5.Win().ActivateNamed("artboard-duplicate", appcore.NoVariant())
+            }))
+            self.base().Append(g.AsWidget())
+        }
+        const d = sinty.NewPreferencesGroup(i18n.Tr("Document"))
+        const units = cells.TextsOf(["px", "pt", "mm", "cm", "in"])
+        var ui = 0
+        for i in range(0, units.Size(), 1) {
+            if units.At(i) == self.Doc().Units() {
+                ui = i
+            }
+        }
+        const unit = FormsChoice(d, i18n.Tr("Units"), cells.TextsOf([i18n.Tr("Pixels"), i18n.Tr("Points"), i18n.Tr("Millimeters"), i18n.Tr("Centimeters"), i18n.Tr("Inches")]), ui)
+        const owner = self.Clone()
+        const units2 = units.Clone()
+        discard unit.OnSelected(fn(chosen u32) void capture($owner, $units2, unit) {
+            owner.Doc().SetUnits(units2.At(values.IntOfU32(unit.Selected())))
+            owner.Doc().NotifyChanged()
+            owner.Refresh()
+        })
+        const mode = FormsChoice(d, i18n.Tr("Color Mode"), cells.TextsOf([i18n.Tr("RGB"), i18n.Tr("CMYK")]), 1 if self.Doc().ColorMode() == "cmyk" else 0)
+        const owner2 = self.Clone()
+        discard mode.OnSelected(fn(chosen u32) void capture($owner2, mode) {
+            owner2.Doc().Begin(i18n.Tr("Document Color Mode"))
+            owner2.Doc().SetColorMode("cmyk" if mode.Selected() == 1 else "rgb")
+            if owner2.Doc().ColorMode() == "cmyk" {
+                ColorConvertDocumentToCmyk(owner2.Doc())
+            }
+            owner2.Doc().Commit()
+            owner2.Refresh()
+        })
+        const grid = FormsSpin(d, i18n.Tr("Gridline Every"), 1.0, 10000.0, 1.0, self.Doc().GridSize(), 0, .Some(UnitsLabel("px")))
+        const owner3 = self.Clone()
+        discard grid.OnValueChanged(fn() void capture($owner3, grid) {
+            owner3.Doc().SetGridSize(grid.GetValue())
+            owner3.Canvas().base().QueueDraw()
+        })
+        const sub = FormsSpin(d, i18n.Tr("Subdivisions"), 1.0, 64.0, 1.0, f64.From(self.Doc().GridSub()), 0, .None)
+        const owner4 = self.Clone()
+        discard sub.OnValueChanged(fn() void capture($owner4, sub) {
+            owner4.Doc().SetGridSub(values.IntOfF64(sub.GetValue()))
+            owner4.Canvas().base().QueueDraw()
+        })
+        self.base().Append(d.AsWidget())
+        const viewValue = sinty.NewPreferencesGroup(i18n.Tr("View"))
+        const owner5 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Show Grid"), self.Canvas().ShowGrid(), NewBoolSet(fn(v bool) void capture($owner5) {
+            owner5.Canvas().SetShowGrid(v)
+        }))
+        const owner6 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Snap to Grid"), self.Canvas().SnapGrid(), NewBoolSet(fn(v bool) void capture($owner6) {
+            owner6.Canvas().SetSnapGrid(v)
+        }))
+        const owner7 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Snap to Pixel"), self.Canvas().SnapPixel(), NewBoolSet(fn(v bool) void capture($owner7) {
+            owner7.Canvas().SetSnapPixel(v)
+        }))
+        const owner8 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Smart Guides"), self.Canvas().SmartGuides(), NewBoolSet(fn(v bool) void capture($owner8) {
+            owner8.Canvas().SetSmartGuides(v)
+        }))
+        const owner9 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Snap to Points"), self.Canvas().SnapPoints(), NewBoolSet(fn(v bool) void capture($owner9) {
+            owner9.Canvas().SetSnapPoints(v)
+        }))
+        const owner10 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Rulers"), self.Canvas().ShowRulers(), NewBoolSet(fn(v bool) void capture($owner10) {
+            owner10.Canvas().SetShowRulers(v)
+        }))
+        const owner11 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Outline Mode"), self.Canvas().OutlineMode(), NewBoolSet(fn(v bool) void capture($owner11) {
+            owner11.Canvas().SetOutlineMode(v)
+        }))
+        const owner12 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Proof Colors"), self.Doc().Proof(), NewBoolSet(fn(v bool) void capture($owner12) {
+            owner12.Doc().SetProof(v)
+        }))
+        const owner13 = self.Clone()
+        self.AddViewSwitch(viewValue, i18n.Tr("Overprint Preview"), self.Doc().OverprintPreview(), NewBoolSet(fn(v bool) void capture($owner13) {
+            owner13.Doc().SetOverprintPreview(v)
+        }))
+        self.base().Append(viewValue.AsWidget())
+        const fillBox = NewPaintEditor(self.Win(), self.Canvas().Style().Fill(), false, .Some(i18n.Tr("New Object Fill")))
+        const owner14 = self.Clone()
+        discard fillBox.OnChanged(fn(p Paint) void capture($owner14) {
+            owner14.Canvas().Style().SetFill(p.Clone())
+            owner14.Win().FillStroke().base().QueueDraw()
+        })
+        self.base().Append(fillBox.base().AsWidget())
+        const strokeBox = NewPaintEditor(self.Win(), self.Canvas().Style().Stroke(), true, .Some(i18n.Tr("New Object Stroke")))
+        const owner15 = self.Clone()
+        discard strokeBox.OnChanged(fn(p Paint) void capture($owner15) {
+            owner15.Canvas().Style().SetStroke(p.Clone())
+            owner15.Win().FillStroke().base().QueueDraw()
+        })
+        const widthRow = sinty.NewSpinRow(i18n.Tr("Weight"), "", 0.0, 1000.0, 0.5, self.Canvas().Style().Width())
+        widthRow.Spin.SetDigits(2)
+        widthRow.Spin.SetWidthChars(6)
+        const owner16 = self.Clone()
+        discard widthRow.Spin.OnValueChanged(fn() void capture($owner16, widthRow) {
+            owner16.Canvas().Style().SetWidth(widthRow.Spin.GetValue())
+        })
+        strokeBox.AddExtra(widthRow.AsWidget())
+        self.base().Append(strokeBox.base().AsWidget())
+        if self.FocusStroke() {
+            const owner17 = self.Clone()
+            const strokeBox2 = strokeBox.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner17, $strokeBox2) {
+                owner17.FocusGroup(strokeBox2.base().AsWidget())
+                return false
+            })
+        } else {
+            if self.FocusPaintRequested() {
+                const owner17 = self.Clone()
+                const fillBox2 = fillBox.Clone()
+                discard sit.AddIdle(200, fn() bool capture($owner17, $fillBox2) {
+                    owner17.FocusGroup(fillBox2.base().AsWidget())
+                    return false
+                })
+            }
+        }
+        self.SetFocusPaintRequested(false)
+    }
+
+    fn FocusGroup(self, w sit.WidgetRef) void {
+        const above = self.base().GetAncestor(sit.ScrolledWindowType()) else { return }
+        const scroll = above.AsScrolledWindow() else { return }
+        const point = w.ComputePoint(self.base(), 0.0, 0.0) else { return }
+        scroll.GetVadjustment().SetValue(numeric.Max(0.0, point[1] - 8.0))
+    }
+
+    fn AddViewSwitch(self, g sinty.PreferencesGroup, title String, valueValue bool, set BoolSet) void {
+        const s = FormsToggle(g, title, valueValue, .None)
+        const set2 = set.Clone()
+        const owner = self.Clone()
+        discard s.OnNotify("active", fn() void capture(s, $set2, $owner) {
+            set2.Call(s.GetActive())
+            owner.Canvas().base().QueueDraw()
+        })
+    }
+
+    fn BuildTransform(self) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Transform"))
+        const b = self.Canvas().SelectionBounds(false)
+        if b.W < 0.0 return
+        const f = UnitsFactor(self.Doc().Units())
+        g.SetDescription(i18n.Fill1(i18n.Tr("Lengths in %s, angles in degrees. Rotate and Shear apply when you press Enter."), UnitsLabel(self.Doc().Units())))
+        const x = FormsSpin(g, i18n.Tr("X"), -100000.0, 100000.0, 1.0, b.X / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+        const y = FormsSpin(g, i18n.Tr("Y"), -100000.0, 100000.0, 1.0, b.Y / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+        const w = FormsSpin(g, i18n.Tr("Width"), 0.001, 100000.0, 1.0, b.W / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+        const h = FormsSpin(g, i18n.Tr("Height"), 0.001, 100000.0, 1.0, b.H / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+        const lock = FormsToggle(g, i18n.Tr("Constrain Proportions"), false, .None)
+        const rot = FormsSpin(g, i18n.Tr("Rotate"), -360.0, 360.0, 1.0, 0.0, 1, .None)
+        const shear = FormsSpin(g, i18n.Tr("Shear"), -89.0, 89.0, 1.0, 0.0, 1, .None)
+        const owner = self.Clone()
+        discard x.OnValueChanged(fn() void capture($owner, x, f) {
+            if owner.Building() return
+            CommandsTransform(owner.Canvas(), TransformsTranslate(x.GetValue() * f - owner.Canvas().SelectionBounds(false).X, 0.0), i18n.Tr("Move"), false)
+        })
+        const owner2 = self.Clone()
+        discard y.OnValueChanged(fn() void capture($owner2, y, f) {
+            if owner2.Building() return
+            CommandsTransform(owner2.Canvas(), TransformsTranslate(0.0, y.GetValue() * f - owner2.Canvas().SelectionBounds(false).Y), i18n.Tr("Move"), false)
+        })
+        const owner3 = self.Clone()
+        discard w.OnValueChanged(fn() void capture($owner3, w, f, lock, h) {
+            if owner3.Building() return
+            const cb = owner3.Canvas().SelectionBounds(false)
+            const sx = w.GetValue() * f / cb.W
+            const sy = sx if lock.GetActive() else 1.0
+            CommandsTransform(owner3.Canvas(), TransformsScale(sx, sy, shapes.NewPoint(cb.X, cb.Y)), i18n.Tr("Scale"), false)
+            if lock.GetActive() {
+                owner3.SetBuilding(true)
+                h.SetValue(owner3.Canvas().SelectionBounds(false).H / f)
+                owner3.SetBuilding(false)
+            }
+        })
+        const owner4 = self.Clone()
+        discard h.OnValueChanged(fn() void capture($owner4, h, f, lock, w) {
+            if owner4.Building() return
+            const cb = owner4.Canvas().SelectionBounds(false)
+            const sy = h.GetValue() * f / cb.H
+            const sx = sy if lock.GetActive() else 1.0
+            CommandsTransform(owner4.Canvas(), TransformsScale(sx, sy, shapes.NewPoint(cb.X, cb.Y)), i18n.Tr("Scale"), false)
+            if lock.GetActive() {
+                owner4.SetBuilding(true)
+                w.SetValue(owner4.Canvas().SelectionBounds(false).W / f)
+                owner4.SetBuilding(false)
+            }
+        })
+        const owner5 = self.Clone()
+        discard rot.OnActivate(fn() void capture($owner5, rot) {
+            CommandsRotate(owner5.Canvas(), rot.GetValue())
+            rot.SetValue(0.0)
+        })
+        const owner6 = self.Clone()
+        discard shear.OnActivate(fn() void capture($owner6, shear) {
+            const cb = owner6.Canvas().SelectionBounds(false)
+            CommandsTransform(owner6.Canvas(), TransformsShear(shear.GetValue(), true, shapes.NewPoint(cb.Cx(), cb.Cy())), i18n.Tr("Shear"), false)
+            shear.SetValue(0.0)
+        })
+        const flip = sinty.NewActionRow(i18n.Tr("Flip"), "")
+        const owner7 = self.Clone()
+        flip.AddSuffix(FormsPill(i18n.Tr("Horizontal"), NewDone(fn() void capture($owner7) {
+            CommandsFlip(owner7.Canvas(), true)
+        })))
+        const owner8 = self.Clone()
+        flip.AddSuffix(FormsPill(i18n.Tr("Vertical"), NewDone(fn() void capture($owner8) {
+            CommandsFlip(owner8.Canvas(), false)
+        })))
+        g.AddRow(flip.AsWidget())
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildSpecific(self, n VectorNode) void {
+        const pn = n.AsPathNode()
+        if !pn.IsNull() && !pn.Live().IsNull() {
+            self.BuildLive(pn)
+        }
+        if !pn.IsNull() && pn.Live().IsNull() && shapes.PathOpsAnchors(pn.Path()).Size() > 1 {
+            self.BuildCorners(pn)
+        }
+        const tn = n.AsTextNode()
+        if !tn.IsNull() {
+            self.BuildText(tn)
+        }
+        const bl = n.AsBlendNode()
+        if !bl.IsNull() {
+            self.BuildBlend(bl)
+        }
+        const rp = n.AsRepeatNode()
+        if !rp.IsNull() {
+            self.BuildRepeat(rp)
+        }
+        const ev = n.AsEnvelopeNode()
+        if !ev.IsNull() {
+            self.BuildEnvelope(ev)
+        }
+        const ch = n.AsChartNode()
+        if !ch.IsNull() {
+            self.BuildChart(ch)
+        }
+        const s3 = n.AsShape3DNode()
+        if !s3.IsNull() {
+            self.Build3d(s3)
+        }
+        const im = n.AsImageNode()
+        if !im.IsNull() {
+            self.BuildImage(im)
+        }
+        const sy = n.AsSymbolNode()
+        if !sy.IsNull() {
+            self.BuildSymbol(sy)
+        }
+        const me = n.AsMeshNode()
+        if !me.IsNull() {
+            self.BuildMesh(me)
+        }
+        const g = n.AsGroupNode()
+        if !g.IsNull() && g.Clip() {
+            const cg = sinty.NewPreferencesGroup(i18n.Tr("Clipping Mask"))
+            const row = sinty.NewActionRow(i18n.Tr("Clip Group"), i18n.Tr("The first object clips the rest."))
+            const owner = self.Clone()
+            row.AddSuffix(FormsTextButton(i18n.Tr("Release"), NewDone(fn() void capture($owner) {
+                CommandsClippingMask(owner.Canvas(), false)
+            })))
+            cg.AddRow(row.AsWidget())
+            self.base().Append(cg.AsWidget())
+        }
+        if !n.Mask().IsNull() {
+            const mg = sinty.NewPreferencesGroup(i18n.Tr("Opacity Mask"))
+            const clip = FormsToggle(mg, i18n.Tr("Clip"), n.MaskClip(), .Some(i18n.Tr("Hide the artwork outside the mask")))
+            const owner = self.Clone()
+            const n2 = n.Clone()
+            discard clip.OnNotify("active", fn() void capture($owner, $n2, clip) {
+                owner.Doc().Begin(i18n.Tr("Opacity Mask"))
+                n2.SetMaskClip(clip.GetActive())
+                owner.Doc().Commit()
+            })
+            const inv = FormsToggle(mg, i18n.Tr("Invert Mask"), n.MaskInvert(), .None)
+            const owner2 = self.Clone()
+            const n3 = n.Clone()
+            discard inv.OnNotify("active", fn() void capture($owner2, $n3, inv) {
+                owner2.Doc().Begin(i18n.Tr("Opacity Mask"))
+                n3.SetMaskInvert(inv.GetActive())
+                owner2.Doc().Commit()
+            })
+            const row = sinty.NewActionRow(i18n.Tr("Mask Artwork"), "")
+            const owner3 = self.Clone()
+            row.AddSuffix(FormsTextButton(i18n.Tr("Release"), NewDone(fn() void capture($owner3) {
+                CommandsOpacityMask(owner3.Canvas(), false, true, false)
+            })))
+            mg.AddRow(row.AsWidget())
+            self.base().Append(mg.AsWidget())
+        }
+    }
+
+    fn BuildLive(self, pn PathNode) void {
+        const live = pn.Live()
+        const g = sinty.NewPreferencesGroup(pn.KindLabel())
+        const f = UnitsFactor(self.Doc().Units())
+        if live.Kind() == "line" {
+            const len = FormsSpin(g, i18n.Tr("Length"), 0.0, 100000.0, 1.0, numeric.Hypot(live.X2() - live.Cx(), live.Y2() - live.Cy()) / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+            const ang = FormsSpin(g, i18n.Tr("Angle"), -360.0, 360.0, 1.0, numeric.Atan2(-(live.Y2() - live.Cy()), live.X2() - live.Cx()) * 180.0 / numeric.Pi(), 1, .None)
+            const owner = self.Clone()
+            const pn2 = pn.Clone()
+            discard len.OnValueChanged(fn() void capture($owner, $pn2, len, f, ang) {
+                owner.UpdateLine(pn2, len.GetValue() * f, ang.GetValue())
+            })
+            const owner2 = self.Clone()
+            const pn3 = pn.Clone()
+            discard ang.OnValueChanged(fn() void capture($owner2, $pn3, len, f, ang) {
+                owner2.UpdateLine(pn3, len.GetValue() * f, ang.GetValue())
+            })
+            self.base().Append(g.AsWidget())
+            return
+        }
+        const w = FormsSpin(g, i18n.Tr("Width"), 0.01, 100000.0, 1.0, live.W() / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+        const h = FormsSpin(g, i18n.Tr("Height"), 0.01, 100000.0, 1.0, live.H() / f, 2, .Some(UnitsLabel(self.Doc().Units())))
+        const ang = FormsSpin(g, i18n.Tr("Angle"), -360.0, 360.0, 1.0, live.Angle() * 180.0 / numeric.Pi(), 1, .None)
+        const radius = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+        const sides = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+        const inner = values.NewVar<Option<sit.SpinButton>>(.None, fn(value Option<sit.SpinButton>) Option<sit.SpinButton> { value })
+        if live.Kind() != "ellipse" {
+            radius.Set(.Some(FormsSpin(g, i18n.Tr("Corner Radius"), 0.0, 100000.0, 1.0, live.Radius() / f, 2, .Some(UnitsLabel(self.Doc().Units())))))
+        }
+        if live.Kind() == "polygon" || live.Kind() == "star" {
+            sides.Set(.Some(FormsSpin(g, i18n.Tr("Points") if live.Kind() == "star" else i18n.Tr("Sides"), 3.0, 100.0, 1.0, f64.From(live.Sides()), 0, .None)))
+        }
+        if live.Kind() == "star" {
+            inner.Set(.Some(FormsSpin(g, i18n.Tr("Inner Radius"), 1.0, 99.0, 1.0, live.Inner() * 100.0, 0, .Some(i18n.Tr("percent")))))
+        }
+        const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+        items.Add(w)
+        items.Add(h)
+        items.Add(ang)
+        var all = items.Clone()
+        if !radius.Get().IsNone() {
+            all.Add(values.Must(radius.Get()))
+        }
+        if !sides.Get().IsNone() {
+            all.Add(values.Must(sides.Get()))
+        }
+        if !inner.Get().IsNone() {
+            all.Add(values.Must(inner.Get()))
+        }
+        for s in all.Items() {
+            const owner = self.Clone()
+            const live2 = live.Clone()
+            const radius2 = radius.Clone()
+            const sides2 = sides.Clone()
+            const inner2 = inner.Clone()
+            const pn2 = pn.Clone()
+            discard s.OnValueChanged(fn() void capture($owner, $live2, w, f, h, ang, $radius2, $sides2, $inner2, $pn2) {
+                if owner.Building() return
+                owner.Doc().Begin(i18n.Tr("Shape Options"))
+                live2.SetW(w.GetValue() * f)
+                live2.SetH(h.GetValue() * f)
+                live2.SetAngle(ang.GetValue() * numeric.Pi() / 180.0)
+                if !radius2.Get().IsNone() {
+                    live2.SetRadius(values.Must(radius2.Get()).GetValue() * f)
+                }
+                if !sides2.Get().IsNone() {
+                    live2.SetSides(values.IntOfF64(values.Must(sides2.Get()).GetValue()))
+                }
+                if !inner2.Get().IsNone() {
+                    live2.SetInner(values.Must(inner2.Get()).GetValue() / 100.0)
+                }
+                pn2.RebuildLive()
+                owner.Doc().Commit()
+            })
+        }
+        const owner = self.Clone()
+        const pn2 = pn.Clone()
+        discard FormsAction(g, i18n.Tr("Live Shape"), .Some(i18n.Tr("Expand to edit its points.")), i18n.Tr("Expand"), NewDone(fn() void capture($owner, $pn2) {
+            owner.Doc().Begin(i18n.Tr("Expand Shape"))
+            pn2.SetLive(NoLiveShape())
+            owner.Doc().Commit()
+            owner.Refresh()
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn UpdateLine(self, pn PathNode, len f64, angleDeg f64) void {
+        if self.Building() return
+        self.Doc().Begin(i18n.Tr("Line Options"))
+        const a = -angleDeg * numeric.Pi() / 180.0
+        pn.Live().SetX2(pn.Live().Cx() + numeric.Cos(a) * len)
+        pn.Live().SetY2(pn.Live().Cy() + numeric.Sin(a) * len)
+        pn.RebuildLive()
+        self.Doc().Commit()
+    }
+
+    fn BuildCorners(self, pn PathNode) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Corners"))
+        var cur = 0.0
+        var kind = 0
+        const sel = values.ValueOr<cells.Set<i32>>(self.Canvas().Anchors().Get(pn), cells.NullSet<i32>()) if self.Canvas().Anchors().Has(pn) else cells.NullSet<i32>()
+        const table = pn.Corners()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            if sel.IsNull() || sel.Has(key) {
+                cur = entry
+                if pn.CornerKinds().Has(key) {
+                    kind = values.ValueOr<i32>(pn.CornerKinds().Get(key), 0)
+                }
+            }
+        }
+        const r = FormsSpin(g, i18n.Tr("Selected Corner Radius") if !sel.IsNull() && sel.Size() > 0 else i18n.Tr("Corner Radius"), 0.0, 10000.0, 1.0, cur, 1, .None)
+        const k = FormsChoice(g, i18n.Tr("Corner Type"), cells.TextsOf([i18n.Tr("Round"), i18n.Tr("Inverted Round"), i18n.Tr("Chamfer")]), kind)
+        const owner = self.Clone()
+        const pn2 = pn.Clone()
+        discard r.OnValueChanged(fn() void capture($owner, $pn2, r, k) {
+            owner.ApplyCorners(pn2, r.GetValue(), values.IntOfU32(k.Selected()))
+        })
+        const owner2 = self.Clone()
+        const pn3 = pn.Clone()
+        discard k.OnSelected(fn(chosen u32) void capture($owner2, $pn3, r, k) {
+            owner2.ApplyCorners(pn3, r.GetValue(), values.IntOfU32(k.Selected()))
+        })
+        self.base().Append(g.AsWidget())
+    }
+
+    fn ApplyCorners(self, pn PathNode, radius f64, kind i32) void {
+        if self.Building() return
+        self.Doc().Begin(i18n.Tr("Live Corners"))
+        const sel = values.ValueOr<cells.Set<i32>>(self.Canvas().Anchors().Get(pn), cells.NullSet<i32>()) if self.Canvas().Anchors().Has(pn) else cells.NullSet<i32>()
+        for a in shapes.PathOpsAnchors(pn.Path()).Items() {
+            if !sel.IsNull() && sel.Size() > 0 && !sel.Has(a) continue
+            if radius <= 0.0 {
+                discard pn.Corners().Unset(a)
+                discard pn.CornerKinds().Unset(a)
+            } else {
+                pn.Corners().Set(a, radius)
+                pn.CornerKinds().Set(a, kind)
+            }
+        }
+        self.Doc().Commit()
+    }
+
+    fn BuildText(self, tn TextNode) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Character"))
+        const fam = sinty.NewActionRow(i18n.Tr("Font"), "")
+        const fb = sit.NewFontDialogButton()
+        fb.SetDialog(sit.NewFontDialog())
+        fb.SetFontDesc(sit.ParseFontDescription(tn.Style().Family()))
+        fb.SetLevel(sit.FontLevel.Family)
+        fb.SetUseSize(false)
+        fb.SetValign(sit.Align.Center)
+        const owner = self.Clone()
+        discard fb.OnNotify("font-desc", fn() void capture($owner, fb) {
+            if owner.Building() return
+            const chosen = fb.GetFontDesc() else { return }
+            const family = chosen.GetFamily()
+            owner.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(family) {
+                s.SetFamily(family)
+            }))
+        })
+        fam.AddSuffix(fb)
+        g.AddRow(fam.AsWidget())
+        const size = FormsSpin(g, i18n.Tr("Size"), 1.0, 2000.0, 1.0, tn.Style().Size(), 1, .Some(i18n.Tr("px")))
+        const owner2 = self.Clone()
+        discard size.OnValueChanged(fn() void capture($owner2, size) {
+            owner2.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(size) {
+                s.SetSize(size.GetValue())
+            }))
+        })
+        const weights = cells.TextsOf(["100", "200", "300", "400", "500", "600", "700", "800", "900"])
+        const weight = FormsChoice(g, i18n.Tr("Weight"), cells.TextsOf([i18n.Tr("Thin"), i18n.Tr("Extra Light"), i18n.Tr("Light"), i18n.Tr("Regular"), i18n.Tr("Medium"), i18n.Tr("Semibold"), i18n.Tr("Bold"), i18n.Tr("Extra Bold"), i18n.Tr("Black")]), numeric.ClampInt(tn.Style().Weight() / 100 - 1, 0, 8))
+        const owner3 = self.Clone()
+        const weights2 = weights.Clone()
+        discard weight.OnSelected(fn(chosen u32) void capture($owner3, $weights2, weight) {
+            const weights2 = weights2.Clone()
+            owner3.ApplyChar(NewCharEdit(fn(s CharStyle) void capture($weights2, weight) {
+                s.SetWeight(numeric.ParseInt(weights2.At(values.IntOfU32(weight.Selected()))))
+            }))
+        })
+        const italic = FormsToggle(g, i18n.Tr("Italic"), tn.Style().Italic(), .None)
+        const owner4 = self.Clone()
+        discard italic.OnNotify("active", fn() void capture($owner4, italic) {
+            owner4.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(italic) {
+                s.SetItalic(italic.GetActive())
+            }))
+        })
+        const tracking = FormsSpin(g, i18n.Tr("Tracking (1/1000 em)"), -500.0, 2000.0, 5.0, tn.Style().Tracking(), 0, .None)
+        const owner5 = self.Clone()
+        discard tracking.OnValueChanged(fn() void capture($owner5, tracking) {
+            owner5.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(tracking) {
+                s.SetTracking(tracking.GetValue())
+            }))
+        })
+        const leading = FormsSpin(g, i18n.Tr("Leading (0 = Auto)"), 0.0, 2000.0, 1.0, tn.Style().Leading(), 1, .None)
+        const owner6 = self.Clone()
+        discard leading.OnValueChanged(fn() void capture($owner6, leading) {
+            owner6.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(leading) {
+                s.SetLeading(leading.GetValue())
+            }))
+        })
+        const baseline = FormsSpin(g, i18n.Tr("Baseline Shift"), -500.0, 500.0, 1.0, tn.Style().Baseline(), 1, .None)
+        const owner7 = self.Clone()
+        discard baseline.OnValueChanged(fn() void capture($owner7, baseline) {
+            owner7.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(baseline) {
+                s.SetBaseline(baseline.GetValue())
+            }))
+        })
+        const hscale = FormsSpin(g, i18n.Tr("Horizontal Scale"), 1.0, 1000.0, 1.0, tn.Style().Hscale() * 100.0, 0, .Some(i18n.Tr("percent")))
+        const owner8 = self.Clone()
+        discard hscale.OnValueChanged(fn() void capture($owner8, hscale) {
+            owner8.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(hscale) {
+                s.SetHscale(hscale.GetValue() / 100.0)
+            }))
+        })
+        const vscale = FormsSpin(g, i18n.Tr("Vertical Scale"), 1.0, 1000.0, 1.0, tn.Style().Vscale() * 100.0, 0, .Some(i18n.Tr("percent")))
+        const owner9 = self.Clone()
+        discard vscale.OnValueChanged(fn() void capture($owner9, vscale) {
+            owner9.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(vscale) {
+                s.SetVscale(vscale.GetValue() / 100.0)
+            }))
+        })
+        const caps = FormsChoice(g, i18n.Tr("Capitals"), cells.TextsOf([i18n.Tr("Normal"), i18n.Tr("Small Caps"), i18n.Tr("All Caps")]), 1 if tn.Style().Caps() == "small" else (2 if tn.Style().Caps() == "all" else 0))
+        const owner10 = self.Clone()
+        discard caps.OnSelected(fn(chosen u32) void capture($owner10, caps) {
+            owner10.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(caps) {
+                s.SetCaps("small" if caps.Selected() == 1 else ("all" if caps.Selected() == 2 else "none"))
+            }))
+        })
+        const under = FormsToggle(g, i18n.Tr("Underline"), tn.Style().Underline(), .None)
+        const owner11 = self.Clone()
+        discard under.OnNotify("active", fn() void capture($owner11, under) {
+            owner11.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(under) {
+                s.SetUnderline(under.GetActive())
+            }))
+        })
+        const strike = FormsToggle(g, i18n.Tr("Strikethrough"), tn.Style().Strike(), .None)
+        const owner12 = self.Clone()
+        discard strike.OnNotify("active", fn() void capture($owner12, strike) {
+            owner12.ApplyChar(NewCharEdit(fn(s CharStyle) void capture(strike) {
+                s.SetStrike(strike.GetActive())
+            }))
+        })
+        self.base().Append(g.AsWidget())
+        const ot = sinty.NewPreferencesGroup(i18n.Tr("OpenType"))
+        const feats = values.GridOf<String>(cells.TextsOf(["liga", i18n.Tr("Standard Ligatures"), "dlig", i18n.Tr("Discretionary Ligatures"), "swsh", i18n.Tr("Swashes"), "onum", i18n.Tr("Oldstyle Figures"), "tnum", i18n.Tr("Tabular Figures"), "frac", i18n.Tr("Fractions"), "ordn", i18n.Tr("Ordinals"), "zero", i18n.Tr("Slashed Zero")]), 2)
+        var i = 0
+        while i < feats.Rows() {
+            const tag = feats.At(i, 0)
+            const on = PropertiesPanelFeatureOn(tn.Style().Features(), tag, tag == "liga")
+            const sw = FormsToggle(ot, feats.At(i, 1), on, .None)
+            const owner13 = self.Clone()
+            const tag2 = strings.Copy(tag)
+            discard sw.OnNotify("active", fn() void capture($owner13, $tag2, sw) {
+                const tag2 = strings.Copy(tag2)
+                owner13.ApplyChar(NewCharEdit(fn(s CharStyle) void capture($tag2, sw) {
+                    s.SetFeatures(PropertiesPanelSetFeature(s.Features(), tag2, sw.GetActive(), tag2 == "liga"))
+                }))
+            })
+            i += 1
+        }
+        self.base().Append(ot.AsWidget())
+        const p = sinty.NewPreferencesGroup(i18n.Tr("Paragraph"))
+        const aligns = cells.TextsOf(["left", "center", "right", "justify"])
+        var ai = 0
+        for i2 in range(0, 4, 1) {
+            if aligns.At(i2) == tn.Para().Align() {
+                ai = i2
+            }
+        }
+        const align = FormsChoice(p, i18n.Tr("Alignment"), cells.TextsOf([i18n.Tr("Left"), i18n.Tr("Center"), i18n.Tr("Right"), i18n.Tr("Justify")]), ai)
+        const owner13 = self.Clone()
+        const aligns2 = aligns.Clone()
+        discard align.OnSelected(fn(chosen u32) void capture($owner13, $aligns2, align) {
+            const aligns2 = aligns2.Clone()
+            owner13.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture($aligns2, align) {
+                pa.SetAlign(aligns2.At(values.IntOfU32(align.Selected())))
+            }))
+        })
+        const first = FormsSpin(p, i18n.Tr("First Line Indent"), -1000.0, 1000.0, 1.0, tn.Para().IndentFirst(), 1, .None)
+        const owner14 = self.Clone()
+        discard first.OnValueChanged(fn() void capture($owner14, first) {
+            owner14.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture(first) {
+                pa.SetIndentFirst(first.GetValue())
+            }))
+        })
+        const left = FormsSpin(p, i18n.Tr("Left Indent"), 0.0, 1000.0, 1.0, tn.Para().IndentLeft(), 1, .None)
+        const owner15 = self.Clone()
+        discard left.OnValueChanged(fn() void capture($owner15, left) {
+            owner15.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture(left) {
+                pa.SetIndentLeft(left.GetValue())
+            }))
+        })
+        const right = FormsSpin(p, i18n.Tr("Right Indent"), 0.0, 1000.0, 1.0, tn.Para().IndentRight(), 1, .None)
+        const owner16 = self.Clone()
+        discard right.OnValueChanged(fn() void capture($owner16, right) {
+            owner16.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture(right) {
+                pa.SetIndentRight(right.GetValue())
+            }))
+        })
+        const before = FormsSpin(p, i18n.Tr("Space Before"), 0.0, 1000.0, 1.0, tn.Para().SpaceBefore(), 1, .None)
+        const owner17 = self.Clone()
+        discard before.OnValueChanged(fn() void capture($owner17, before) {
+            owner17.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture(before) {
+                pa.SetSpaceBefore(before.GetValue())
+            }))
+        })
+        const after = FormsSpin(p, i18n.Tr("Space After"), 0.0, 1000.0, 1.0, tn.Para().SpaceAfter(), 1, .None)
+        const owner18 = self.Clone()
+        discard after.OnValueChanged(fn() void capture($owner18, after) {
+            owner18.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture(after) {
+                pa.SetSpaceAfter(after.GetValue())
+            }))
+        })
+        const hyph = FormsToggle(p, i18n.Tr("Hyphenate"), tn.Para().Hyphenate(), .None)
+        const owner19 = self.Clone()
+        discard hyph.OnNotify("active", fn() void capture($owner19, hyph) {
+            owner19.ApplyPara(NewParaEdit(fn(pa ParaStyle) void capture(hyph) {
+                pa.SetHyphenate(hyph.GetActive())
+            }))
+        })
+        self.base().Append(p.AsWidget())
+        if tn.Mode() == "area" {
+            const a = sinty.NewPreferencesGroup(i18n.Tr("Area Type"))
+            const cols = FormsSpin(a, i18n.Tr("Columns"), 1.0, 20.0, 1.0, f64.From(tn.Columns()), 0, .None)
+            const gutter = FormsSpin(a, i18n.Tr("Gutter"), 0.0, 1000.0, 1.0, tn.Gutter(), 1, .None)
+            const inset = FormsSpin(a, i18n.Tr("Inset Spacing"), 0.0, 1000.0, 1.0, tn.Inset(), 1, .None)
+            const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+            items.Add(cols)
+            items.Add(gutter)
+            items.Add(inset)
+            for s in items.Items() {
+                const owner20 = self.Clone()
+                const tn2 = tn.Clone()
+                discard s.OnValueChanged(fn() void capture($owner20, $tn2, cols, gutter, inset) {
+                    if owner20.Building() return
+                    owner20.Doc().Begin(i18n.Tr("Area Type Options"))
+                    tn2.SetColumns(values.IntOfF64(cols.GetValue()))
+                    tn2.SetGutter(gutter.GetValue())
+                    tn2.SetInset(inset.GetValue())
+                    owner20.Doc().Commit()
+                })
+            }
+            const info = TextLayoutFrameInfo(tn)
+            if info.Overflow() {
+                a.AddRow(sinty.NewActionRow(i18n.Tr("Overset Text"), i18n.Tr("Some text does not fit. Select another text area too and choose Type, Threaded Text, Create.")).AsWidget())
+            }
+            self.base().Append(a.AsWidget())
+        }
+        if tn.Mode() == "path" {
+            const a = sinty.NewPreferencesGroup(i18n.Tr("Type on a Path"))
+            const off = FormsSpin(a, i18n.Tr("Start Offset"), -10000.0, 10000.0, 1.0, tn.PathOffset(), 1, .None)
+            const owner20 = self.Clone()
+            const tn2 = tn.Clone()
+            discard off.OnValueChanged(fn() void capture($owner20, $tn2, off) {
+                if owner20.Building() return
+                owner20.Doc().Begin(i18n.Tr("Type on a Path Options"))
+                tn2.SetPathOffset(off.GetValue())
+                owner20.Doc().Commit()
+            })
+            const flip = FormsToggle(a, i18n.Tr("Flip"), tn.PathFlip(), .None)
+            const owner21 = self.Clone()
+            const tn3 = tn.Clone()
+            discard flip.OnNotify("active", fn() void capture($owner21, $tn3, flip) {
+                owner21.Doc().Begin(i18n.Tr("Flip Type"))
+                tn3.SetPathFlip(flip.GetActive())
+                owner21.Doc().Commit()
+            })
+            self.base().Append(a.AsWidget())
+        }
+    }
+
+    fn ApplyChar(self, editValue CharEdit) void {
+        if self.Building() return
+        if !self.Win().TextEditor().IsNull() && self.Win().TextEditor().HasRange() {
+            const editValue2 = editValue.Clone()
+            self.Win().TextEditor().ApplyRun(NewTextEditorCharEdit(fn(s CharStyle) void capture($editValue2) {
+                editValue2.Call(s)
+            }))
+            return
+        }
+        self.Doc().Begin(i18n.Tr("Character"))
+        for n in self.Canvas().Selection().Items() {
+            const t = n.AsTextNode()
+            if t.IsNull() continue
+            editValue.Call(t.Style())
+            for r in t.Runs().Items() {
+                editValue.Call(r.Style())
+            }
+        }
+        self.Doc().Commit()
+        TextLayoutInvalidate()
+    }
+
+    fn ApplyPara(self, editValue ParaEdit) void {
+        if self.Building() return
+        self.Doc().Begin(i18n.Tr("Paragraph"))
+        for n in self.Canvas().Selection().Items() {
+            const t = n.AsTextNode()
+            if !t.IsNull() {
+                editValue.Call(t.Para())
+            }
+        }
+        self.Doc().Commit()
+        TextLayoutInvalidate()
+    }
+
+    fn BuildBlend(self, bl BlendNode) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Blend Options"))
+        const spacing = FormsChoice(g, i18n.Tr("Spacing"), cells.TextsOf([i18n.Tr("Smooth Color"), i18n.Tr("Specified Steps"), i18n.Tr("Specified Distance")]), 0 if bl.Spacing() == "smooth" else (1 if bl.Spacing() == "steps" else 2))
+        const steps = FormsSpin(g, i18n.Tr("Steps"), 1.0, 1000.0, 1.0, f64.From(bl.Steps()), 0, .None)
+        const dist = FormsSpin(g, i18n.Tr("Distance"), 0.5, 10000.0, 1.0, bl.Distance(), 1, .None)
+        const orient = FormsToggle(g, i18n.Tr("Align to Path"), bl.AlignSpine(), .None)
+        const owner = self.Clone()
+        const bl2 = bl.Clone()
+        discard spacing.OnSelected(fn(chosen u32) void capture($owner, $bl2, spacing, steps, dist, orient) {
+            owner.EditBlend(bl2, spacing, steps, dist, orient)
+        })
+        const owner2 = self.Clone()
+        const bl3 = bl.Clone()
+        discard steps.OnValueChanged(fn() void capture($owner2, $bl3, spacing, steps, dist, orient) {
+            owner2.EditBlend(bl3, spacing, steps, dist, orient)
+        })
+        const owner3 = self.Clone()
+        const bl4 = bl.Clone()
+        discard dist.OnValueChanged(fn() void capture($owner3, $bl4, spacing, steps, dist, orient) {
+            owner3.EditBlend(bl4, spacing, steps, dist, orient)
+        })
+        const owner4 = self.Clone()
+        const bl5 = bl.Clone()
+        discard orient.OnNotify("active", fn() void capture($owner4, $bl5, spacing, steps, dist, orient) {
+            owner4.EditBlend(bl5, spacing, steps, dist, orient)
+        })
+        const owner5 = self.Clone()
+        discard FormsAction(g, i18n.Tr("Spine"), .Some(i18n.Tr("Select the blend and a path to use as its spine.")), i18n.Tr("Replace"), NewDone(fn() void capture($owner5) {
+            CommandsReplaceSpine(owner5.Canvas())
+        }))
+        const owner6 = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Expand"), NewDone(fn() void capture($owner6) {
+            CommandsExpand(owner6.Canvas())
+        }))
+        const owner7 = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Release"), NewDone(fn() void capture($owner7) {
+            CommandsReleaseGroupLike(owner7.Canvas())
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn EditBlend(self, bl BlendNode, spacing sinty.ChoiceButton, steps sit.SpinButton, dist sit.SpinButton, orient sit.Switch) void {
+        if self.Building() return
+        self.Doc().Begin(i18n.Tr("Blend Options"))
+        bl.SetSpacing("smooth" if spacing.Selected() == 0 else ("steps" if spacing.Selected() == 1 else "distance"))
+        bl.SetSteps(values.IntOfF64(steps.GetValue()))
+        bl.SetDistance(dist.GetValue())
+        bl.SetAlignSpine(orient.GetActive())
+        self.Doc().Commit()
+    }
+
+    fn BuildRepeat(self, rp RepeatNode) void {
+        const g = sinty.NewPreferencesGroup(rp.KindLabel())
+        var spins = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+        if rp.Mode() == "radial" {
+            const count = FormsSpin(g, i18n.Tr("Instances"), 1.0, 360.0, 1.0, f64.From(rp.Count()), 0, .None)
+            const radius = FormsSpin(g, i18n.Tr("Radius"), 0.0, 100000.0, 1.0, rp.Radius(), 1, .None)
+            const start = FormsSpin(g, i18n.Tr("Start Angle"), -360.0, 360.0, 1.0, rp.StartAngle(), 0, .None)
+            const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+            items.Add(count)
+            items.Add(radius)
+            items.Add(start)
+            spins = items.Clone()
+            for s in spins.Items() {
+                const owner = self.Clone()
+                const rp2 = rp.Clone()
+                discard s.OnValueChanged(fn() void capture($owner, $rp2, count, radius, start) {
+                    if owner.Building() return
+                    owner.Doc().Begin(i18n.Tr("Repeat Options"))
+                    rp2.SetCount(values.IntOfF64(count.GetValue()))
+                    rp2.SetRadius(radius.GetValue())
+                    rp2.SetStartAngle(start.GetValue())
+                    owner.Doc().Commit()
+                })
+            }
+        } else {
+            if rp.Mode() == "grid" {
+                const rows = FormsSpin(g, i18n.Tr("Rows"), 1.0, 200.0, 1.0, f64.From(rp.Rows()), 0, .None)
+                const cols = FormsSpin(g, i18n.Tr("Columns"), 1.0, 200.0, 1.0, f64.From(rp.Cols()), 0, .None)
+                const hs = FormsSpin(g, i18n.Tr("Horizontal Spacing"), -10000.0, 10000.0, 1.0, rp.Hspace(), 1, .None)
+                const vs = FormsSpin(g, i18n.Tr("Vertical Spacing"), -10000.0, 10000.0, 1.0, rp.Vspace(), 1, .None)
+                const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+                items.Add(rows)
+                items.Add(cols)
+                items.Add(hs)
+                items.Add(vs)
+                spins = items.Clone()
+                for s in spins.Items() {
+                    const owner = self.Clone()
+                    const rp2 = rp.Clone()
+                    discard s.OnValueChanged(fn() void capture($owner, $rp2, rows, cols, hs, vs) {
+                        if owner.Building() return
+                        owner.Doc().Begin(i18n.Tr("Repeat Options"))
+                        rp2.SetRows(values.IntOfF64(rows.GetValue()))
+                        rp2.SetCols(values.IntOfF64(cols.GetValue()))
+                        rp2.SetHspace(hs.GetValue())
+                        rp2.SetVspace(vs.GetValue())
+                        owner.Doc().Commit()
+                    })
+                }
+            } else {
+                const axis = FormsSpin(g, i18n.Tr("Axis Angle"), -360.0, 360.0, 1.0, rp.AxisAngle(), 0, .None)
+                const off = FormsSpin(g, i18n.Tr("Axis Distance"), -10000.0, 10000.0, 1.0, rp.AxisOffset(), 1, .None)
+                const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+                items.Add(axis)
+                items.Add(off)
+                spins = items.Clone()
+                for s in spins.Items() {
+                    const owner = self.Clone()
+                    const rp2 = rp.Clone()
+                    discard s.OnValueChanged(fn() void capture($owner, $rp2, axis, off) {
+                        if owner.Building() return
+                        owner.Doc().Begin(i18n.Tr("Repeat Options"))
+                        rp2.SetAxisAngle(axis.GetValue())
+                        rp2.SetAxisOffset(off.GetValue())
+                        owner.Doc().Commit()
+                    })
+                }
+            }
+        }
+        const owner = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Expand"), NewDone(fn() void capture($owner) {
+            CommandsExpand(owner.Canvas())
+        }))
+        const owner2 = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Release"), NewDone(fn() void capture($owner2) {
+            CommandsReleaseGroupLike(owner2.Canvas())
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildEnvelope(self, ev EnvelopeNode) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Envelope"))
+        if ev.Mode() == "warp" {
+            const labels = cells.TextsOf([i18n.Tr("Arc"), i18n.Tr("Arc Lower"), i18n.Tr("Arc Upper"), i18n.Tr("Arch"), i18n.Tr("Bulge"), i18n.Tr("Shell Lower"), i18n.Tr("Shell Upper"), i18n.Tr("Flag"), i18n.Tr("Wave"), i18n.Tr("Fish"), i18n.Tr("Rise"), i18n.Tr("Fisheye"), i18n.Tr("Inflate"), i18n.Tr("Squeeze"), i18n.Tr("Twist")])
+            const style = FormsChoice(g, i18n.Tr("Style"), labels, shapes.WarpStyleFromId(ev.Style()).Value())
+            const bend = FormsSpin(g, i18n.Tr("Bend"), -100.0, 100.0, 1.0, ev.Bend() * 100.0, 0, .Some(i18n.Tr("percent")))
+            const hd = FormsSpin(g, i18n.Tr("Horizontal Distortion"), -100.0, 100.0, 1.0, ev.Hdist() * 100.0, 0, .Some(i18n.Tr("percent")))
+            const vd = FormsSpin(g, i18n.Tr("Vertical Distortion"), -100.0, 100.0, 1.0, ev.Vdist() * 100.0, 0, .Some(i18n.Tr("percent")))
+            const vertical = FormsToggle(g, i18n.Tr("Vertical"), ev.Vertical(), .None)
+            const owner = self.Clone()
+            const ev2 = ev.Clone()
+            discard style.OnSelected(fn(chosen u32) void capture($owner, $ev2, style, bend, hd, vd, vertical) {
+                owner.EditWarp(ev2, style, bend, hd, vd, vertical)
+            })
+            const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+            items.Add(bend)
+            items.Add(hd)
+            items.Add(vd)
+            for s in items.Items() {
+                const owner2 = self.Clone()
+                const ev3 = ev.Clone()
+                discard s.OnValueChanged(fn() void capture($owner2, $ev3, style, bend, hd, vd, vertical) {
+                    owner2.EditWarp(ev3, style, bend, hd, vd, vertical)
+                })
+            }
+            const owner2 = self.Clone()
+            const ev3 = ev.Clone()
+            discard vertical.OnNotify("active", fn() void capture($owner2, $ev3, style, bend, hd, vd, vertical) {
+                owner2.EditWarp(ev3, style, bend, hd, vd, vertical)
+            })
+        } else {
+            g.AddRow(sinty.NewActionRow(i18n.Tr("Mesh Envelope") if ev.Mode() == "mesh" else i18n.Tr("Free Distort"), i18n.Tr("Drag the envelope points with the Direct Selection tool.")).AsWidget())
+        }
+        const owner = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Expand"), NewDone(fn() void capture($owner) {
+            CommandsExpand(owner.Canvas())
+        }))
+        const owner2 = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Release"), NewDone(fn() void capture($owner2) {
+            CommandsReleaseGroupLike(owner2.Canvas())
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn EditWarp(self, ev EnvelopeNode, style sinty.ChoiceButton, bend sit.SpinButton, hd sit.SpinButton, vd sit.SpinButton, vertical sit.Switch) void {
+        if self.Building() return
+        self.Doc().Begin(i18n.Tr("Warp Options"))
+        ev.SetStyle(shapes.WarpStyleIds().At(values.IntOfU32(style.Selected())))
+        ev.SetBend(bend.GetValue() / 100.0)
+        ev.SetHdist(hd.GetValue() / 100.0)
+        ev.SetVdist(vd.GetValue() / 100.0)
+        ev.SetVertical(vertical.GetActive())
+        self.Doc().Commit()
+    }
+
+    fn BuildChart(self, ch ChartNode) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Graph"))
+        const kinds = cells.TextsOf(["bar", "stacked", "line", "area", "pie", "scatter"])
+        var ki = 0
+        for i in range(0, kinds.Size(), 1) {
+            if kinds.At(i) == ch.Chart() {
+                ki = i
+            }
+        }
+        const typeValue = FormsChoice(g, i18n.Tr("Type"), cells.TextsOf([i18n.Tr("Column"), i18n.Tr("Stacked Column"), i18n.Tr("Line"), i18n.Tr("Area"), i18n.Tr("Pie"), i18n.Tr("Scatter")]), ki)
+        const owner = self.Clone()
+        const ch2 = ch.Clone()
+        const kinds2 = kinds.Clone()
+        discard typeValue.OnSelected(fn(chosen u32) void capture($owner, $ch2, $kinds2, typeValue) {
+            owner.Doc().Begin(i18n.Tr("Graph Type"))
+            ch2.SetChart(kinds2.At(values.IntOfU32(typeValue.Selected())))
+            owner.Doc().Commit()
+        })
+        const legend = FormsToggle(g, i18n.Tr("Legend"), ch.Legend(), .None)
+        const owner2 = self.Clone()
+        const ch3 = ch.Clone()
+        discard legend.OnNotify("active", fn() void capture($owner2, $ch3, legend) {
+            owner2.Doc().Begin(i18n.Tr("Graph Legend"))
+            ch3.SetLegend(legend.GetActive())
+            owner2.Doc().Commit()
+        })
+        const owner3 = self.Clone()
+        const ch4 = ch.Clone()
+        discard FormsAction(g, i18n.Tr("Data"), .None, i18n.Tr("Edit…"), NewDone(fn() void capture($owner3, $ch4) {
+            DialogsChartData(owner3.Win(), ch4)
+        }))
+        const owner4 = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Expand"), NewDone(fn() void capture($owner4) {
+            CommandsExpand(owner4.Canvas())
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn Build3d(self, s3 Shape3DNode) void {
+        const g = sinty.NewPreferencesGroup(s3.KindLabel())
+        const depth = FormsSpin(g, i18n.Tr("Angle") if s3.Mode() == "revolve" else i18n.Tr("Depth"), 0.0, 5000.0, 1.0, s3.RevolveAngle() if s3.Mode() == "revolve" else s3.Depth(), 0, .None)
+        const rx = FormsSpin(g, i18n.Tr("Rotate X"), -180.0, 180.0, 1.0, s3.Rx(), 0, .None)
+        const ry = FormsSpin(g, i18n.Tr("Rotate Y"), -180.0, 180.0, 1.0, s3.Ry(), 0, .None)
+        const rz = FormsSpin(g, i18n.Tr("Rotate Z"), -180.0, 180.0, 1.0, s3.Rz(), 0, .None)
+        const persp = FormsSpin(g, i18n.Tr("Perspective"), 0.0, 160.0, 1.0, s3.Perspective(), 0, .None)
+        const light = FormsSpin(g, i18n.Tr("Light Intensity"), 0.0, 100.0, 1.0, s3.Light() * 100.0, 0, .None)
+        const items = cells.NewList<sit.SpinButton>(fn(value sit.SpinButton) sit.SpinButton { value }, fn(left sit.SpinButton, right sit.SpinButton) bool { false })
+        items.Add(depth)
+        items.Add(rx)
+        items.Add(ry)
+        items.Add(rz)
+        items.Add(persp)
+        items.Add(light)
+        for s in items.Items() {
+            const owner = self.Clone()
+            const s32 = s3.Clone()
+            discard s.OnValueChanged(fn() void capture($owner, $s32, depth, rx, ry, rz, persp, light) {
+                if owner.Building() return
+                owner.Doc().Begin(i18n.Tr("3D Options"))
+                if s32.Mode() == "revolve" {
+                    s32.SetRevolveAngle(depth.GetValue())
+                } else {
+                    s32.SetDepth(depth.GetValue())
+                }
+                s32.SetRx(rx.GetValue())
+                s32.SetRy(ry.GetValue())
+                s32.SetRz(rz.GetValue())
+                s32.SetPerspective(persp.GetValue())
+                s32.SetLight(light.GetValue() / 100.0)
+                owner.Doc().Commit()
+            })
+        }
+        const owner = self.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Expand"), NewDone(fn() void capture($owner) {
+            CommandsExpand(owner.Canvas())
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildImage(self, im ImageNode) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Image"))
+        const stateValue = (i18n.Tr("Linked") if values.FileExists(im.Link()) else i18n.Tr("Missing link")) if im.Link() != "" else i18n.Tr("Embedded")
+        g.AddRow(sinty.NewActionRow(stateValue, im.Link() if im.Link() != "" else format.I32(im.PixelWidth()) + " x " + format.I32(im.PixelHeight()) + " px").AsWidget())
+        if im.Link() != "" {
+            const im2 = im.Clone()
+            const owner = self.Clone()
+            discard FormsAction(g, i18n.Tr("Reload Linked File"), .None, i18n.Tr("Update"), NewDone(fn() void capture($im2, $owner) {
+                RendererForgetImage("link:" + im2.Link())
+                owner.Doc().NotifyChanged()
+            }))
+            const owner2 = self.Clone()
+            const im3 = im.Clone()
+            discard FormsAction(g, i18n.Tr("Link to Another File"), .None, i18n.Tr("Relink…"), NewDone(fn() void capture($owner2, $im3) {
+                DialogsRelink(owner2.Win(), im3)
+            }))
+            const owner3 = self.Clone()
+            discard FormsAction(g, i18n.Tr("Store in the Document"), .None, i18n.Tr("Embed"), NewDone(fn() void capture($owner3) {
+                CommandsEmbedImages(owner3.Canvas(), true)
+            }))
+        }
+        const owner = self.Clone()
+        const im2 = im.Clone()
+        discard FormsHeaderButton(g, i18n.Tr("Trace…"), NewDone(fn() void capture($owner, $im2) {
+            DialogsImageTrace(owner.Win(), im2)
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildSymbol(self, sy SymbolNode) void {
+        const def = self.Doc().FindSymbol(sy.Symbol())
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Symbol"))
+        const info = sinty.NewActionRow(def.Name() if !def.IsNull() else i18n.Tr("Missing Symbol"), cells.OrEmpty(.Some(i18n.Tr("Dynamic symbol: colors can be changed per instance")) if !def.IsNull() && def.IsDynamic() else .None))
+        const owner = self.Clone()
+        info.AddSuffix(FormsPill(i18n.Tr("Break Link"), NewDone(fn() void capture($owner) {
+            CommandsBreakSymbolLink(owner.Canvas())
+        })))
+        g.AddRow(info.AsWidget())
+        if !def.IsNull() {
+            const owner2 = self.Clone()
+            const def2 = def.Clone()
+            discard FormsHeaderButton(g, i18n.Tr("Edit…"), NewDone(fn() void capture($owner2, $def2) {
+                owner2.Win().Libraries().EditSymbol(def2)
+            }))
+        }
+        if !def.IsNull() && def.IsDynamic() {
+            for c in def.Art().Children().Items() {
+                const f = c.FirstFill()
+                if f.IsNull() || f.Paint().Kind() != PaintKind.Solid continue
+                const cid = c.IdValue()
+                const ink = InkHex(cells.OrEmpty(sy.Overrides().Get(cid))) if sy.Overrides().Has(cid) else f.Paint().Color()
+                const picker = FormsColor(g, c.DisplayName(), ink)
+                const owner2 = self.Clone()
+                const sy2 = sy.Clone()
+                const cid2 = strings.Copy(cid)
+                discard picker.OnColorChanged(fn(rgba sinty.Color) void capture($owner2, $sy2, $cid2) {
+                    owner2.Doc().Begin(i18n.Tr("Symbol Instance Color"))
+                    sy2.Overrides().Set(strings.Copy(cid2), FormsInkOf(rgba).ToHex())
+                    owner2.Doc().Commit()
+                })
+            }
+        }
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildMesh(self, me MeshNode) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Gradient Mesh"))
+        const mt = values.ValueOr<Tool>(self.Canvas().Tools().Get("mesh"), NoTool()).AsMeshTool()
+        const v = mt.SelectedVertex() if !mt.IsNull() else NoMeshVertex()
+        if !v.IsNull() {
+            const picker = FormsColor(g, i18n.Tr("Point Color"), v.Color())
+            const owner = self.Clone()
+            const v2 = v.Clone()
+            discard picker.OnColorChanged(fn(rgba sinty.Color) void capture($owner, $v2) {
+                owner.Doc().Begin(i18n.Tr("Mesh Color"))
+                v2.SetColor(FormsInkOf(rgba))
+                owner.Doc().Commit()
+            })
+            const op = FormsSpin(g, i18n.Tr("Point Opacity"), 0.0, 100.0, 1.0, v.Opacity() * 100.0, 0, .None)
+            const owner2 = self.Clone()
+            const v3 = v.Clone()
+            discard op.OnValueChanged(fn() void capture($owner2, $v3, op) {
+                owner2.Doc().Begin(i18n.Tr("Mesh Opacity"))
+                v3.SetOpacity(op.GetValue() / 100.0)
+                owner2.Doc().Commit()
+            })
+        } else {
+            g.AddRow(sinty.NewActionRow(i18n.Fill2(i18n.Tr("%d x %d patches"), format.I32(me.Rows()), format.I32(me.Cols())), i18n.Tr("Click inside with the Mesh tool to add lines; click a point to color it.")).AsWidget())
+        }
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildPaint(self) void {
+        const n = self.Canvas().Selection().At(0)
+        const fillLayer = n.FirstFill()
+        const strokeLayer = n.FirstStroke()
+        const fill = NewPaintEditor(self.Win(), fillLayer.Paint() if !fillLayer.IsNull() else NewPaint(), false, .None)
+        const owner = self.Clone()
+        discard fill.OnChanged(fn(p Paint) void capture($owner) {
+            if owner.Building() return
+            CommandsApplyPaint(owner.Canvas(), p, false)
+            owner.Win().FillStroke().base().QueueDraw()
+        })
+        self.base().Append(fill.base().AsWidget())
+        const stroke = NewPaintEditor(self.Win(), strokeLayer.Paint() if !strokeLayer.IsNull() else NewPaint(), true, .None)
+        const owner2 = self.Clone()
+        discard stroke.OnChanged(fn(p Paint) void capture($owner2) {
+            if owner2.Building() return
+            CommandsApplyPaint(owner2.Canvas(), p, true)
+            owner2.Win().FillStroke().base().QueueDraw()
+        })
+        self.base().Append(stroke.base().AsWidget())
+        if self.FocusStroke() {
+            const owner3 = self.Clone()
+            const stroke2 = stroke.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner3, $stroke2) {
+                owner3.FocusGroup(stroke2.base().AsWidget())
+                return false
+            })
+        } else {
+            if self.FocusPaintRequested() {
+                const owner3 = self.Clone()
+                const fill2 = fill.Clone()
+                discard sit.AddIdle(200, fn() bool capture($owner3, $fill2) {
+                    owner3.FocusGroup(fill2.base().AsWidget())
+                    return false
+                })
+            }
+        }
+        self.SetFocusPaintRequested(false)
+        const s = sinty.NewPreferencesGroup(i18n.Tr("Stroke Options"))
+        const found = strokeLayer.Clone()
+        const sl = found.Clone() if !found.IsNull() else NewPaintLayerLine(NewPaint(), 1.0)
+        const width = FormsSpin(s, i18n.Tr("Weight"), 0.0, 1000.0, 0.25, sl.Width(), 2, .Some(UnitsLabel("px")))
+        const owner3 = self.Clone()
+        discard width.OnValueChanged(fn() void capture($owner3, width) {
+            owner3.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(width) {
+                l.SetWidth(width.GetValue())
+            }))
+        })
+        const cap = FormsChoice(s, i18n.Tr("Cap"), cells.TextsOf([i18n.Tr("Butt"), i18n.Tr("Round"), i18n.Tr("Projecting")]), sl.Cap().Value())
+        const owner4 = self.Clone()
+        discard cap.OnSelected(fn(chosen u32) void capture($owner4, cap) {
+            owner4.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(cap) {
+                l.SetCap(shapes.CapKindOf(values.IntOfU32(cap.Selected())))
+            }))
+        })
+        const join = FormsChoice(s, i18n.Tr("Corner"), cells.TextsOf([i18n.Tr("Miter"), i18n.Tr("Round"), i18n.Tr("Bevel")]), sl.Join().Value())
+        const owner5 = self.Clone()
+        discard join.OnSelected(fn(chosen u32) void capture($owner5, join) {
+            owner5.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(join) {
+                l.SetJoin(shapes.JoinKindOf(values.IntOfU32(join.Selected())))
+            }))
+        })
+        const miter = FormsSpin(s, i18n.Tr("Miter Limit"), 1.0, 500.0, 1.0, sl.Miter(), 0, .None)
+        const owner6 = self.Clone()
+        discard miter.OnValueChanged(fn() void capture($owner6, miter) {
+            owner6.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(miter) {
+                l.SetMiter(miter.GetValue())
+            }))
+        })
+        const align = FormsChoice(s, i18n.Tr("Align Stroke"), cells.TextsOf([i18n.Tr("Center"), i18n.Tr("Inside"), i18n.Tr("Outside")]), sl.Align().Value())
+        const owner7 = self.Clone()
+        discard align.OnSelected(fn(chosen u32) void capture($owner7, align) {
+            owner7.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(align) {
+                l.SetAlign(shapes.StrokeAlignOf(values.IntOfU32(align.Selected())))
+            }))
+        })
+        var dashText = ""
+        for d in sl.Dashes().Items() {
+            dashText += ("" if dashText == "" else " ") + UnitsFormat(d)
+        }
+        const dash = FormsEntry(s, i18n.Tr("Dashes"), dashText)
+        dash.SetPlaceholderText(i18n.Tr("for example 12 6"))
+        const owner8 = self.Clone()
+        discard dash.OnActivate(fn() void capture($owner8, dash) {
+            owner8.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(dash) {
+                var v = cells.Reals()
+                for part in cells.Split(values.Replaced(dash.GetText(), ",", " "), " ", 0).Items() {
+                    if cells.Strip(part) != "" {
+                        v.Add(values.ParseReal(part))
+                    }
+                }
+                l.SetDashes(v.Copy())
+            }))
+        })
+        const arrows = ArrowsIds()
+        var sa = 0
+        var ea = 0
+        for i in range(0, arrows.Size(), 1) {
+            if arrows.At(i) == sl.ArrowStart() {
+                sa = i
+            }
+            if arrows.At(i) == sl.ArrowEnd() {
+                ea = i
+            }
+        }
+        const start = FormsChoice(s, i18n.Tr("Start Arrowhead"), ArrowsLabels(), sa)
+        const owner9 = self.Clone()
+        const arrows2 = arrows.Clone()
+        discard start.OnSelected(fn(chosen u32) void capture($owner9, $arrows2, start) {
+            const arrows2 = arrows2.Clone()
+            owner9.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture($arrows2, start) {
+                l.SetArrowStart(arrows2.At(values.IntOfU32(start.Selected())))
+            }))
+        })
+        const end = FormsChoice(s, i18n.Tr("End Arrowhead"), ArrowsLabels(), ea)
+        const owner10 = self.Clone()
+        const arrows3 = arrows.Clone()
+        discard end.OnSelected(fn(chosen u32) void capture($owner10, $arrows3, end) {
+            const arrows3 = arrows3.Clone()
+            owner10.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture($arrows3, end) {
+                l.SetArrowEnd(arrows3.At(values.IntOfU32(end.Selected())))
+            }))
+        })
+        const profiles = cells.TextsOf([i18n.Tr("Uniform"), i18n.Tr("Taper Both Ends"), i18n.Tr("Taper Start"), i18n.Tr("Taper End"), i18n.Tr("Bulge"), i18n.Tr("Custom")])
+        const pi = 0 if sl.Profile().Size() == 0 else 5
+        const profile = FormsChoice(s, i18n.Tr("Width Profile"), profiles, pi)
+        const owner11 = self.Clone()
+        discard profile.OnSelected(fn(chosen u32) void capture($owner11, profile) {
+            owner11.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(profile) {
+                l.Profile().Clear()
+                const subject = profile.Selected()
+                if subject == 1 {
+                    l.Profile().Add(shapes.NewWidthPoint(0.0, 0.05, 0.05))
+                    l.Profile().Add(shapes.NewWidthPoint(0.5, 1.0, 1.0))
+                    l.Profile().Add(shapes.NewWidthPoint(1.0, 0.05, 0.05))
+                }
+                if subject == 2 {
+                    l.Profile().Add(shapes.NewWidthPoint(0.0, 0.05, 0.05))
+                    l.Profile().Add(shapes.NewWidthPoint(1.0, 1.0, 1.0))
+                }
+                if subject == 3 {
+                    l.Profile().Add(shapes.NewWidthPoint(0.0, 1.0, 1.0))
+                    l.Profile().Add(shapes.NewWidthPoint(1.0, 0.05, 0.05))
+                }
+                if subject == 4 {
+                    l.Profile().Add(shapes.NewWidthPoint(0.0, 0.4, 0.4))
+                    l.Profile().Add(shapes.NewWidthPoint(0.5, 1.4, 1.4))
+                    l.Profile().Add(shapes.NewWidthPoint(1.0, 0.4, 0.4))
+                }
+            }))
+        })
+        var brushNames = cells.TextsOf([i18n.Tr("None")])
+        var bi = 0
+        for i in range(0, self.Doc().Brushes().Size(), 1) {
+            brushNames.Add(self.Doc().Brushes().At(i).Name())
+            if self.Doc().Brushes().At(i).IdValue() == sl.Brush() {
+                bi = i + 1
+            }
+        }
+        const brush = FormsChoice(s, i18n.Tr("Brush"), brushNames, bi)
+        const owner12 = self.Clone()
+        discard brush.OnSelected(fn(chosen u32) void capture($owner12, brush) {
+            const owner12 = owner12.Clone()
+            owner12.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(brush, $owner12) {
+                l.SetBrush("" if brush.Selected() == 0 else owner12.Doc().Brushes().At(values.IntOfU32(brush.Selected()) - 1).IdValue())
+            }))
+        })
+        self.base().Append(s.AsWidget())
+    }
+
+    fn EditStroke(self, editValue StrokeEdit) void {
+        if self.Building() return
+        self.Doc().Begin(i18n.Tr("Stroke"))
+        for n in self.Canvas().Selection().Items() {
+            const l = n.EnsureStroke()
+            if !l.Paint().Visible() {
+                l.SetPaint(self.Canvas().Style().Stroke().Copy() if self.Canvas().Style().Stroke().Visible() else NewPaintHex("#000000"))
+            }
+            editValue.Call(l)
+        }
+        self.Doc().Commit()
+    }
+
+    fn BuildOpacity(self) void {
+        const n = self.Canvas().Selection().At(0)
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Transparency"))
+        const op = FormsSpin(g, i18n.Tr("Opacity"), 0.0, 100.0, 1.0, n.Opacity() * 100.0, 0, .Some(i18n.Tr("percent")))
+        const owner = self.Clone()
+        discard op.OnValueChanged(fn() void capture($owner, op) {
+            if owner.Building() return
+            owner.Doc().Begin(i18n.Tr("Opacity"))
+            for x in owner.Canvas().Selection().Items() {
+                x.SetOpacity(op.GetValue() / 100.0)
+            }
+            owner.Doc().Commit()
+        })
+        const blend = FormsChoice(g, i18n.Tr("Blending Mode"), BlendModeLabels(), n.Blend().Value())
+        const owner2 = self.Clone()
+        discard blend.OnSelected(fn(chosen u32) void capture($owner2, blend) {
+            if owner2.Building() return
+            owner2.Doc().Begin(i18n.Tr("Blending Mode"))
+            for x in owner2.Canvas().Selection().Items() {
+                x.SetBlend(BlendModeOf(values.IntOfU32(blend.Selected())))
+            }
+            owner2.Doc().Commit()
+        })
+        const iso = FormsToggle(g, i18n.Tr("Isolate Blending"), n.Isolate(), .None)
+        const owner3 = self.Clone()
+        discard iso.OnNotify("active", fn() void capture($owner3, iso) {
+            owner3.Doc().Begin(i18n.Tr("Isolate Blending"))
+            for x in owner3.Canvas().Selection().Items() {
+                x.SetIsolate(iso.GetActive())
+            }
+            owner3.Doc().Commit()
+        })
+        const ko = FormsToggle(g, i18n.Tr("Knockout Group"), n.Knockout(), .None)
+        const owner4 = self.Clone()
+        discard ko.OnNotify("active", fn() void capture($owner4, ko) {
+            owner4.Doc().Begin(i18n.Tr("Knockout Group"))
+            for x in owner4.Canvas().Selection().Items() {
+                x.SetKnockout(ko.GetActive())
+            }
+            owner4.Doc().Commit()
+        })
+        if self.Canvas().Selection().Size() >= 2 {
+            const owner5 = self.Clone()
+            discard FormsAction(g, i18n.Tr("Opacity Mask"), .Some(i18n.Tr("The top object masks the others.")), i18n.Tr("Make"), NewDone(fn() void capture($owner5) {
+                CommandsOpacityMask(owner5.Canvas(), true, true, false)
+            }))
+        }
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildAlign(self) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Align"))
+        const rel = FormsChoice(g, i18n.Tr("Align To"), cells.TextsOf([i18n.Tr("Selection"), i18n.Tr("Key Object"), i18n.Tr("Artboard")]), 1 if self.Relative() == "key" else (2 if self.Relative() == "artboard" else 0))
+        const owner = self.Clone()
+        discard rel.OnSelected(fn(chosen u32) void capture($owner, rel) {
+            owner.SetRelative("key" if rel.Selected() == 1 else ("artboard" if rel.Selected() == 2 else "selection"))
+        })
+        const hrow = sinty.NewActionRow(i18n.Tr("Horizontal"), "")
+        const owner2 = self.Clone()
+        hrow.AddSuffix(FormsFlatIcon("vector-align-left-symbolic", i18n.Tr("Align Left"), NewDone(fn() void capture($owner2) {
+            CommandsAlign(owner2.Canvas(), "left", owner2.Relative())
+        })))
+        const owner3 = self.Clone()
+        hrow.AddSuffix(FormsFlatIcon("vector-align-center-symbolic", i18n.Tr("Align Horizontal Centers"), NewDone(fn() void capture($owner3) {
+            CommandsAlign(owner3.Canvas(), "hcenter", owner3.Relative())
+        })))
+        const owner4 = self.Clone()
+        hrow.AddSuffix(FormsFlatIcon("vector-align-right-symbolic", i18n.Tr("Align Right"), NewDone(fn() void capture($owner4) {
+            CommandsAlign(owner4.Canvas(), "right", owner4.Relative())
+        })))
+        g.AddRow(hrow.AsWidget())
+        const vrow = sinty.NewActionRow(i18n.Tr("Vertical"), "")
+        const owner5 = self.Clone()
+        vrow.AddSuffix(FormsFlatIcon("vector-align-top-symbolic", i18n.Tr("Align Top"), NewDone(fn() void capture($owner5) {
+            CommandsAlign(owner5.Canvas(), "top", owner5.Relative())
+        })))
+        const owner6 = self.Clone()
+        vrow.AddSuffix(FormsFlatIcon("vector-align-middle-symbolic", i18n.Tr("Align Vertical Centers"), NewDone(fn() void capture($owner6) {
+            CommandsAlign(owner6.Canvas(), "vcenter", owner6.Relative())
+        })))
+        const owner7 = self.Clone()
+        vrow.AddSuffix(FormsFlatIcon("vector-align-bottom-symbolic", i18n.Tr("Align Bottom"), NewDone(fn() void capture($owner7) {
+            CommandsAlign(owner7.Canvas(), "bottom", owner7.Relative())
+        })))
+        g.AddRow(vrow.AsWidget())
+        const drow = sinty.NewActionRow(i18n.Tr("Distribute Centers"), "")
+        const owner8 = self.Clone()
+        drow.AddSuffix(FormsFlatIcon("vector-distribute-h-symbolic", i18n.Tr("Distribute Horizontally"), NewDone(fn() void capture($owner8) {
+            CommandsDistribute(owner8.Canvas(), "h", values.Gap())
+        })))
+        const owner9 = self.Clone()
+        drow.AddSuffix(FormsFlatIcon("vector-distribute-v-symbolic", i18n.Tr("Distribute Vertically"), NewDone(fn() void capture($owner9) {
+            CommandsDistribute(owner9.Canvas(), "v", values.Gap())
+        })))
+        g.AddRow(drow.AsWidget())
+        const gap = FormsSpin(g, i18n.Tr("Spacing"), -10000.0, 10000.0, 1.0, 10.0, 1, .None)
+        const srow = sinty.NewActionRow(i18n.Tr("Distribute Spacing"), "")
+        const owner10 = self.Clone()
+        srow.AddSuffix(FormsFlatIcon("vector-distribute-h-symbolic", i18n.Tr("Space Horizontally"), NewDone(fn() void capture($owner10, gap) {
+            CommandsDistribute(owner10.Canvas(), "hspace", gap.GetValue())
+        })))
+        const owner11 = self.Clone()
+        srow.AddSuffix(FormsFlatIcon("vector-distribute-v-symbolic", i18n.Tr("Space Vertically"), NewDone(fn() void capture($owner11, gap) {
+            CommandsDistribute(owner11.Canvas(), "vspace", gap.GetValue())
+        })))
+        g.AddRow(srow.AsWidget())
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildPathfinder(self) void {
+        if self.Canvas().Selection().Size() < 1 return
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Pathfinder"))
+        const modes = cells.TextsOf([i18n.Tr("Unite"), i18n.Tr("Minus Front"), i18n.Tr("Intersect"), i18n.Tr("Exclude")])
+        const items = cells.NewList<shapes.PathfinderOp>(fn(value shapes.PathfinderOp) shapes.PathfinderOp { value }, fn(left shapes.PathfinderOp, right shapes.PathfinderOp) bool { left == right })
+        items.Add(shapes.PathfinderOp.Union)
+        items.Add(shapes.PathfinderOp.Subtract)
+        items.Add(shapes.PathfinderOp.Intersect)
+        items.Add(shapes.PathfinderOp.Exclude)
+        const modeOps = items.Clone()
+        const modes2 = modes.Clone()
+        const modeOps2 = modeOps.Clone()
+        const owner = self.Clone()
+        discard FormsMenuRow(g, i18n.Tr("Shape Modes"), .None, i18n.Tr("Apply"), NewMenuFill(fn(m sinty.ContextMenu) void capture($modes2, $modeOps2, $owner) {
+            for i in range(0, modes2.Size(), 1) {
+                const op = modeOps2.At(i)
+                const owner = owner.Clone()
+                m.AddItem(modes2.At(i), "", fn() void capture($owner, op) {
+                    CommandsPathfinder(owner.Canvas(), op)
+                })
+            }
+        }))
+        const finders = cells.TextsOf([i18n.Tr("Divide"), i18n.Tr("Trim"), i18n.Tr("Merge"), i18n.Tr("Crop"), i18n.Tr("Outline"), i18n.Tr("Minus Back")])
+        const items2 = cells.NewList<shapes.PathfinderOp>(fn(value shapes.PathfinderOp) shapes.PathfinderOp { value }, fn(left shapes.PathfinderOp, right shapes.PathfinderOp) bool { left == right })
+        items2.Add(shapes.PathfinderOp.Divide)
+        items2.Add(shapes.PathfinderOp.Trim)
+        items2.Add(shapes.PathfinderOp.Merge)
+        items2.Add(shapes.PathfinderOp.Crop)
+        items2.Add(shapes.PathfinderOp.Outline)
+        items2.Add(shapes.PathfinderOp.MinusBack)
+        const finderOps = items2.Clone()
+        const finders2 = finders.Clone()
+        const finderOps2 = finderOps.Clone()
+        const owner2 = self.Clone()
+        discard FormsMenuRow(g, i18n.Tr("Pathfinders"), .None, i18n.Tr("Apply"), NewMenuFill(fn(m sinty.ContextMenu) void capture($finders2, $finderOps2, $owner2) {
+            for i in range(0, finders2.Size(), 1) {
+                const op = finderOps2.At(i)
+                const owner2 = owner2.Clone()
+                m.AddItem(finders2.At(i), "", fn() void capture($owner2, op) {
+                    CommandsPathfinder(owner2.Canvas(), op)
+                })
+            }
+        }))
+        self.base().Append(g.AsWidget())
+    }
+
+    fn BuildQuick(self) void {
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Object"))
+        const objects = values.GridOf<String>(cells.TextsOf([i18n.Tr("Group"), "group", i18n.Tr("Ungroup"), "ungroup", i18n.Tr("Make Clipping Mask"), "clip-make", i18n.Tr("Make Compound Path"), "compound-make", i18n.Tr("Make Blend"), "blend-make", i18n.Tr("Make Live Paint"), "live-paint-make", i18n.Tr("New Symbol"), "symbol-new"]), 2)
+        const paths = values.GridOf<String>(cells.TextsOf([i18n.Tr("Offset Path…"), "path-offset", i18n.Tr("Outline Stroke"), "path-outline-stroke", i18n.Tr("Simplify…"), "path-simplify", i18n.Tr("Expand Appearance"), "expand-appearance", i18n.Tr("Create Outlines"), "text-outlines"]), 2)
+        const objects2 = objects.Clone()
+        const owner = self.Clone()
+        discard FormsMenuRow(g, i18n.Tr("Combine"), .None, i18n.Tr("Choose"), NewMenuFill(fn(m sinty.ContextMenu) void capture($objects2, $owner) {
+            var i = 0
+            while i < objects2.Rows() {
+                const actionValue = objects2.At(i, 1)
+                const owner = owner.Clone()
+                const actionValue2 = strings.Copy(actionValue)
+                m.AddItem(objects2.At(i, 0), "", fn() void capture($owner, $actionValue2) {
+                    owner.Win().ActivateNamed(actionValue2, appcore.NoVariant())
+                })
+                i += 1
+            }
+        }))
+        const paths2 = paths.Clone()
+        const owner2 = self.Clone()
+        discard FormsMenuRow(g, i18n.Tr("Convert"), .None, i18n.Tr("Choose"), NewMenuFill(fn(m sinty.ContextMenu) void capture($paths2, $owner2) {
+            var i = 0
+            while i < paths2.Rows() {
+                const actionValue = paths2.At(i, 1)
+                const owner2 = owner2.Clone()
+                const actionValue2 = strings.Copy(actionValue)
+                m.AddItem(paths2.At(i, 0), "", fn() void capture($owner2, $actionValue2) {
+                    owner2.Win().ActivateNamed(actionValue2, appcore.NoVariant())
+                })
+                i += 1
+            }
+        }))
+        self.base().Append(g.AsWidget())
+    }
+}
+
+fn NoPropertiesPanel() PropertiesPanel { PropertiesPanel { native = .None cell = cells.NullCell<propertiesPanelData>() } }
+
+fn propertiesPanelFields() propertiesPanelData {
+
+    propertiesPanelData {
+        win = NoVectorWindow().Weak()
+        building = false
+        focusStroke = false
+        focusPaintRequested = false
+        relative = "selection"
+    }
+}
+
+fn freshPropertiesPanel() PropertiesPanel {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    PropertiesPanel { native = .Some(base) cell = cells.NewCell(propertiesPanelFields()) }
+}
+
+fn NewPropertiesPanel(win VectorWindow) PropertiesPanel {
+    const made = freshPropertiesPanel()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(12)
+    made.SetWin(win.Clone())
+    made
+}
+
+fn PropertiesPanelFeatureOn(features String, tag String, defaultOn bool) bool {
+    for f in cells.Split(features, ",", 0).Items() {
+        const kv = cells.Split(cells.Strip(f), "=", 0)
+        if kv.At(0) == tag return kv.Size() < 2 || kv.At(1) != "0"
+    }
+    defaultOn
+}
+
+fn PropertiesPanelSetFeature(features String, tag String, on bool, defaultOn bool) String {
+    var outList = cells.Texts()
+    for f in cells.Split(features, ",", 0).Items() {
+        const t = cells.Strip(f)
+        if t == "" || cells.Split(t, "=", 0).At(0) == tag continue
+        outList.Add(strings.Copy(t))
+    }
+    if on != defaultOn {
+        outList.Add(tag + "=" + format.I32(1 if on else 0))
+    }
+    cells.Join(",", outList)
+}

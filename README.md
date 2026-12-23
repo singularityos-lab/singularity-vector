@@ -9,9 +9,10 @@ Vector for the [Singularity Desktop Environment](https://github.com/singularityo
 ## Requirements
 
 - [Meson](https://mesonbuild.com/) ≥ 1.0
-- [Vala](https://vala.dev/) compiler
-- GTK4, libgee-0.8, json-glib-1.0, libxml-2.0, zlib, lcms2, pangocairo, libpeas-2, libtiff-4
-- [libsingularity](https://github.com/singularityos-lab/libsingularity)
+- [Foundation](https://github.com/mirkobrombin/foundation) compiler
+- [SIT](https://github.com/singularityos-lab/sit)
+- [libsinty](https://github.com/singularityos-lab/libsinty)
+- lcms2 and libtiff-4
 
 ## Build & Install
 
@@ -21,9 +22,13 @@ meson compile -C build
 meson install -C build
 ```
 
+## Plugins
+
+Vector loads command and export plugins from `libdir/singularity-vector/plugins`. A plugin is a `.plugin` description and a shared library with the C functions declared in `vector_plugin.h`. `star-burst` is a complete example.
+
 ## Third-party code
 
-- The vector engine is built from [singularity-draw](https://github.com/singularityos-lab/singularity-draw), whose Visio VSD reader (`src/io/vsd.vala`) is derived from [libvisio](https://git.libreoffice.org/libvisio) and stays under the Mozilla Public License 2.0.
+- The vector engine is built from [singularity-draw](https://github.com/singularityos-lab/singularity-draw), whose Visio VSD reader (`draw/src/io_vsd.fn`) is derived from [libvisio](https://git.libreoffice.org/libvisio) and stays under the Mozilla Public License 2.0.
 
 ## License
 

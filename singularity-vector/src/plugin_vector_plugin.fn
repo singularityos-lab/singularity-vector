@@ -1,0 +1,115 @@
+package main
+
+import sinty.cells
+import sinty.values
+import std.text as strings
+
+/// What a plugin asks of the window it runs in.
+enum HostRequest {
+    DocumentJson
+    SetDocumentJson
+    SelectionIds
+    RunAction
+    SelectIds
+    Message
+}
+
+struct hostData {
+    reply fn(HostRequest, String) String
+}
+
+/// The window as a plugin sees it. Clones are the same host.
+struct Host implements cells.Handle<Host> {
+    cell cells.Cell<hostData>
+
+    fn Clone(self) Host { Host { cell = self.cell.Clone() } }
+
+    fn Same(self, other Host) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Ask(self, request HostRequest, value String) String {
+        self.cell.With(fn(data hostData) String capture(request, value) { askHost(data.reply, request, value) })
+    }
+}
+
+fn NoHost() Host { Host { cell = cells.NullCell<hostData>() } }
+
+/// Makes a host from the function that answers the requests of a plugin.
+fn NewHost($reply fn(HostRequest, String) String) Host { Host { cell = cells.NewCell<hostData>(hostData { reply = reply }) } }
+
+fn askHost(reply fn(HostRequest, String) String, request HostRequest, value String) String { reply(request, value) }
+
+@threadlocal
+var runningHost Host = NoHost()
+
+fn setRunningHost(host Host) void {
+    runningHost.Edit(fn(&value Host) void capture(host) { value = host.Clone() })
+}
+
+extern c fn hostCall(request i32, value String) void as vector_host_call {
+    const host = runningHost.With(fn(kept Host) Host { kept.Clone() })
+    const kinds [6]HostRequest = [.DocumentJson, .SetDocumentJson, .SelectionIds, .RunAction, .SelectIds, .Message]
+    const place = usize.From(request) else { return }
+    if place >= 6 return
+    const kind = kinds[place]
+    hostAnswer(host.Ask(kind, value))
+}
+
+/// A plugin that changes the document.
+struct Command {
+    handle u64
+
+    fn IdValue(self) String { pluginText(self.handle, 0) }
+
+    fn Title(self) String { pluginText(self.handle, 1) }
+
+    fn Run(self, host Host) Result<bool, values.Fault> {
+        setRunningHost(host)
+        var problem = ""
+        const done = pluginCommand(self.handle, &problem)
+        setRunningHost(NoHost())
+        if done == 0 return .Err(values.NewFault("VectorPlugin.FAILED", problem))
+        .Ok(true)
+    }
+}
+
+/// A plugin that saves the document in a format of its own.
+struct Exporter {
+    handle u64
+
+    fn IdValue(self) String { pluginText(self.handle, 2) }
+
+    fn Title(self) String { pluginText(self.handle, 3) }
+
+    fn Suffix(self) String { pluginText(self.handle, 4) }
+
+    /// Turns the document, given as JSON, into the bytes of the file.
+    fn Export(self, documentJson String) Result<values.Octets, values.Fault> {
+        var result = ""
+        var problem = ""
+        const done = pluginExporter(self.handle, documentJson, &result, &problem)
+        if done == 0 return .Err(values.NewFault("VectorPlugin.FAILED", problem))
+        .Ok(values.OctetsOfText(result))
+    }
+}
+
+fn pluginText(handle u64, which i32) String {
+    var result = ""
+    pluginDescribe(handle, which, &result)
+    strings.Copy(result)
+}
+
+/// Loads the library of a plugin; 0 when it cannot be used.
+fn loadPlugin(path String) u64 { pluginLoad(path) }
+
+fn pluginOffers(handle u64, kind i32) bool { pluginOffersKind(handle, kind) != 0 }
+
+extern c fn hostAnswer(value String) void as vector_host_answer
+extern c fn pluginLoad(path String) u64 as vector_plugin_load
+extern c fn pluginOffersKind(handle u64, kind i32) i32 as vector_plugin_offers
+extern c fn pluginDescribe(handle u64, which i32, &result String) void as vector_plugin_describe
+extern c fn pluginCommand(handle u64, &problem String) i32 as vector_plugin_command
+extern c fn pluginExporter(handle u64, document String, &result String, &problem String) i32 as vector_plugin_exporter

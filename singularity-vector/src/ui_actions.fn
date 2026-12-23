@@ -1,0 +1,947 @@
+package main
+
+import gvariant
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.drawing
+import sinty.fibers
+import sinty.i18n
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct handlerData {
+    run fn(VectorWindow) void
+}
+
+struct Handler implements cells.Handle<Handler> {
+    cell cells.Cell<handlerData>
+
+    fn Clone(self) Handler { Handler { cell = self.cell.Clone() } }
+
+    fn Same(self, other Handler) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Call(self, w VectorWindow) void { self.cell.With(fn(data handlerData) void capture(w) { runHandler(data.run, w) }) }
+}
+
+fn NoHandler() Handler { Handler { cell = cells.NullCell<handlerData>() } }
+
+fn NewHandler($run fn(VectorWindow) void) Handler { Handler { cell = cells.NewCell<handlerData>(handlerData { run = run }) } }
+
+fn runHandler(call fn(VectorWindow) void, w VectorWindow) void { call(w) }
+
+struct windowActionsData {
+    made bool
+}
+
+struct WindowActions implements cells.Handle<WindowActions> {
+    cell cells.Cell<windowActionsData>
+
+    fn Clone(self) WindowActions { WindowActions { cell = self.cell.Clone() } }
+
+    fn Same(self, other WindowActions) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+}
+
+fn NoWindowActions() WindowActions { WindowActions { cell = cells.NullCell<windowActionsData>() } }
+
+fn windowActionsFields() windowActionsData {
+
+    windowActionsData {
+        made = true
+    }
+}
+
+fn freshWindowActions() WindowActions {
+
+    WindowActions { cell = cells.NewCell(windowActionsFields()) }
+}
+
+fn NewWindowActions() WindowActions {
+    const made = freshWindowActions()
+    made
+}
+
+fn WindowActionsAdd(win VectorWindow, name String, h Handler, needsDoc bool) void {
+    const a = sit.NewSimpleAction(name, .None)
+    const win2 = win.Clone()
+    const name2 = strings.Copy(name)
+    const h2 = h.Clone()
+    const chosen = fn(parameter appcore.Variant) void capture(needsDoc, $win2, $name2, $h2) {
+        if needsDoc && win2.Doc().IsNull() return
+        win2.Recorder().Record(name2)
+        h2.Call(win2)
+        if !win2.Canvas().IsNull() {
+            discard win2.Canvas().base().GrabFocus()
+        }
+    }
+    discard a.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+    values.Must(win.base().Window.AsApplicationWindow()).AddAction(a)
+    win.Actions().Set(strings.Copy(name), a)
+}
+
+fn WindowActionsInstall(win VectorWindow) void {
+    WindowActionsAdd(win, "new-document", NewHandler(fn(w VectorWindow) void {
+        w.NewDocument()
+    }), false)
+    WindowActionsAdd(win, "open", NewHandler(fn(w VectorWindow) void {
+        w.ChooseOpen()
+    }), false)
+    WindowActionsAdd(win, "save", NewHandler(fn(w VectorWindow) void {
+        const w2 = w.Clone()
+        fibers.Start(fn() void capture($w2) {
+            discard w2.Save(false)
+        })
+    }), true)
+    WindowActionsAdd(win, "save-as", NewHandler(fn(w VectorWindow) void {
+        const w2 = w.Clone()
+        fibers.Start(fn() void capture($w2) {
+            discard w2.Save(true)
+        })
+    }), true)
+    WindowActionsAdd(win, "close-document", NewHandler(fn(w VectorWindow) void {
+        w.CloseDocument()
+    }), true)
+    WindowActionsAdd(win, "export-svg", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsSvg(w)
+    }), true)
+    WindowActionsAdd(win, "export-screens", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsScreens(w)
+    }), true)
+    WindowActionsAdd(win, "export-pdf", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsPdf(w)
+    }), true)
+    WindowActionsAdd(win, "export-image", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsRaster(w)
+    }), true)
+    WindowActionsAdd(win, "export-dxf", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsOther(w, "dxf")
+    }), true)
+    WindowActionsAdd(win, "export-eps", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsOther(w, "eps")
+    }), true)
+    WindowActionsAdd(win, "export-odg", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsOther(w, "odg")
+    }), true)
+    WindowActionsAdd(win, "print", NewHandler(fn(w VectorWindow) void {
+        ExportDialogsPrint(w)
+    }), true)
+    WindowActionsAdd(win, "place-image", NewHandler(fn(w VectorWindow) void {
+        WindowActionsPlaceImage(w, false)
+    }), true)
+    WindowActionsAdd(win, "place-linked-image", NewHandler(fn(w VectorWindow) void {
+        WindowActionsPlaceImage(w, true)
+    }), true)
+    WindowActionsAdd(win, "undo", NewHandler(fn(w VectorWindow) void {
+        if !w.TextEditor().IsNull() {
+            w.TextEditor().Finish()
+        }
+        discard w.Doc().Undo()
+    }), true)
+    WindowActionsAdd(win, "redo", NewHandler(fn(w VectorWindow) void {
+        discard w.Doc().Redo()
+    }), true)
+    WindowActionsAdd(win, "cut", NewHandler(fn(w VectorWindow) void {
+        CommandsCopy(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "copy", NewHandler(fn(w VectorWindow) void {
+        CommandsCopy(w.Canvas(), false)
+    }), true)
+    WindowActionsAdd(win, "paste", NewHandler(fn(w VectorWindow) void {
+        CommandsPaste(w.Canvas(), "center")
+    }), true)
+    WindowActionsAdd(win, "paste-front", NewHandler(fn(w VectorWindow) void {
+        CommandsPaste(w.Canvas(), "front")
+    }), true)
+    WindowActionsAdd(win, "paste-back", NewHandler(fn(w VectorWindow) void {
+        CommandsPaste(w.Canvas(), "back")
+    }), true)
+    WindowActionsAdd(win, "paste-in-place", NewHandler(fn(w VectorWindow) void {
+        CommandsPaste(w.Canvas(), "place")
+    }), true)
+    WindowActionsAdd(win, "duplicate", NewHandler(fn(w VectorWindow) void {
+        CommandsDuplicate(w.Canvas(), 10.0, 10.0)
+    }), true)
+    WindowActionsAdd(win, "delete", NewHandler(fn(w VectorWindow) void {
+        if w.Canvas().Tool().Key(sit.KeyDelete(), 0) return
+        CommandsDeleteSelection(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "select-all", NewHandler(fn(w VectorWindow) void {
+        CommandsSelectAll(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "deselect", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().ClearSelection()
+    }), true)
+    WindowActionsAdd(win, "select-inverse", NewHandler(fn(w VectorWindow) void {
+        CommandsSelectInverse(w.Canvas())
+    }), true)
+    const same = cells.TextsOf(["fill", "stroke", "width", "opacity", "blend", "style", "symbol", "kind"])
+    for s in same.Items() {
+        const what = strings.Copy(s)
+        const what2 = strings.Copy(what)
+        WindowActionsAdd(win, "select-same-" + what, NewHandler(fn(w VectorWindow) void capture($what2) {
+            CommandsSelectSame(w.Canvas(), what2)
+        }), true)
+    }
+    WindowActionsAdd(win, "group", NewHandler(fn(w VectorWindow) void {
+        CommandsGroup(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "ungroup", NewHandler(fn(w VectorWindow) void {
+        CommandsUngroup(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "lock", NewHandler(fn(w VectorWindow) void {
+        CommandsSetLocked(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "unlock-all", NewHandler(fn(w VectorWindow) void {
+        CommandsSetLocked(w.Canvas(), false)
+    }), true)
+    WindowActionsAdd(win, "hide", NewHandler(fn(w VectorWindow) void {
+        CommandsSetHidden(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "show-all", NewHandler(fn(w VectorWindow) void {
+        CommandsSetHidden(w.Canvas(), false)
+    }), true)
+    for how in cells.TextsOf(["front", "forward", "backward", "back"]).Items() {
+        const h = strings.Copy(how)
+        const h2 = strings.Copy(h)
+        WindowActionsAdd(win, "arrange-" + h, NewHandler(fn(w VectorWindow) void capture($h2) {
+            CommandsArrange(w.Canvas(), h2)
+        }), true)
+    }
+    for kind in cells.TextsOf(["move", "rotate", "scale", "reflect", "shear"]).Items() {
+        const k = strings.Copy(kind)
+        const k2 = strings.Copy(k)
+        WindowActionsAdd(win, "transform-" + k, NewHandler(fn(w VectorWindow) void capture($k2) {
+            DialogsTransform(w, k2)
+        }), true)
+    }
+    WindowActionsAdd(win, "transform-each", NewHandler(fn(w VectorWindow) void {
+        DialogsTransformEach(w)
+    }), true)
+    WindowActionsAdd(win, "transform-again", NewHandler(fn(w VectorWindow) void {
+        w.Recorder().RepeatLast()
+    }), true)
+    WindowActionsAdd(win, "flip-horizontal", NewHandler(fn(w VectorWindow) void {
+        CommandsFlip(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "flip-vertical", NewHandler(fn(w VectorWindow) void {
+        CommandsFlip(w.Canvas(), false)
+    }), true)
+    WindowActionsAdd(win, "rotate-90", NewHandler(fn(w VectorWindow) void {
+        CommandsRotate(w.Canvas(), 90.0)
+    }), true)
+    for how2 in cells.TextsOf(["left", "hcenter", "right", "top", "vcenter", "bottom"]).Items() {
+        const h = strings.Copy(how2)
+        const h2 = strings.Copy(h)
+        WindowActionsAdd(win, "align-" + h, NewHandler(fn(w VectorWindow) void capture($h2) {
+            CommandsAlign(w.Canvas(), h2, "selection")
+        }), true)
+    }
+    WindowActionsAdd(win, "distribute-h", NewHandler(fn(w VectorWindow) void {
+        CommandsDistribute(w.Canvas(), "h", values.Gap())
+    }), true)
+    WindowActionsAdd(win, "distribute-v", NewHandler(fn(w VectorWindow) void {
+        CommandsDistribute(w.Canvas(), "v", values.Gap())
+    }), true)
+    WindowActionsAdd(win, "expand", NewHandler(fn(w VectorWindow) void {
+        CommandsExpand(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "expand-appearance", NewHandler(fn(w VectorWindow) void {
+        CommandsExpandAppearance(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "path-join", NewHandler(fn(w VectorWindow) void {
+        CommandsJoinPaths(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "path-average", NewHandler(fn(w VectorWindow) void {
+        CommandsAveragePoints(w.Canvas(), true, true)
+    }), true)
+    WindowActionsAdd(win, "path-outline-stroke", NewHandler(fn(w VectorWindow) void {
+        CommandsOutlineStroke(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "path-offset", NewHandler(fn(w VectorWindow) void {
+        DialogsOffset(w)
+    }), true)
+    WindowActionsAdd(win, "path-simplify", NewHandler(fn(w VectorWindow) void {
+        DialogsSimplify(w)
+    }), true)
+    WindowActionsAdd(win, "path-add-anchors", NewHandler(fn(w VectorWindow) void {
+        CommandsAddAnchorPoints(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "path-reverse", NewHandler(fn(w VectorWindow) void {
+        CommandsReverseDirection(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "path-convert-anchor", NewHandler(fn(w VectorWindow) void {
+        w.Doc().Begin(i18n.Tr("Convert Anchor Point"))
+        const table = w.Canvas().Anchors()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            for a in entry.Keys().Items() {
+                PathEditConvertAnchor(key, a)
+            }
+        }
+        w.Doc().Commit()
+    }), true)
+    WindowActionsAdd(win, "fill-evenodd", NewHandler(fn(w VectorWindow) void {
+        CommandsEvenOdd(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "fill-nonzero", NewHandler(fn(w VectorWindow) void {
+        CommandsEvenOdd(w.Canvas(), false)
+    }), true)
+    WindowActionsAdd(win, "compound-make", NewHandler(fn(w VectorWindow) void {
+        CommandsCompound(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "compound-release", NewHandler(fn(w VectorWindow) void {
+        CommandsCompound(w.Canvas(), false)
+    }), true)
+    WindowActionsAdd(win, "clip-make", NewHandler(fn(w VectorWindow) void {
+        CommandsClippingMask(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "clip-release", NewHandler(fn(w VectorWindow) void {
+        CommandsClippingMask(w.Canvas(), false)
+    }), true)
+    WindowActionsAdd(win, "mask-make", NewHandler(fn(w VectorWindow) void {
+        CommandsOpacityMask(w.Canvas(), true, true, false)
+    }), true)
+    WindowActionsAdd(win, "mask-release", NewHandler(fn(w VectorWindow) void {
+        CommandsOpacityMask(w.Canvas(), false, true, false)
+    }), true)
+    WindowActionsAdd(win, "blend-make", NewHandler(fn(w VectorWindow) void {
+        discard CommandsMakeBlend(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "blend-release", NewHandler(fn(w VectorWindow) void {
+        CommandsReleaseGroupLike(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "blend-spine", NewHandler(fn(w VectorWindow) void {
+        CommandsReplaceSpine(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "envelope-warp", NewHandler(fn(w VectorWindow) void {
+        DialogsEnvelopeWarp(w)
+    }), true)
+    WindowActionsAdd(win, "envelope-mesh", NewHandler(fn(w VectorWindow) void {
+        DialogsEnvelopeMesh(w)
+    }), true)
+    WindowActionsAdd(win, "envelope-top", NewHandler(fn(w VectorWindow) void {
+        discard CommandsMakeEnvelope(w.Canvas(), "object", "arc", 0.5, 2, 2)
+    }), true)
+    WindowActionsAdd(win, "envelope-distort", NewHandler(fn(w VectorWindow) void {
+        discard CommandsMakeEnvelope(w.Canvas(), "distort", "arc", 0.5, 2, 2)
+        w.Canvas().ApplyTool("direct")
+    }), true)
+    WindowActionsAdd(win, "envelope-release", NewHandler(fn(w VectorWindow) void {
+        CommandsReleaseGroupLike(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "live-paint-make", NewHandler(fn(w VectorWindow) void {
+        discard CommandsMakeLivePaint(w.Canvas())
+        w.Canvas().ApplyTool("live-paint")
+    }), true)
+    WindowActionsAdd(win, "repeat-radial", NewHandler(fn(w VectorWindow) void {
+        CommandsMakeRepeat(w.Canvas(), "radial")
+    }), true)
+    WindowActionsAdd(win, "repeat-grid", NewHandler(fn(w VectorWindow) void {
+        CommandsMakeRepeat(w.Canvas(), "grid")
+    }), true)
+    WindowActionsAdd(win, "repeat-mirror", NewHandler(fn(w VectorWindow) void {
+        CommandsMakeRepeat(w.Canvas(), "mirror")
+    }), true)
+    WindowActionsAdd(win, "image-trace", NewHandler(fn(w VectorWindow) void {
+        for n in w.Canvas().Selection().Items() {
+            const im = n.AsImageNode()
+            if !im.IsNull() {
+                DialogsImageTrace(w, im)
+                return
+            }
+        }
+        w.Toast(i18n.Tr("Select an image to trace."))
+    }), true)
+    WindowActionsAdd(win, "image-embed", NewHandler(fn(w VectorWindow) void {
+        CommandsEmbedImages(w.Canvas(), true)
+    }), true)
+    WindowActionsAdd(win, "mesh-create", NewHandler(fn(w VectorWindow) void {
+        DialogsMeshCreate(w)
+    }), true)
+    WindowActionsAdd(win, "3d-extrude", NewHandler(fn(w VectorWindow) void {
+        CommandsMake3d(w.Canvas(), "extrude")
+    }), true)
+    WindowActionsAdd(win, "3d-revolve", NewHandler(fn(w VectorWindow) void {
+        CommandsMake3d(w.Canvas(), "revolve")
+    }), true)
+    WindowActionsAdd(win, "graph-create", NewHandler(fn(w VectorWindow) void {
+        DialogsGraphCreate(w)
+    }), true)
+    WindowActionsAdd(win, "symbol-new", NewHandler(fn(w VectorWindow) void {
+        discard CommandsNewSymbol(w.Canvas(), i18n.Fill1(i18n.Tr("Symbol %d"), format.I32(w.Doc().Symbols().Size() + 1)), true)
+    }), true)
+    WindowActionsAdd(win, "symbol-break", NewHandler(fn(w VectorWindow) void {
+        CommandsBreakSymbolLink(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "pattern-make", NewHandler(fn(w VectorWindow) void {
+        const p = CommandsNewPattern(w.Canvas(), i18n.Fill1(i18n.Tr("Pattern %d"), format.I32(w.Doc().Patterns().Size() + 1)), "grid")
+        if !p.IsNull() {
+            DialogsPatternOptions(w, p)
+        }
+    }), true)
+    WindowActionsAdd(win, "recolor", NewHandler(fn(w VectorWindow) void {
+        DialogsRecolor(w)
+    }), true)
+    WindowActionsAdd(win, "swap-fill-stroke", NewHandler(fn(w VectorWindow) void {
+        CommandsSwapFillStroke(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "fill-none", NewHandler(fn(w VectorWindow) void {
+        CommandsApplyPaint(w.Canvas(), NewPaint(), false)
+    }), true)
+    WindowActionsAdd(win, "stroke-none", NewHandler(fn(w VectorWindow) void {
+        CommandsApplyPaint(w.Canvas(), NewPaint(), true)
+    }), true)
+    WindowActionsAdd(win, "default-colors", NewHandler(fn(w VectorWindow) void {
+        CommandsApplyPaint(w.Canvas(), NewPaintHex("#ffffff"), false)
+        CommandsApplyPaint(w.Canvas(), NewPaintHex("#000000"), true)
+    }), true)
+    WindowActionsAdd(win, "text-outlines", NewHandler(fn(w VectorWindow) void {
+        CommandsTextOutlines(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "text-thread", NewHandler(fn(w VectorWindow) void {
+        CommandsThreadText(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "text-unthread", NewHandler(fn(w VectorWindow) void {
+        CommandsUnthreadText(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "artboard-new", NewHandler(fn(w VectorWindow) void {
+        const d = w.Doc()
+        const cur = d.CurrentArtboard()
+        d.Begin(i18n.Tr("New Artboard"))
+        var x = 0.0
+        for a in d.Artboards().Items() {
+            x = numeric.Max(x, a.X() + a.W())
+        }
+        const a2 = NewArtboard(i18n.Fill1(i18n.Tr("Artboard %d"), format.I32(d.Artboards().Size() + 1)), x + 60.0, cur.Y() if !cur.IsNull() else 0.0, cur.W() if !cur.IsNull() else 800.0, cur.H() if !cur.IsNull() else 600.0)
+        d.AddArtboard(a2)
+        d.SetActiveArtboard(d.Artboards().Size() - 1)
+        d.Commit()
+        d.EmitStructureChanged()
+        w.Canvas().FitArtboard()
+    }), true)
+    WindowActionsAdd(win, "artboard-duplicate", NewHandler(fn(w VectorWindow) void {
+        const d = w.Doc()
+        const cur = d.CurrentArtboard()
+        if cur.IsNull() return
+        d.Begin(i18n.Tr("Duplicate Artboard"))
+        var x = 0.0
+        for a in d.Artboards().Items() {
+            x = numeric.Max(x, a.X() + a.W())
+        }
+        const copy = cur.Copy()
+        copy.SetIdValue("")
+        copy.SetName(i18n.Fill1(i18n.Tr("%s Copy"), cur.Name()))
+        copy.SetX(x + 60.0)
+        d.AddArtboard(copy)
+        const m = TransformsTranslate(copy.X() - cur.X(), copy.Y() - cur.Y())
+        const target = d.ActiveLayer()
+        for n in d.AllNodes().Items() {
+            if n.Parent().IsNull() || !n.Parent().IsLayer() || n.Hidden() continue
+            const b = n.GeometricBounds()
+            if b.W < 0.0 || !cur.Rect().Contains(b.Cx(), b.Cy()) continue
+            const c = n.Duplicate()
+            CommandsClearIds(c)
+            c.ApplyTransform(m, false)
+            n.Parent().Add(c, -1)
+        }
+        d.SetActiveArtboard(d.Artboards().Size() - 1)
+        d.EnsureIds()
+        d.Commit()
+        d.EmitStructureChanged()
+        w.Canvas().FitArtboard()
+    }), true)
+    WindowActionsAdd(win, "artboard-delete", NewHandler(fn(w VectorWindow) void {
+        const d = w.Doc()
+        if d.Artboards().Size() <= 1 return
+        d.Begin(i18n.Tr("Delete Artboard"))
+        discard d.Artboards().RemoveAt(numeric.ClampInt(d.ActiveArtboard(), 0, d.Artboards().Size() - 1))
+        d.SetActiveArtboard(0)
+        d.Commit()
+        d.EmitStructureChanged()
+    }), true)
+    WindowActionsAdd(win, "artboard-fit", NewHandler(fn(w VectorWindow) void {
+        CommandsArtboardFit(w.Canvas())
+    }), true)
+    WindowActionsAdd(win, "layer-new", NewHandler(fn(w VectorWindow) void {
+        const d = w.Doc()
+        d.Begin(i18n.Tr("New Layer"))
+        const l = d.NewLayer(i18n.Fill1(i18n.Tr("Layer %d"), format.I32(d.Layers().Size() + 1)))
+        d.Layers().Add(l.Clone())
+        d.SetActiveLayer(l.Clone())
+        d.Commit()
+        w.Layers().Rebuild()
+    }), true)
+    WindowActionsAdd(win, "layer-sublayer", NewHandler(fn(w VectorWindow) void {
+        const d = w.Doc()
+        if d.ActiveLayer().IsNull() return
+        d.Begin(i18n.Tr("New Sublayer"))
+        const l = d.NewLayer(i18n.Fill1(i18n.Tr("Sublayer %d"), format.I32(d.ActiveLayer().Children().Size() + 1)))
+        d.ActiveLayer().Add(l.base, -1)
+        d.SetActiveLayer(l.Clone())
+        d.EnsureIds()
+        d.Commit()
+        w.Layers().Rebuild()
+    }), true)
+    WindowActionsAdd(win, "layer-delete", NewHandler(fn(w VectorWindow) void {
+        const d = w.Doc()
+        const l = d.ActiveLayer()
+        if l.IsNull() return
+        if l.base.Parent().IsNull() && d.Layers().Size() <= 1 return
+        d.Begin(i18n.Tr("Delete Layer"))
+        if !l.base.Parent().IsNull() {
+            l.base.Parent().Remove(l.base)
+        } else {
+            discard d.Layers().Remove(l)
+        }
+        d.SetActiveLayer(d.Layers().At(d.Layers().Size() - 1) if d.Layers().Size() > 0 else NoGroupNode())
+        d.Commit()
+        w.Canvas().ClearSelection()
+        w.Layers().Rebuild()
+    }), true)
+    WindowActionsAdd(win, "zoom-in", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().ZoomAt(w.Canvas().ToDoc(f64.From(w.Canvas().base().GetWidth()) / 2.0, f64.From(w.Canvas().base().GetHeight()) / 2.0), 1.25)
+    }), true)
+    WindowActionsAdd(win, "zoom-out", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().ZoomAt(w.Canvas().ToDoc(f64.From(w.Canvas().base().GetWidth()) / 2.0, f64.From(w.Canvas().base().GetHeight()) / 2.0), 0.8)
+    }), true)
+    WindowActionsAdd(win, "zoom-fit", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().FitArtboard()
+    }), true)
+    WindowActionsAdd(win, "zoom-all", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().FitAll()
+    }), true)
+    WindowActionsAdd(win, "zoom-actual", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().ApplyZoom(1.0)
+    }), true)
+    WindowActionsAdd(win, "zoom-selection", NewHandler(fn(w VectorWindow) void {
+        const b = w.Canvas().SelectionBounds(true)
+        if b.W > 0.0 {
+            w.Canvas().FitRect(b, 48.0)
+        }
+    }), true)
+    WindowActionsAdd(win, "view-outline", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetOutlineMode(!w.Canvas().OutlineMode())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-proof", NewHandler(fn(w VectorWindow) void {
+        w.Doc().SetProof(!w.Doc().Proof())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-overprint", NewHandler(fn(w VectorWindow) void {
+        w.Doc().SetOverprintPreview(!w.Doc().OverprintPreview())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-grid", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetShowGrid(!w.Canvas().ShowGrid())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-snap-grid", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetSnapGrid(!w.Canvas().SnapGrid())
+    }), true)
+    WindowActionsAdd(win, "view-snap-pixel", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetSnapPixel(!w.Canvas().SnapPixel())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-smart-guides", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetSmartGuides(!w.Canvas().SmartGuides())
+    }), true)
+    WindowActionsAdd(win, "view-snap-points", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetSnapPoints(!w.Canvas().SnapPoints())
+    }), true)
+    WindowActionsAdd(win, "view-rulers", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetShowRulers(!w.Canvas().ShowRulers())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-edges", NewHandler(fn(w VectorWindow) void {
+        w.Canvas().SetShowEdges(!w.Canvas().ShowEdges())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-perspective", NewHandler(fn(w VectorWindow) void {
+        w.Doc().Perspective().SetVisible(!w.Doc().Perspective().Visible())
+        w.Canvas().base().QueueDraw()
+    }), true)
+    WindowActionsAdd(win, "view-perspective-1", NewHandler(fn(w VectorWindow) void {
+        WindowActionsPerspective(w, 1)
+    }), true)
+    WindowActionsAdd(win, "view-perspective-2", NewHandler(fn(w VectorWindow) void {
+        WindowActionsPerspective(w, 2)
+    }), true)
+    WindowActionsAdd(win, "view-perspective-3", NewHandler(fn(w VectorWindow) void {
+        WindowActionsPerspective(w, 3)
+    }), true)
+    WindowActionsAdd(win, "guides-clear", NewHandler(fn(w VectorWindow) void {
+        w.Doc().Begin(i18n.Tr("Clear Guides"))
+        w.Doc().Guides().Clear()
+        w.Doc().Commit()
+    }), true)
+    WindowActionsAdd(win, "guides-make", NewHandler(fn(w VectorWindow) void {
+        w.Doc().Begin(i18n.Tr("Make Guides"))
+        for n in w.Canvas().Selection().Items() {
+            const b = n.GeometricBounds()
+            w.Doc().Guides().Add(NewGuide(true, b.X))
+            w.Doc().Guides().Add(NewGuide(true, b.X + b.W))
+            w.Doc().Guides().Add(NewGuide(false, b.Y))
+            w.Doc().Guides().Add(NewGuide(false, b.Y + b.H))
+        }
+        w.Doc().Commit()
+    }), true)
+    WindowActionsAdd(win, "fullscreen", NewHandler(fn(w VectorWindow) void {
+        if w.base().Window.IsFullscreen() {
+            w.base().Window.Unfullscreen()
+        } else {
+            w.base().Window.Fullscreen()
+        }
+    }), true)
+    WindowActionsAdd(win, "toggle-layers", NewHandler(fn(w VectorWindow) void {
+        w.SetLayersVisible(!w.base().SidebarVisible())
+    }), true)
+    WindowActionsAdd(win, "toggle-inspector", NewHandler(fn(w VectorWindow) void {
+        w.SetInspectorVisible(!w.InspectorFrame().GetVisible())
+    }), true)
+    WindowActionsAdd(win, "panel-properties", NewHandler(fn(w VectorWindow) void {
+        w.ShowInspectorPage("properties")
+    }), true)
+    WindowActionsAdd(win, "panel-appearance", NewHandler(fn(w VectorWindow) void {
+        w.ShowInspectorPage("appearance")
+    }), true)
+    WindowActionsAdd(win, "panel-libraries", NewHandler(fn(w VectorWindow) void {
+        w.ShowInspectorPage("libraries")
+    }), true)
+    WindowActionsAdd(win, "document-setup", NewHandler(fn(w VectorWindow) void {
+        DialogsDocumentSetup(w)
+    }), true)
+    WindowActionsAdd(win, "history", NewHandler(fn(w VectorWindow) void {
+        const body = sit.NewBox(sit.Orientation.Vertical, 12)
+        const dlg = FormsForm(w.base().Window, i18n.Tr("History"), i18n.Tr("Close"), body, NewDone(fn() void {
+
+        }), 440)
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Undo Steps"))
+        const labels = w.Doc().HistoryLabels()
+        var i = labels.Size() - 1
+        while i >= 0 && i >= labels.Size() - 60 {
+            const steps = labels.Size() - i
+            const row = sinty.NewActionRow(labels.At(i), i18n.Fill1(i18n.TrN("Undo %d step", "Undo %d steps", steps), format.I32(steps)))
+            const w2 = w.Clone()
+            row.AddSuffix(FormsTextButton(i18n.Tr("Go Back"), NewDone(fn() void capture(steps, $w2, dlg) {
+                for k in range(0, steps, 1) {
+                    discard w2.Doc().Undo()
+                }
+                dlg.CloseDialog()
+            })))
+            g.AddRow(row.AsWidget())
+            i -= 1
+        }
+        if labels.Size() == 0 {
+            g.SetDescription(i18n.Tr("Nothing to undo yet."))
+        }
+        body.Append(g.AsWidget())
+        dlg.OpenDialog()
+    }), true)
+    WindowActionsAdd(win, "actions-record", NewHandler(fn(w VectorWindow) void {
+        w.Recorder().Start()
+    }), true)
+    WindowActionsAdd(win, "actions-stop", NewHandler(fn(w VectorWindow) void {
+        w.Recorder().Stop()
+    }), true)
+    WindowActionsAdd(win, "actions-panel", NewHandler(fn(w VectorWindow) void {
+        w.Recorder().ShowPanel()
+    }), true)
+    WindowActionsAdd(win, "plugins", NewHandler(fn(w VectorWindow) void {
+        PluginsShow(w)
+    }), true)
+    WindowActionsAdd(win, "vectorize", NewHandler(fn(w VectorWindow) void {
+        VectorizerRun(w)
+    }), true)
+    for kind2 in AppearancePanelEffectKinds().Items() {
+        const k = strings.Copy(kind2)
+        const k2 = strings.Copy(k)
+        WindowActionsAdd(win, "effect-" + k, NewHandler(fn(w VectorWindow) void capture($k2) {
+            if w.Canvas().Selection().Size() == 0 return
+            const e = AppearancePanelDefaultEffect(k2)
+            w.Doc().Begin(e.Label())
+            for n in w.Canvas().Selection().Items() {
+                n.Effects().Add(e.Clone() if n.Same(w.Canvas().Selection().At(0)) else e.Copy())
+            }
+            w.Doc().Commit()
+            DialogsEffect(w, w.Canvas().Selection().At(0), e)
+        }), true)
+    }
+    const items = cells.NewList<shapes.PathfinderOp>(fn(value shapes.PathfinderOp) shapes.PathfinderOp { value }, fn(left shapes.PathfinderOp, right shapes.PathfinderOp) bool { left == right })
+    items.Add(shapes.PathfinderOp.Union)
+    items.Add(shapes.PathfinderOp.Subtract)
+    items.Add(shapes.PathfinderOp.Intersect)
+    items.Add(shapes.PathfinderOp.Exclude)
+    items.Add(shapes.PathfinderOp.Divide)
+    items.Add(shapes.PathfinderOp.Trim)
+    items.Add(shapes.PathfinderOp.Merge)
+    items.Add(shapes.PathfinderOp.Crop)
+    items.Add(shapes.PathfinderOp.Outline)
+    items.Add(shapes.PathfinderOp.MinusBack)
+    for op in items.Items() {
+        const o = op
+        const names = cells.TextsOf(["unite", "minus-front", "intersect", "exclude", "divide", "trim", "merge", "crop", "outline", "minus-back"])
+        WindowActionsAdd(win, "pf-" + names.At(o.Value()), NewHandler(fn(w VectorWindow) void capture(o) {
+            CommandsPathfinder(w.Canvas(), o)
+        }), true)
+    }
+    const tool = sit.NewSimpleActionStateful("tool", .Some("s"), appcore.VariantString("select").Value())
+    const win2 = win.Clone()
+    const chosen = fn(p appcore.Variant) void capture($win2, tool) {
+        if win2.Canvas().IsNull() || p.IsNull() return
+        if !win2.TextEditor().IsNull() return
+        win2.Canvas().ApplyTool(p.GetString())
+        tool.SetState(p.Value())
+    }
+    discard tool.OnActivate(fn(value Option<gvariant.Variant>) void capture($chosen) { chosen(appcore.VariantFrom(value)) })
+    values.Must(win.base().Window.AsApplicationWindow()).AddAction(tool)
+}
+
+fn WindowActionsPerspective(w VectorWindow, points i32) void {
+    w.Doc().Perspective().SetPoints(points)
+    w.Doc().Perspective().SetVisible(true)
+    w.Canvas().ApplyTool("perspective")
+    w.Canvas().base().QueueDraw()
+}
+
+fn WindowActionsPlaceImage(w VectorWindow, linked bool) void {
+    const dialog = sit.NewFileDialog()
+    dialog.SetTitle(i18n.Tr("Place Linked Image") if linked else i18n.Tr("Place Image"))
+    const f = sit.NewFileFilter()
+    f.SetName(i18n.Tr("Images"))
+    for s in cells.TextsOf(["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff"]).Items() {
+        f.AddSuffix(s)
+    }
+    dialog.SetFilters([f])
+    const w2 = w.Clone()
+    fibers.Start(fn() void capture(dialog, $w2, linked) {
+        var failure Option<values.Fault> = .None
+        while true {
+            const answered = FormsOpenFile(w2.base().Window, dialog) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const file = answered.Clone()
+            if file.IsNull() || file.GetPath().IsNone() return
+            const got = WindowActionsPlaceFile(w2, cells.OrEmpty(file.GetPath()), linked) else fault {
+                failure = .Some(fault)
+                break
+            }
+            break
+        }
+        match failure {
+            Some(e): {
+                if !e.Matches("Sit.DialogError.DISMISSED") {
+                    FormsMessage(w2.base().Window, i18n.Tr("Can't Place Image"), e.Message)
+                }
+            }
+            None: {}
+        }
+    })
+}
+
+fn WindowActionsPlaceFile(w VectorWindow, path String, linked bool) Result<ImageNode, values.Fault> {
+    const got = drawing.OpenPicture(path) else fault { return .Err(fault) }
+    const pix = got.Clone()
+    var data = values.NoOctets()
+    var mime = FormatsMimeFor(path)
+    if mime == "image/tiff" || mime == "image/bmp" {
+        data = pix.Png()
+        mime = "image/png"
+    } else {
+        const got2 = values.ReadFile(path) else fault { return .Err(fault) }
+        data = got2.Clone()
+    }
+    const im = NewImageNode()
+    im.SetAsset(w.Doc().StoreAsset(data.Copy(), mime))
+    im.SetMime(strings.Copy(mime))
+    im.SetPixelWidth(pix.Width())
+    im.SetPixelHeight(pix.Height())
+    if linked {
+        im.SetLink(strings.Copy(path))
+    }
+    const c = w.Canvas()
+    const center = c.ToDoc(f64.From(c.base().GetWidth()) / 2.0, f64.From(c.base().GetHeight()) / 2.0)
+    var scale = 1.0
+    const a = w.Doc().CurrentArtboard()
+    if !a.IsNull() && (f64.From(pix.Width()) > a.W() || f64.From(pix.Height()) > a.H()) {
+        scale = numeric.Min(a.W() / f64.From(pix.Width()), a.H() / f64.From(pix.Height())) * 0.8
+    }
+    im.SetMatrix(sit.NewMatrix(scale, 0.0, 0.0, scale, center.X - f64.From(pix.Width()) * scale / 2.0, center.Y - f64.From(pix.Height()) * scale / 2.0))
+    w.Doc().Begin(i18n.Tr("Place Linked Image") if linked else i18n.Tr("Place Image"))
+    const found = c.Isolation()
+    (found.Clone() if !found.IsNull() else w.Doc().ActiveLayer()).Add(im.base, -1)
+    w.Doc().EnsureIds()
+    w.Doc().Commit()
+    c.SelectOnly(im.base)
+    .Ok(im)
+}
+
+struct actionRecorderData {
+    win weakVectorWindow
+    current RecordedAction
+    last Option<String>
+    playing bool
+}
+
+struct ActionRecorder implements cells.Handle<ActionRecorder> {
+    cell cells.Cell<actionRecorderData>
+
+    fn Clone(self) ActionRecorder { ActionRecorder { cell = self.cell.Clone() } }
+
+    fn Same(self, other ActionRecorder) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Win(self) VectorWindow { cells.Read(self.cell, fn(data actionRecorderData) VectorWindow { data.win.Get() }) }
+
+    fn SetWin(self, value VectorWindow) void { self.cell.Edit(fn(&data actionRecorderData) void capture(value) { data.win = value.Weak() }) }
+
+    fn Current(self) RecordedAction { cells.Read(self.cell, fn(data actionRecorderData) RecordedAction { data.current.Clone() }) }
+
+    fn SetCurrent(self, value RecordedAction) void { self.cell.Edit(fn(&data actionRecorderData) void capture(value) { data.current = value.Clone() }) }
+
+    fn Last(self) Option<String> { cells.Read(self.cell, fn(data actionRecorderData) Option<String> { cells.CopyOption(data.last) }) }
+
+    fn SetLast(self, value Option<String>) void { self.cell.Edit(fn(&data actionRecorderData) void capture(value) { data.last = cells.CopyOption(value) }) }
+
+    fn Playing(self) bool { cells.Read(self.cell, fn(data actionRecorderData) bool { data.playing }) }
+
+    fn SetPlaying(self, value bool) void { self.cell.Edit(fn(&data actionRecorderData) void capture(value) { data.playing = value }) }
+
+    fn Recording(self) bool {
+        return !self.Current().IsNull()
+    }
+
+    fn Record(self, name String) void {
+        for s in ActionRecorderSkip().Items() {
+            if s == name return
+        }
+        if !self.Playing() && (strings.StartsWith(name, "transform-") || strings.StartsWith(name, "arrange-") || strings.StartsWith(name, "align-") || strings.StartsWith(name, "effect-") || strings.StartsWith(name, "pf-") || strings.StartsWith(name, "flip-") || name == "rotate-90" || name == "duplicate") {
+            self.SetLast(.Some(strings.Copy(name)))
+        }
+        if !self.Current().IsNull() && !self.Playing() {
+            self.Current().Steps().Add(strings.Copy(name))
+        }
+    }
+
+    fn RepeatLast(self) void {
+        if !self.Last().IsNone() {
+            self.Win().ActivateNamed(cells.OrEmpty(self.Last()), appcore.NoVariant())
+        }
+    }
+
+    fn Start(self) void {
+        self.SetCurrent(NewRecordedAction())
+        self.Current().SetName(i18n.Fill1(i18n.Tr("Action %d"), format.I32(self.Win().Doc().Actions().Size() + 1)))
+        self.Win().Toast(i18n.Tr("Recording. Choose Stop Recording when done."))
+    }
+
+    fn Stop(self) void {
+        if self.Current().IsNull() return
+        if self.Current().Steps().Size() > 0 {
+            self.Win().Doc().Actions().Add(self.Current())
+            self.Win().Doc().NotifyChanged()
+            self.Win().Toast(i18n.Fill1(i18n.TrN("Recorded %d step", "Recorded %d steps", self.Current().Steps().Size()), format.I32(self.Current().Steps().Size())))
+        }
+        self.SetCurrent(NoRecordedAction())
+    }
+
+    fn Play(self, a RecordedAction) void {
+        self.SetPlaying(true)
+        for step in a.Steps().Items() {
+            if strings.StartsWith(step, "tool:") {
+                self.Win().Canvas().ApplyTool(cells.Substring(step, 5, -1))
+                continue
+            }
+            self.Win().ActivateNamed(step, appcore.NoVariant())
+        }
+        self.SetPlaying(false)
+    }
+
+    fn ShowPanel(self) void {
+        const body = sit.NewBox(sit.Orientation.Vertical, 12)
+        const dlg = FormsForm(self.Win().base().Window, i18n.Tr("Actions"), i18n.Tr("Close"), body, NewDone(fn() void {
+
+        }), 440)
+        const g = sinty.NewPreferencesGroup(i18n.Tr("Recorded Actions"))
+        for a in self.Win().Doc().Actions().Items() {
+            const act = a.Clone()
+            const row = sinty.NewActionRow(a.Name(), cells.Join(", ", a.Steps().Copy()))
+            const owner = self.Clone()
+            const act2 = act.Clone()
+            row.AddSuffix(FormsTextButton(i18n.Tr("Play"), NewDone(fn() void capture($owner, $act2) {
+                owner.Play(act2)
+            })))
+            const owner2 = self.Clone()
+            const act3 = act.Clone()
+            row.AddSuffix(FormsIconButton("list-remove-symbolic", i18n.Tr("Delete"), NewDone(fn() void capture($owner2, $act3, dlg) {
+                discard owner2.Win().Doc().Actions().Remove(act3)
+                owner2.Win().Doc().NotifyChanged()
+                dlg.CloseDialog()
+            })))
+            g.AddRow(row.AsWidget())
+        }
+        if self.Win().Doc().Actions().Size() == 0 {
+            g.SetDescription(i18n.Tr("Choose Record Action, apply commands from the menus, then Stop Recording."))
+        }
+        const buttons = sit.NewBox(sit.Orientation.Horizontal, 6)
+        const owner = self.Clone()
+        buttons.Append(FormsTextButton(i18n.Tr("Stop Recording") if self.Recording() else i18n.Tr("Record Action"), NewDone(fn() void capture($owner, dlg) {
+            if owner.Recording() {
+                owner.Stop()
+            } else {
+                owner.Start()
+            }
+            dlg.CloseDialog()
+        })))
+        g.AddRow(buttons)
+        body.Append(g.AsWidget())
+        dlg.OpenDialog()
+    }
+}
+
+fn NoActionRecorder() ActionRecorder { ActionRecorder { cell = cells.NullCell<actionRecorderData>() } }
+
+fn actionRecorderFields() actionRecorderData {
+
+    actionRecorderData {
+        win = NoVectorWindow().Weak()
+        current = NoRecordedAction()
+        last = .None
+        playing = false
+    }
+}
+
+fn freshActionRecorder() ActionRecorder {
+
+    ActionRecorder { cell = cells.NewCell(actionRecorderFields()) }
+}
+
+fn NewActionRecorder(win VectorWindow) ActionRecorder {
+    const made = freshActionRecorder()
+    made.SetWin(win.Clone())
+    made
+}
+
+@threadlocal
+var actionRecorderSkipKept cells.List<String> = cells.TextsOf(["undo", "redo", "actions-record", "actions-stop", "actions-panel", "save", "save-as", "open", "new-document", "close-document", "transform-again"])
+
+fn ActionRecorderSkip() cells.List<String> { actionRecorderSkipKept.With(fn(value cells.List<String>) cells.List<String> { value.Clone() }) }
+
+fn SetActionRecorderSkip(fresh cells.List<String>) void {
+    actionRecorderSkipKept.Edit(fn(&value cells.List<String>) void capture(fresh) { value = fresh.Clone() })
+}

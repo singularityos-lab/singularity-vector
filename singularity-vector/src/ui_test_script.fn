@@ -1,0 +1,820 @@
+package main
+
+import sinty.appcore
+import sinty.cells
+import sinty.numeric
+import sinty.platform
+import sinty.shapes
+import sinty.values
+import sit
+import std.format
+import std.text as strings
+
+struct testScriptData {
+    win VectorWindow
+    lines cells.List<String>
+    index i32
+}
+
+struct TestScript implements cells.Handle<TestScript> {
+    cell cells.Cell<testScriptData>
+
+    fn Clone(self) TestScript { TestScript { cell = self.cell.Clone() } }
+
+    fn Same(self, other TestScript) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Win(self) VectorWindow { cells.Read(self.cell, fn(data testScriptData) VectorWindow { data.win.Clone() }) }
+
+    fn SetWin(self, value VectorWindow) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.win = value.Clone() }) }
+
+    fn Lines(self) cells.List<String> { cells.Read(self.cell, fn(data testScriptData) cells.List<String> { data.lines.Clone() }) }
+
+    fn SetLines(self, value cells.List<String>) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.lines = value.Clone() }) }
+
+    fn Index(self) i32 { cells.Read(self.cell, fn(data testScriptData) i32 { data.index }) }
+
+    fn SetIndex(self, value i32) void { self.cell.Edit(fn(&data testScriptData) void capture(value) { data.index = value }) }
+
+    fn Step(self) void {
+        while self.Index() < self.Lines().Size() {
+            const before = self.Index()
+            self.SetIndex(self.Index() + 1)
+            const line = cells.Strip(self.Lines().At(before))
+            if line == "" || strings.StartsWith(line, "#") continue
+            var wait u32 = 250
+            var failure Option<values.Fault> = .None
+            while true {
+                const got = self.Run(line) else fault {
+                    failure = .Some(fault)
+                    break
+                }
+                wait = got
+                values.PrintError("script: ok " + line + "\n")
+                break
+            }
+            match failure {
+                Some(e): {
+                    values.PrintError("script: FAIL " + line + ": " + e.Message + "\n")
+                }
+                None: {}
+            }
+            const owner = self.Clone()
+            discard sit.AddTimeout(0, wait, fn() bool capture($owner) {
+                owner.Step()
+                return false
+            })
+            return
+        }
+        values.PrintError("script: finished\n")
+    }
+
+    fn Shot(self, name String) void {
+        const dir = cells.Or(values.EnvironmentText("VECTOR_SHOTS"), values.TemporaryDirectory())
+        const tex = self.Win().base().Window.RenderTexture() else { return }
+        discard tex.SaveToPng(values.JoinPath([strings.Copy(dir), name + ".png"]))
+    }
+
+    fn MeasureTree(self, w sit.WidgetRef, depth i32) void {
+        var min = 0
+        var nat = 0
+        var mb = 0
+        var nb = 0
+        const found = w.Measure(sit.Orientation.Horizontal, -1)
+        min = found.Minimum
+        nat = found.Natural
+        mb = found.MinimumBaseline
+        nb = found.NaturalBaseline
+        if min > 290 {
+            var label Option<String> = .Some("")
+            const l = w.AsLabel()
+            if !l.IsNone() {
+                label = .Some(values.Must(l).GetLabel())
+            }
+            const b = w.AsButton()
+            if !b.IsNone() && !false {
+                label = .Some(values.Must(b).GetLabel())
+            }
+            values.PrintError("measure: " + values.RepeatText(32, depth) + w.GetTypeName() + " min=" + format.I32(min) + " " + cells.OrEmpty(label) + "\n")
+        }
+        var c = w.GetFirstChild()
+        while !c.IsNone() {
+            self.MeasureTree(values.Must(c), depth + 1)
+            c = values.Must(c).GetNextSibling()
+        }
+    }
+
+    fn Run(self, line String) Result<u32, values.Fault> {
+        const a = cells.Split(line, " ", 0)
+        const rest = cells.Substring(line, cells.Length(a.At(0)) + 1, -1) if cells.Length(line) > cells.Length(a.At(0)) else ""
+        const c = self.Win().Canvas()
+        const subject = a.At(0)
+        if subject == "wait" return .Ok(values.UintOfI32(numeric.ParseInt(a.At(1))))
+        if subject == "new" {
+            self.Win().NewDocument()
+            return .Ok(800)
+        }
+        if subject == "open" {
+            self.Win().OpenFile(platform.FileForPath(rest))
+            return .Ok(1500)
+        }
+        if subject == "tool" {
+            c.ApplyTool(a.At(1))
+            return .Ok(150)
+        }
+        if subject == "press" {
+            c.Tool().Press(TestScriptPt(a.At(1)), TestScriptMods(a, 2))
+            return .Ok(60)
+        }
+        if subject == "drag" {
+            c.Tool().Drag(TestScriptPt(a.At(1)), TestScriptMods(a, 2))
+            c.base().QueueDraw()
+            return .Ok(40)
+        }
+        if subject == "release" {
+            c.Tool().Release(TestScriptPt(a.At(1)), TestScriptMods(a, 2))
+            c.Hints().Clear()
+            c.base().QueueDraw()
+            return .Ok(150)
+        }
+        if subject == "stroke-path" {
+            const pts = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            for i in range(1, a.Size(), 1) {
+                pts.Add(TestScriptPt(a.At(i)))
+            }
+            c.Tool().Press(pts.At(0), 0)
+            for i in range(1, pts.Size(), 1) {
+                c.Tool().Drag(pts.At(i), 0)
+            }
+            c.Tool().Release(pts.At(pts.Size() - 1), 0)
+            return .Ok(200)
+        }
+        if subject == "dblclick" {
+            c.Tool().DoubleClick(TestScriptPt(a.At(1)), TestScriptMods(a, 2))
+            return .Ok(300)
+        }
+        if subject == "key" {
+            const keyval = sit.KeyvalFromName(a.At(1))
+            discard c.Tool().Key(keyval, TestScriptMods(a, 2))
+            return .Ok(150)
+        }
+        if subject == "action" {
+            self.Win().ActivateNamed(a.At(1), appcore.NoVariant())
+            return .Ok(600)
+        }
+        if subject == "select-all" {
+            CommandsSelectAll(c)
+            return .Ok(150)
+        }
+        if subject == "select-at" {
+            const n = c.HitRoot(TestScriptPt(a.At(1)))
+            if a.Size() > 2 && a.At(2) == "add" && !n.IsNull() {
+                c.ToggleSelection(n)
+            } else {
+                c.SelectOnly(n)
+            }
+            return .Ok(150)
+        }
+        if subject == "select-name" {
+            const list = cells.Handles<VectorNode>()
+            for n in c.Doc().AllNodes().Items() {
+                if n.Name() == rest {
+                    list.Add(n.Clone())
+                }
+            }
+            c.ApplySelection(list)
+            return .Ok(150)
+        }
+        if subject == "deselect" {
+            c.ClearSelection()
+            return .Ok(100)
+        }
+        if subject == "fill" {
+            CommandsApplyPaint(c, NewPaint() if rest == "none" else NewPaintHex(rest), false)
+            return .Ok(150)
+        }
+        if subject == "stroke" {
+            CommandsApplyPaint(c, NewPaint() if a.At(1) == "none" else NewPaintHex(a.At(1)), true)
+            if a.Size() > 2 {
+                c.Doc().Begin("width")
+                for n in c.Selection().Items() {
+                    n.EnsureStroke().SetWidth(values.ParseReal(a.At(2)))
+                }
+                c.Doc().Commit()
+            }
+            return .Ok(150)
+        }
+        if subject == "style-fill" {
+            c.Style().SetFill(NewPaint() if rest == "none" else NewPaintHex(rest))
+            return .Ok(50)
+        }
+        if subject == "style-stroke" {
+            c.Style().SetStroke(NewPaint() if a.At(1) == "none" else NewPaintHex(a.At(1)))
+            if a.Size() > 2 {
+                c.Style().SetWidth(values.ParseReal(a.At(2)))
+            }
+            return .Ok(50)
+        }
+        if subject == "text" {
+            for n in c.Selection().Items() {
+                const t = n.AsTextNode()
+                if t.IsNull() continue
+                c.Doc().Begin("text")
+                t.SetText(values.Replaced(rest, "\\n", "\n"))
+                c.Doc().Commit()
+            }
+            if !self.Win().TextEditor().IsNull() {
+                self.Win().TextEditor().Finish()
+            }
+            TextLayoutInvalidate()
+            return .Ok(300)
+        }
+        if subject == "text-style" {
+            for n in c.Selection().Items() {
+                const t = n.AsTextNode()
+                if t.IsNull() continue
+                c.Doc().Begin("style")
+                if a.Size() > 1 {
+                    t.Style().SetFamily(values.Replaced(a.At(1), "_", " "))
+                }
+                if a.Size() > 2 {
+                    t.Style().SetSize(values.ParseReal(a.At(2)))
+                }
+                if a.Size() > 3 {
+                    t.Style().SetWeight(numeric.ParseInt(a.At(3)))
+                }
+                c.Doc().Commit()
+            }
+            TextLayoutInvalidate()
+            return .Ok(200)
+        }
+        if subject == "finish-text" {
+            if !self.Win().TextEditor().IsNull() {
+                self.Win().TextEditor().Finish()
+            }
+            return .Ok(200)
+        }
+        if subject == "effect" {
+            const e = AppearancePanelDefaultEffect(a.At(1))
+            var i = 2
+            while i + 1 < a.Size() {
+                discard e.ApplyNum(a.At(i), values.ParseReal(a.At(i + 1)))
+                i += 2
+            }
+            c.Doc().Begin("effect")
+            for n in c.Selection().Items() {
+                n.Effects().Add(e.Copy())
+            }
+            c.Doc().Commit()
+            return .Ok(300)
+        }
+        if subject == "opacity" {
+            c.Doc().Begin("opacity")
+            for n in c.Selection().Items() {
+                n.SetOpacity(values.ParseReal(a.At(1)))
+            }
+            c.Doc().Commit()
+            return .Ok(150)
+        }
+        if subject == "blend-mode" {
+            c.Doc().Begin("blend")
+            for n in c.Selection().Items() {
+                n.SetBlend(BlendModeFromId(.Some(a.At(1))))
+            }
+            c.Doc().Commit()
+            return .Ok(150)
+        }
+        if subject == "gradient" {
+            const p = NewPaint()
+            p.SetKind(PaintKind.Radial if a.At(1) == "radial" else (PaintKind.Freeform if a.At(1) == "freeform" else PaintKind.Linear))
+            if p.Kind() != PaintKind.Freeform {
+                p.SetGradient(NewGradient())
+                for i in range(2, a.Size(), 1) {
+                    p.Gradient().Stops().Add(NewGradientStop(f64.From(i - 2) / numeric.Max(f64.From(a.Size() - 3), 1.0), InkHex(a.At(i)), 1.0))
+                }
+            }
+            CommandsApplyPaint(c, p, false)
+            return .Ok(200)
+        }
+        if subject == "zoom" {
+            if a.At(1) == "fit" {
+                c.FitArtboard()
+            } else {
+                if a.At(1) == "all" {
+                    c.FitAll()
+                } else {
+                    c.ApplyZoom(values.ParseReal(a.At(1)))
+                }
+            }
+            return .Ok(300)
+        }
+        if subject == "panel" {
+            self.Win().ShowInspectorPage(a.At(1))
+            return .Ok(300)
+        }
+        if subject == "sidebar" {
+            self.Win().SetLayersVisible(a.At(1) == "on")
+            return .Ok(300)
+        }
+        if subject == "shot" {
+            self.Shot(a.At(1))
+            return .Ok(200)
+        }
+        if subject == "measure" {
+            self.MeasureTree(self.Win().Properties().base().AsWidget(), 0)
+            self.MeasureTree(self.Win().Appearance().base().AsWidget(), 0)
+            self.MeasureTree(self.Win().Libraries().base().AsWidget(), 0)
+            return .Ok(100)
+        }
+        if subject == "run" {
+            values.PrintError("script: run " + a.At(1) + "\n")
+            return .Ok(values.UintOfI32(numeric.ParseInt(a.At(2)) if a.Size() > 2 else 6000))
+        }
+        if subject == "dump" {
+            const builder = cells.NewWriter()
+            for n in c.Doc().AllNodes().Items() {
+                const pn = n.AsPathNode()
+                builder.Append(n.KindName() + " " + n.DisplayName() + " " + (pn.Path().ToSvg(1) if !pn.IsNull() else "") + "\n")
+            }
+            values.PrintError("script: dump\n" + builder.Text())
+            return .Ok(100)
+        }
+        if subject == "facts" {
+            const facts = cells.NewWriter()
+            facts.Append("{\"artboards\":" + format.I32(c.Doc().Artboards().Size()) + ",\"symbols\":" + format.I32(c.Doc().Symbols().Size()) + ",\"patterns\":" + format.I32(c.Doc().Patterns().Size()) + ",\"styles\":" + format.I32(c.Doc().Styles().Size()) + ",\"swatches\":" + format.I32(c.Doc().Swatches().Size()) + ",\"layers\":" + format.I32(c.Doc().Layers().Size()) + ",\"selection\":" + format.I32(c.Selection().Size()) + ",\"mode\":\"" + c.Doc().ColorMode() + "\",\"proof\":" + ("true" if c.Doc().Proof() else "false") + ",\"overprint\":" + ("true" if c.Doc().OverprintPreview() else "false") + "}\n")
+            for n in c.Doc().AllNodes().Items() {
+                const b = n.GeometricBounds()
+                const f = n.FirstFill()
+                const st = n.FirstStroke()
+                const pn = n.AsPathNode()
+                const tn = n.AsTextNode()
+                facts.Append("{\"kind\":\"" + n.KindName() + "\",\"name\":\"" + values.Escaped(n.Name(), "") + "\",\"x\":" + values.Fixed(b.X, 2) + ",\"y\":" + values.Fixed(b.Y, 2) + ",\"w\":" + values.Fixed(b.W, 2) + ",\"h\":" + values.Fixed(b.H, 2) + ",\"fill\":\"" + (f.Paint().Color().ToHex() if !f.IsNull() else "") + "\",\"fillkind\":" + format.I32(f.Paint().Kind().Value() if !f.IsNull() else -1) + ",\"stroke\":\"" + (st.Paint().Color().ToHex() if !st.IsNull() else "") + "\",\"width\":" + values.Fixed(st.Width() if !st.IsNull() else 0.0, 2) + ",\"profile\":" + format.I32(st.Profile().Size() if !st.IsNull() else 0) + ",\"brush\":\"" + (values.Escaped(st.Brush(), "") if !st.IsNull() else "") + "\",\"opacity\":" + values.Fixed(n.Opacity(), 2) + ",\"blend\":" + format.I32(n.Blend().Value()) + ",\"effects\":" + format.I32(n.Effects().Size()) + ",\"layers\":" + format.I32(n.Appearance().Size()) + ",\"mask\":" + ("true" if !n.Mask().IsNull() else "false") + ",\"text\":\"" + (values.Escaped(tn.Text(), "") if !tn.IsNull() else "") + "\",\"textmode\":\"" + (tn.Mode() if !tn.IsNull() else "") + "\",\"thread\":\"" + (tn.ThreadNext() if !tn.IsNull() else "") + "\",\"path\":\"" + (values.Escaped(pn.Path().ToSvg(1), "") if !pn.IsNull() else "") + "\",\"rpath\":\"" + (values.Escaped(pn.RenderPath().ToSvg(1), "") if !pn.IsNull() else "") + "\"}\n")
+            }
+            values.PrintError("script: facts\n" + facts.Text() + "script: end facts\n")
+            return .Ok(100)
+        }
+        if subject == "appearance-add" {
+            c.Doc().Begin("appearance")
+            for n in c.Selection().Items() {
+                if a.At(1) == "fill" {
+                    n.Appearance().Insert(0, NewPaintLayerFill(NewPaintHex(a.At(2))))
+                } else {
+                    n.Appearance().Add(NewPaintLayerLine(NewPaintHex(a.At(2)), values.ParseReal(a.At(3)) if a.Size() > 3 else 1.0))
+                }
+            }
+            c.Doc().Commit()
+            return .Ok(200)
+        }
+        if subject == "view" {
+            c.SetOx(values.ParseReal(a.At(1)))
+            c.SetOy(values.ParseReal(a.At(2)))
+            c.SetZoom(values.ParseReal(a.At(3)))
+            c.base().QueueDraw()
+            c.EmitViewChanged()
+            return .Ok(200)
+        }
+        if subject == "where" {
+            const origin = values.ValueOr<[2]f64>(c.base().ComputePoint(self.Win().base().Window, 0.0, 0.0), [0.0, 0.0])
+            values.PrintError("script: where canvas=" + values.General(origin[0], 6) + "," + values.General(origin[1], 6) + " window=" + format.I32(self.Win().base().Window.GetWidth()) + "x" + format.I32(self.Win().base().Window.GetHeight()) + " zoom=" + values.General(c.Zoom(), 6) + " o=" + values.General(c.Ox(), 6) + "," + values.General(c.Oy(), 6) + "\n")
+            return .Ok(100)
+        }
+        if subject == "mesh" {
+            const target = c.Selection().At(0).AsPathNode() if c.Selection().Size() > 0 else NoPathNode()
+            if !target.IsNull() {
+                CommandsMakeMesh(c, target, numeric.ParseInt(a.At(1)), numeric.ParseInt(a.At(2)))
+            }
+            return .Ok(400)
+        }
+        if subject == "mesh-color" {
+            for n in c.Selection().Items() {
+                var m = n.AsMeshNode()
+                const g = n.AsGroupNode()
+                if m.IsNull() && !g.IsNull() && g.Children().Size() > 1 {
+                    m = g.Children().At(1).AsMeshNode()
+                }
+                if m.IsNull() continue
+                c.Doc().Begin("mesh color")
+                m.At(numeric.ParseInt(a.At(1)), numeric.ParseInt(a.At(2))).SetColor(InkHex(a.At(3)))
+                c.Doc().Commit()
+            }
+            return .Ok(200)
+        }
+        if subject == "envelope-warp" {
+            discard CommandsMakeEnvelope(c, "warp", a.At(1), values.ParseReal(a.At(2)), 2, 2)
+            return .Ok(400)
+        }
+        if subject == "envelope-mesh" {
+            const env = CommandsMakeEnvelope(c, "mesh", "arc", 0.0, 2, 2)
+            if !env.IsNull() && a.Size() > 3 {
+                c.Doc().Begin("move")
+                env.Grid().Set(numeric.ParseInt(a.At(1)), shapes.NewPoint(env.Grid().At(numeric.ParseInt(a.At(1))).X + values.ParseReal(a.At(2)), env.Grid().At(numeric.ParseInt(a.At(1))).Y + values.ParseReal(a.At(3))))
+                c.Doc().Commit()
+            }
+            return .Ok(400)
+        }
+        if subject == "chart" {
+            discard CommandsMakeChart(c, a.At(1), shapes.NewRect(values.ParseReal(a.At(2)), values.ParseReal(a.At(3)), values.ParseReal(a.At(4)), values.ParseReal(a.At(5))))
+            return .Ok(400)
+        }
+        if subject == "trace" {
+            for n in c.Selection().Items() {
+                const im = n.AsImageNode()
+                if im.IsNull() continue
+                const opts = shapes.NewTraceOptions()
+                opts.SetMode(a.At(1))
+                opts.SetColors(numeric.ParseInt(a.At(2)) if a.Size() > 2 else 6)
+                opts.SetIgnoreWhite(true)
+                ImageTraceRun(c, im, opts)
+                break
+            }
+            return .Ok(1500)
+        }
+        if subject == "symbol-new" {
+            discard CommandsNewSymbol(c, rest, true)
+            return .Ok(300)
+        }
+        if subject == "symbol-place" {
+            if c.Doc().Symbols().Size() > 0 {
+                discard CommandsPlaceSymbol(c, c.Doc().Symbols().At(c.Doc().Symbols().Size() - 1), TestScriptPt(a.At(1)))
+            }
+            return .Ok(300)
+        }
+        if subject == "brush" {
+            CommandsApplyBrush(c, c.Doc().Brushes().At(numeric.ParseInt(a.At(1))).IdValue())
+            return .Ok(300)
+        }
+        if subject == "offset" {
+            CommandsOffsetPath(c, values.ParseReal(a.At(1)), shapes.JoinKind.Round, 4.0)
+            return .Ok(300)
+        }
+        if subject == "simplify" {
+            discard CommandsSimplify(c, values.ParseReal(a.At(1)), 40.0, false)
+            return .Ok(300)
+        }
+        if subject == "outline-stroke" {
+            CommandsOutlineStroke(c)
+            return .Ok(300)
+        }
+        if subject == "repeat" {
+            CommandsMakeRepeat(c, a.At(1))
+            return .Ok(300)
+        }
+        if subject == "pattern-new" {
+            discard CommandsNewPattern(c, rest, "grid")
+            return .Ok(300)
+        }
+        if subject == "pattern-fill" {
+            const pp = NewPaint()
+            pp.SetKind(PaintKind.Pattern)
+            pp.SetPattern(c.Doc().Patterns().At(c.Doc().Patterns().Size() - 1).IdValue())
+            CommandsApplyPaint(c, pp, false)
+            return .Ok(300)
+        }
+        if subject == "style-new" {
+            discard CommandsNewStyle(c, rest)
+            return .Ok(200)
+        }
+        if subject == "style-apply" {
+            CommandsApplyStyle(c, c.Doc().Styles().At(numeric.ParseInt(a.At(1))))
+            return .Ok(200)
+        }
+        if subject == "width-profile" {
+            c.Doc().Begin("profile")
+            for n in c.Selection().Items() {
+                const st = n.EnsureStroke()
+                st.Profile().Clear()
+                st.Profile().Add(shapes.NewWidthPoint(0.0, 0.1, 0.1))
+                st.Profile().Add(shapes.NewWidthPoint(0.5, 1.5, 1.5))
+                st.Profile().Add(shapes.NewWidthPoint(1.0, 0.1, 0.1))
+            }
+            c.Doc().Commit()
+            return .Ok(200)
+        }
+        if subject == "corners" {
+            c.Doc().Begin("corners")
+            for n in c.Selection().Items() {
+                const pn = n.AsPathNode()
+                if pn.IsNull() continue
+                PathEditDetachLive(pn)
+                for i in shapes.PathOpsAnchors(pn.Path()).Items() {
+                    pn.Corners().Set(i, values.ParseReal(a.At(1)))
+                    pn.CornerKinds().Set(i, numeric.ParseInt(a.At(2)) if a.Size() > 2 else 0)
+                }
+            }
+            c.Doc().Commit()
+            return .Ok(200)
+        }
+        if subject == "recolor" {
+            const map = cells.TextMap<Ink>(fn(value Ink) Ink { value.Clone() })
+            map.Set(a.At(1), InkHex(a.At(2)))
+            CommandsRecolor(c, map)
+            return .Ok(200)
+        }
+        if subject == "export-screens" {
+            const got = ScreenExportRun(c.Doc(), c, a.At(1), "", 0, cells.RealsOf([1.0, 2.0]), cells.TextsOf(["png", "svg", "pdf", "webp", "jpeg"]), true) else fault { return .Err(fault) }
+            const count = got
+            values.PrintError("script: exported " + format.I32(count) + "\n")
+            return .Ok(1500)
+        }
+        if subject == "export-dxf" {
+            const done = DxfWrite(c.Doc(), rest, c.Doc().CurrentArtboard().Rect()) else fault { return .Err(fault) }
+            discard done
+            return .Ok(300)
+        }
+        if subject == "export-odg" {
+            const done = DrawExchangeExportOdg(c.Doc(), rest, -1) else fault { return .Err(fault) }
+            discard done
+            return .Ok(500)
+        }
+        if subject == "add-artboard" {
+            const ab = NewArtboard(a.At(1), values.ParseReal(a.At(2)), values.ParseReal(a.At(3)), values.ParseReal(a.At(4)), values.ParseReal(a.At(5)))
+            c.Doc().Begin("artboard")
+            c.Doc().AddArtboard(ab)
+            c.Doc().Commit()
+            c.Doc().EmitStructureChanged()
+            return .Ok(300)
+        }
+        if subject == "perspective-rect" {
+            const plane = PerspectivePlanes(c.Doc().Perspective()).At(numeric.ParseInt(a.At(1)))
+            const path = shapes.NewPathData()
+            const items = cells.NewList<shapes.Point>(fn(value shapes.Point) shapes.Point { value }, fn(left shapes.Point, right shapes.Point) bool { false })
+            items.Add(shapes.NewPoint(values.ParseReal(a.At(2)), values.ParseReal(a.At(3))))
+            items.Add(shapes.NewPoint(values.ParseReal(a.At(4)), values.ParseReal(a.At(3))))
+            items.Add(shapes.NewPoint(values.ParseReal(a.At(4)), values.ParseReal(a.At(5))))
+            items.Add(shapes.NewPoint(values.ParseReal(a.At(2)), values.ParseReal(a.At(5))))
+            const uv = items.Clone()
+            for i in range(0, 4, 1) {
+                const q = shapes.WarpProject(plane.H(), uv.At(i))
+                if i == 0 {
+                    path.MoveTo(q.X, q.Y)
+                } else {
+                    path.LineTo(q.X, q.Y)
+                }
+            }
+            path.Close()
+            const node = NewPathNodeWithPath(path)
+            c.Style().Apply(node.base, true)
+            c.Tool().AddNode(node.base, "perspective", true)
+            return .Ok(300)
+        }
+        if subject == "layer-new" {
+            self.Win().ActivateNamed("layer-new", appcore.NoVariant())
+            return .Ok(300)
+        }
+        if subject == "expand-layers" {
+            self.Win().SetLayersVisible(true)
+            return .Ok(300)
+        }
+        if subject == "select-last" {
+            const layer = c.Doc().ActiveLayer()
+            const last = cells.Handles<VectorNode>()
+            const k = numeric.ParseInt(a.At(1))
+            for i in range(numeric.MaxInt(0, layer.Children().Size() - k), layer.Children().Size(), 1) {
+                last.Add(layer.Children().At(i))
+            }
+            c.ApplySelection(last)
+            return .Ok(150)
+        }
+        if subject == "color-mode" {
+            c.Doc().Begin("mode")
+            c.Doc().SetColorMode(a.At(1))
+            if a.At(1) == "cmyk" {
+                ColorConvertDocumentToCmyk(c.Doc())
+            }
+            c.Doc().Commit()
+            return .Ok(300)
+        }
+        if subject == "proof" {
+            c.Doc().SetProof(a.At(1) == "on")
+            c.base().QueueDraw()
+            return .Ok(300)
+        }
+        if subject == "overprint" {
+            for n in c.Selection().Items() {
+                const f = n.FirstFill()
+                if !f.IsNull() {
+                    f.Paint().SetOverprint(true)
+                }
+            }
+            c.Doc().SetOverprintPreview(true)
+            c.Doc().EmitChanged()
+            return .Ok(300)
+        }
+        if subject == "plugin" {
+            PluginsRunCommand(self.Win(), PluginsGetDefault().Commands().At(0))
+            return .Ok(600)
+        }
+        if subject == "record" {
+            self.Win().Recorder().Start()
+            return .Ok(100)
+        }
+        if subject == "stop" {
+            self.Win().Recorder().Stop()
+            return .Ok(100)
+        }
+        if subject == "play" {
+            self.Win().Recorder().Play(c.Doc().Actions().At(c.Doc().Actions().Size() - 1))
+            return .Ok(600)
+        }
+        if subject == "transform-each" {
+            CommandsTransformEach(c, 1.0, 1.0, 0.0, 0.0, values.ParseReal(a.At(1)), false, false, -1, false, numeric.ParseInt(a.At(2)))
+            return .Ok(400)
+        }
+        if subject == "mask" {
+            CommandsOpacityMask(c, true, true, false)
+            return .Ok(300)
+        }
+        if subject == "perspective" {
+            c.Doc().Perspective().SetPoints(numeric.ParseInt(a.At(1)))
+            c.ApplyTool("perspective")
+            return .Ok(300)
+        }
+        if subject == "count" {
+            var total = 0
+            for n in c.Doc().AllNodes().Items() {
+                if n.KindName() == a.At(1) {
+                    total += 1
+                }
+            }
+            values.PrintError("script: count " + a.At(1) + " " + format.I32(total) + "\n")
+            return .Ok(50)
+        }
+        if subject == "grim" {
+            values.PrintError("script: grim " + a.At(1) + "\n")
+            return .Ok(1500)
+        }
+        if subject == "save" {
+            const done = FormatsSaveNative(c.Doc(), rest, 3) else fault { return .Err(fault) }
+            discard done
+            c.Doc().SetPath(.Some(strings.Copy(rest)))
+            c.Doc().SetModified(false)
+            return .Ok(300)
+        }
+        if subject == "export-svg" {
+            const o = NewSvgOptions()
+            o.SetNative(false)
+            const done = FormatsExportSvg(c.Doc(), rest, o) else fault { return .Err(fault) }
+            discard done
+            return .Ok(300)
+        }
+        if subject == "export-pdf" {
+            const o = NewPdfOptions()
+            if a.Size() > 2 {
+                o.SetStandard(a.At(2))
+            }
+            const got = ExportSavePdf(c.Doc(), a.At(1), o) else fault { return .Err(fault) }
+            return .Ok(500)
+        }
+        if subject == "export-png" {
+            const done = ExportSaveRaster(c.Doc(), a.At(1), c.Doc().CurrentArtboard().Rect(), values.ParseReal(a.At(2)) if a.Size() > 2 else 1.0, "png", true, cells.NullList<VectorNode>(), 92, false, true) else fault { return .Err(fault) }
+            discard done
+            return .Ok(400)
+        }
+        if subject == "place" {
+            const got = WindowActionsPlaceFile(self.Win(), rest, false) else fault { return .Err(fault) }
+            return .Ok(400)
+        }
+        if subject == "place-linked" {
+            const got = WindowActionsPlaceFile(self.Win(), rest, true) else fault { return .Err(fault) }
+            return .Ok(400)
+        }
+        if subject == "artboard" {
+            c.Doc().SetActiveArtboard(numeric.ParseInt(a.At(1)))
+            c.FitArtboard()
+            return .Ok(300)
+        }
+        if subject == "isolate" {
+            c.SetIsolation(c.Selection().At(0).AsGroupNode() if c.Selection().Size() > 0 else NoGroupNode())
+            c.base().QueueDraw()
+            return .Ok(200)
+        }
+        if subject == "anchors-all" {
+            for n in c.Selection().Items() {
+                const pn = n.AsPathNode()
+                if pn.IsNull() continue
+                const set = cells.IntSet().Ordered(cells.CompareInts)
+                for i in shapes.PathOpsAnchors(pn.Path()).Items() {
+                    discard set.Add(i)
+                }
+                c.Anchors().Set(pn.Clone(), set.Clone())
+            }
+            c.base().QueueDraw()
+            return .Ok(100)
+        }
+        if subject == "paste-svg" {
+            var svg Option<String> = .None
+            const got = values.ReadFile(rest) else fault { return .Err(fault) }
+            svg = .Some(got.Text())
+            CommandsPasteText(c, cells.OrEmpty(svg), "center")
+            return .Ok(300)
+        }
+        if subject == "close-dialogs" {
+            const app = values.Must(self.Win().base().Window.GetApplication())
+            const mine = self.Win().base().Window.Id()
+            for w in app.GetWindows() {
+                if w.Id() != mine { w.Close() }
+            }
+            return .Ok(300)
+        }
+        if subject == "quit" {
+            c.Doc().SetModified(false)
+            values.Must(self.Win().base().Window.GetApplication()).Quit()
+            return .Ok(100)
+        }
+        if subject == "print" {
+            ExportDialogsPrint(self.Win())
+            return .Ok(2500)
+        }
+        if subject == "dark" {
+            const iface = appcore.NewSettings("org.gnome.desktop.interface")
+            discard iface.SetString("color-scheme", "prefer-dark" if a.At(1) == "on" else "default")
+            return .Ok(900)
+        }
+        return .Err(values.NewFault("GLib.IOError.INVALID_ARGUMENT", "unknown command"))
+    }
+}
+
+fn NoTestScript() TestScript { TestScript { cell = cells.NullCell<testScriptData>() } }
+
+fn testScriptFields() testScriptData {
+
+    testScriptData {
+        win = NoVectorWindow()
+        lines = cells.NullList<String>()
+        index = 0
+    }
+}
+
+fn freshTestScript() TestScript {
+
+    TestScript { cell = cells.NewCell(testScriptFields()) }
+}
+
+fn NewTestScript() TestScript {
+    const made = freshTestScript()
+    made
+}
+
+@threadlocal
+var testScriptStartedKept bool = false
+
+fn TestScriptStarted() bool { testScriptStartedKept.With(fn(value bool) bool { value }) }
+
+fn SetTestScriptStarted(fresh bool) void {
+    testScriptStartedKept.Edit(fn(&value bool) void capture(fresh) { value = fresh })
+}
+
+fn TestScriptMaybeRun(win VectorWindow) void {
+    const path = values.EnvironmentText("SINGULARITY_VECTOR_TEST_SCRIPT")
+    if path.IsNone() || TestScriptStarted() return
+    SetTestScriptStarted(true)
+    var text Option<String> = .None
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = values.ReadFile(cells.OrEmpty(path)) else fault {
+            failure = .Some(fault)
+            break
+        }
+        text = .Some(got.Text())
+        break
+    }
+    match failure {
+        Some(e): {
+            values.PrintError("script: " + e.Message + "\n")
+            return
+        }
+        None: {}
+    }
+    const s = NewTestScript()
+    s.SetWin(win.Clone())
+    s.SetLines(cells.Split(cells.OrEmpty(text), "\n", 0))
+    const s2 = s.Clone()
+    discard sit.AddTimeout(0, 1200, fn() bool capture($s2) {
+        s2.Step()
+        return false
+    })
+}
+
+fn TestScriptPt(s String) shapes.Point {
+    const v = cells.Split(s, ",", 0)
+    shapes.NewPoint(values.ParseReal(v.At(0)), values.ParseReal(v.At(1) if v.Size() > 1 else "0"))
+}
+
+fn TestScriptMods(a cells.List<String>, from i32) u32 {
+    var m u32 = 0
+    for i in range(from, a.Size(), 1) {
+        if a.At(i) == "shift" {
+            m = m | sit.ModifierTypeShiftMask()
+        }
+        if a.At(i) == "alt" {
+            m = m | sit.ModifierTypeAltMask()
+        }
+        if a.At(i) == "ctrl" {
+            m = m | sit.ModifierTypeControlMask()
+        }
+    }
+    m
+}

@@ -1,0 +1,232 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.shapes
+import sinty.values
+import std.text
+
+fn line(acc shapes.PathData, d String, w f64, ends shapes.CapKind, join shapes.JoinKind) void {
+    acc.Append(shapes.CurveOffsetStroke(shapes.PathDataParseSvg(d), w, join, ends, 4.0, shapes.StrokeAlign.Center))
+}
+
+fn circle(acc shapes.PathData, x f64, y f64, r f64) void { acc.Append(shapes.NewPathDataEllipse(x, y, r, r)) }
+
+fn ring(acc shapes.PathData, x f64, y f64, r f64, w f64) void {
+    acc.Append(shapes.CurveOffsetStroke(shapes.NewPathDataEllipse(x, y, r, r), w, shapes.JoinKind.Round, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center))
+}
+
+fn square(acc shapes.PathData, x f64, y f64, size f64) void {
+    acc.Append(shapes.NewPathDataRect(x - size / 2.0, y - size / 2.0, size, size))
+}
+
+/// Writes one tool icon and gives the empty path of the next one.
+fn emit(folder String, name String, acc shapes.PathData) shapes.PathData {
+    const paths = cells.Handles<shapes.PathData>()
+    paths.Add(acc.Clone())
+    const clean = shapes.CurveBooleanUniteAll(paths)
+    const svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"16\" height=\"16\" viewBox=\"0 0 16 16\"><path fill=\"#2e3436\" d=\"" + clean.ToSvg(3) + "\"/></svg>\n"
+    match values.WriteFile(folder + "/vector-" + name + "-symbolic.svg", values.OctetsOfText(svg)) {
+        Ok(done): { discard done }
+        Err(problem): panic(problem.Message)
+    }
+    shapes.NewPathData()
+}
+
+fn drawIcons1(folder String) void {
+    var acc = shapes.NewPathData()
+    acc.Append(shapes.PathDataParseSvg("M3 1.5 L3 13.5 L6.2 10.6 L8.4 15 L10.3 14.1 L8.2 9.8 L12.5 9.6 Z"))
+    acc = emit(folder, "select", acc)
+    acc.Append(shapes.PathDataParseSvg("M3 1.5 L3 13.5 L6.2 10.6 L8.4 15 L10.3 14.1 L8.2 9.8 L12.5 9.6 Z"))
+    acc = shapes.CurveOffsetStroke(acc, 1.4, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    acc = emit(folder, "direct", acc)
+    line(acc, "M5 3 C1 4 1 10 5 11 C9 12 13 9 12 5 C11 1.5 7 2 5 3 Z", 1.4, shapes.CapKind.Round, shapes.JoinKind.Round)
+    line(acc, "M5 11 L4 14.5", 1.4, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "lasso", acc)
+    acc.Append(shapes.PathDataParseSvg("M8 1 L12 8 L9.5 14 L6.5 14 L4 8 Z"))
+    acc = shapes.CurveBooleanApply(acc, shapes.NewPathDataEllipse(8.0, 8.5, 1.4, 1.4), shapes.BoolOp.Subtract, false, false)
+    line(acc, "M8 1 L8 7.1", 1.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "pen", acc)
+    line(acc, "M2 13 C5 4 11 4 14 13", 1.5, shapes.CapKind.Round, shapes.JoinKind.Round)
+    square(acc, 2.0, 13.0, 3.0)
+    square(acc, 14.0, 13.0, 3.0)
+    circle(acc, 8.0, 6.2, 1.8)
+    acc = emit(folder, "curvature", acc)
+    line(acc, "M2.5 13.5 L11.5 4.5", 3.2, shapes.CapKind.Butt, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M11.5 2 L14 4.5 L12.5 6 L10 3.5 Z"))
+    acc.Append(shapes.PathDataParseSvg("M1.5 14.5 L2 12 L4 14 Z"))
+    acc = emit(folder, "pencil", acc)
+    line(acc, "M14 2 L7 9", 1.6, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M7.5 8.5 C9 10 8 13 5 14 C3.5 14.5 2 14.5 1.5 14.5 C2.5 13.5 2.5 12 3.5 10.5 C4.5 9 6 7.5 7.5 8.5 Z"))
+    acc = emit(folder, "brush", acc)
+    acc.Append(shapes.PathDataParseSvg("M7.5 8.5 C9 10 8 13 5 14 C3.5 14.5 2 14.5 1.5 14.5 C2.5 13.5 2.5 12 3.5 10.5 C4.5 9 6 7.5 7.5 8.5 Z"))
+    line(acc, "M14 2 L7 9", 1.6, shapes.CapKind.Round, shapes.JoinKind.Round)
+    circle(acc, 13.0, 13.0, 2.0)
+    acc = emit(folder, "blob", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataRect(2.5, 3.5, 11.0, 9.0), 1.5, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    acc = emit(folder, "rectangle", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataRoundRect(2.5, 3.5, 11.0, 9.0, 3.0), 1.5, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    acc = emit(folder, "rounded", acc)
+    ring(acc, 8.0, 8.0, 5.5, 1.5)
+    acc = emit(folder, "ellipse", acc)
+    line(acc, "M8 2 L13.7 6.1 L11.5 12.9 L4.5 12.9 L2.3 6.1 Z", 1.5, shapes.CapKind.Butt, shapes.JoinKind.Miter)
+    acc = emit(folder, "polygon", acc)
+    discard acc
+}
+
+fn drawIcons2(folder String) void {
+    var acc = shapes.NewPathData()
+    const star = NewLiveShape()
+    star.SetKind("star")
+    star.SetCx(8.0)
+    star.SetCy(8.6)
+    star.SetW(14.0)
+    star.SetH(14.0)
+    star.SetSides(5)
+    star.SetInner(0.45)
+    acc = shapes.CurveOffsetStroke(star.Build(), 1.3, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    acc = emit(folder, "star", acc)
+    line(acc, "M2.5 13.5 L13.5 2.5", 1.5, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "line", acc)
+    acc.Append(shapes.PathDataParseSvg("M2 2 L14 2 L14 5 L12.8 5 L12.3 3.6 L9.2 3.6 L9.2 12.4 L11 13 L11 14 L5 14 L5 13 L6.8 12.4 L6.8 3.6 L3.7 3.6 L3.2 5 L2 5 Z"))
+    acc = emit(folder, "text", acc)
+    line(acc, "M1.5 11 C4 4 12 4 14.5 11", 1.2, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M5 6 L11 6 L11 7.3 L8.8 7.3 L8.8 12 L7.2 12 L7.2 7.3 L5 7.3 Z"))
+    acc = emit(folder, "text-path", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataRect(2.5, 2.5, 11.0, 11.0), 1.0, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    acc.Append(shapes.PathDataParseSvg("M4.5 5 L11.5 5 L11.5 6.3 L4.5 6.3 Z M4.5 7.5 L11.5 7.5 L11.5 8.8 L4.5 8.8 Z M4.5 10 L9 10 L9 11.3 L4.5 11.3 Z"))
+    acc = emit(folder, "text-area", acc)
+    ring(acc, 4.0, 12.0, 2.2, 1.4)
+    ring(acc, 4.0, 4.0, 2.2, 1.4)
+    line(acc, "M5.8 10.6 L14 3", 1.3, shapes.CapKind.Round, shapes.JoinKind.Round)
+    line(acc, "M5.8 5.4 L14 13", 1.3, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "scissors", acc)
+    acc.Append(shapes.PathDataParseSvg("M2 14 L9 3 C10 1.5 12 1.5 13.5 2.8 L5 14 Z"))
+    line(acc, "M9.5 9 L14.5 14", 1.2, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "knife", acc)
+    acc.Append(shapes.PathDataParseSvg("M6 14 L2 10 L9 3 L14 8 L8 14 Z"))
+    acc = shapes.CurveBooleanApply(acc, shapes.PathDataParseSvg("M2 10 L5.5 6.5 L10.5 11.5 L8 14 L6 14 Z"), shapes.BoolOp.Subtract, false, false)
+    acc.Append(shapes.CurveOffsetStroke(shapes.PathDataParseSvg("M2 10 L5.5 6.5 L10.5 11.5 L8 14 L6 14 Z"), 1.0, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center))
+    line(acc, "M8 14.5 L14.5 14.5", 1.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "eraser", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataEllipse(6.0, 7.0, 4.0, 4.0), 1.2, shapes.JoinKind.Round, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    acc.Append(shapes.CurveOffsetStroke(shapes.NewPathDataEllipse(10.0, 9.0, 4.0, 4.0), 1.2, shapes.JoinKind.Round, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center))
+    acc.Append(shapes.CurveBooleanApply(shapes.NewPathDataEllipse(6.0, 7.0, 4.0, 4.0), shapes.NewPathDataEllipse(10.0, 9.0, 4.0, 4.0), shapes.BoolOp.Intersect, false, false))
+    line(acc, "M11 11 L14.5 14.5", 1.5, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "shape-builder", acc)
+    acc.Append(shapes.PathDataParseSvg("M3 7 L8 2 L13 7 L8 12 Z"))
+    acc = shapes.CurveOffsetStroke(acc, 1.3, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    acc.Append(shapes.PathDataParseSvg("M3 7 L13 7 L8 12 Z"))
+    acc.Append(shapes.PathDataParseSvg("M13.5 9 C14.5 11 15 12 15 13 C15 14 14.3 14.6 13.5 14.6 C12.7 14.6 12 14 12 13 C12 12 12.5 11 13.5 9 Z"))
+    acc = emit(folder, "live-paint", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataRect(2.5, 2.5, 11.0, 11.0), 1.0, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    line(acc, "M4.5 11.5 L11.5 4.5", 1.4, shapes.CapKind.Round, shapes.JoinKind.Round)
+    circle(acc, 4.5, 11.5, 1.8)
+    square(acc, 11.5, 4.5, 3.0)
+    acc = emit(folder, "gradient", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataRect(2.5, 2.5, 11.0, 11.0), 1.0, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    line(acc, "M2.5 8 C6 6 10 10 13.5 8", 1.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    line(acc, "M8 2.5 C6 6 10 10 8 13.5", 1.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    circle(acc, 8.0, 8.0, 1.6)
+    acc = emit(folder, "mesh", acc)
+    discard acc
+}
+
+fn drawIcons3(folder String) void {
+    var acc = shapes.NewPathData()
+    line(acc, "M1.5 8 C4 3 6 3 8 8 C10 13 12 13 14.5 8", 1.2, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M5.3 3.2 L6.6 3.2 L6.6 8 L5.3 8 Z"))
+    acc.Append(shapes.PathDataParseSvg("M5.3 3.2 L6.6 3.2 L6.6 1.6 L5.3 1.6 Z"))
+    line(acc, "M5.95 1.5 L5.95 6.5", 0.9, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "width", acc)
+    acc.Append(shapes.PathDataParseSvg("M11.5 1.5 L14.5 4.5 L12.8 6.2 L9.8 3.2 Z"))
+    line(acc, "M10.5 5.5 L3 13", 2.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M1.5 14.5 L2 12.5 L3.5 14 Z"))
+    acc = emit(folder, "eyedropper", acc)
+    circle(acc, 3.5, 12.5, 2.3)
+    square(acc, 12.5, 3.5, 4.4)
+    circle(acc, 6.5, 9.5, 1.7)
+    circle(acc, 9.5, 6.5, 1.7)
+    acc = emit(folder, "blend", acc)
+    line(acc, "M13 8 A5 5 0 1 1 8 3", 1.5, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M6 0.8 L10 3 L6 5.2 Z"))
+    acc = emit(folder, "rotate", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataRect(2.5, 6.5, 7.0, 7.0), 1.0, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    line(acc, "M7 9 L13 3", 1.4, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M9 2.5 L13.5 2.5 L13.5 7 Z"))
+    acc = emit(folder, "scale", acc)
+    line(acc, "M8 1 L8 15", 1.0, shapes.CapKind.Butt, shapes.JoinKind.Round)
+    acc.Append(shapes.PathDataParseSvg("M6.5 3 L6.5 13 L1.5 13 Z"))
+    acc.Append(shapes.CurveOffsetStroke(shapes.PathDataParseSvg("M9.5 3 L9.5 13 L14.5 13 Z"), 1.0, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center))
+    acc = emit(folder, "reflect", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataRect(3.5, 3.5, 9.0, 9.0), 1.5, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    line(acc, "M3.5 0.5 L3.5 3.5", 1.0, shapes.CapKind.Butt, shapes.JoinKind.Round)
+    line(acc, "M0.5 3.5 L3.5 3.5", 1.0, shapes.CapKind.Butt, shapes.JoinKind.Round)
+    line(acc, "M12.5 12.5 L12.5 15.5", 1.0, shapes.CapKind.Butt, shapes.JoinKind.Round)
+    line(acc, "M12.5 12.5 L15.5 12.5", 1.0, shapes.CapKind.Butt, shapes.JoinKind.Round)
+    acc = emit(folder, "artboard", acc)
+    acc.Append(shapes.PathDataParseSvg("M5 7 L5 2.5 C5 1.5 6.5 1.5 6.5 2.5 L6.5 6.5 L6.5 2 C6.5 1 8 1 8 2 L8 6.5 L8 2.5 C8 1.5 9.5 1.5 9.5 2.5 L9.5 7 L9.5 4.5 C9.5 3.5 11 3.5 11 4.5 L11 10 C11 13 9.5 14.5 7.5 14.5 C5.5 14.5 4.5 13.5 3.5 12 L2 9.5 C1.5 8.5 2.8 7.8 3.5 8.6 L5 10.5 Z"))
+    acc = emit(folder, "hand", acc)
+    ring(acc, 6.5, 6.5, 4.5, 1.5)
+    line(acc, "M10 10 L14.5 14.5", 2.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "zoom", acc)
+    line(acc, "M1 13 L8 3 L15 13 Z", 1.0, shapes.CapKind.Butt, shapes.JoinKind.Miter)
+    line(acc, "M8 3 L8 13", 1.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    line(acc, "M4.5 8 L11.5 8", 1.0, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "perspective", acc)
+    circle(acc, 4.0, 4.0, 2.0)
+    circle(acc, 11.0, 5.0, 1.6)
+    circle(acc, 6.0, 11.0, 1.4)
+    circle(acc, 12.0, 12.0, 2.2)
+    acc.Append(shapes.PathDataParseSvg("M7 7 L9 6.2 L8.5 8.5 Z"))
+    acc = emit(folder, "symbol-sprayer", acc)
+    acc = shapes.CurveOffsetStroke(shapes.NewPathDataEllipse(8.0, 8.0, 3.0, 3.0), 1.0, shapes.JoinKind.Round, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    var turn = 0
+    while turn < 8 {
+        const a = values.Real(turn) * numeric.Pi() / 4.0
+        circle(acc, 8.0 + numeric.Cos(a) * 6.0, 8.0 + numeric.Sin(a) * 6.0, 1.3)
+        turn += 1
+    }
+    acc = emit(folder, "repeat", acc)
+    discard acc
+}
+
+fn drawIcons4(folder String) void {
+    var acc = shapes.NewPathData()
+    acc = shapes.CurveOffsetStroke(shapes.PathDataParseSvg("M2 4 C6 1 10 7 14 4 L14 12 C10 15 6 9 2 12 Z"), 1.2, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center)
+    line(acc, "M5.5 3.3 L5.5 11.5", 0.9, shapes.CapKind.Round, shapes.JoinKind.Round)
+    line(acc, "M10.5 4.7 L10.5 12.7", 0.9, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "envelope", acc)
+    acc.Append(shapes.PathDataParseSvg("M3 5 L8 2 L13 5 L8 8 Z"))
+    acc.Append(shapes.CurveOffsetStroke(shapes.PathDataParseSvg("M3 5 L3 11 L8 14 L13 11 L13 5"), 1.2, shapes.JoinKind.Miter, shapes.CapKind.Butt, 4.0, shapes.StrokeAlign.Center))
+    line(acc, "M8 8 L8 14", 1.2, shapes.CapKind.Round, shapes.JoinKind.Round)
+    acc = emit(folder, "3d", acc)
+    acc.Append(shapes.PathDataParseSvg("M2 14 L2 9 L5 9 L5 14 Z M6.5 14 L6.5 4 L9.5 4 L9.5 14 Z M11 14 L11 7 L14 7 L14 14 Z"))
+    acc = emit(folder, "graph", acc)
+    discard acc
+}
+
+fn drawAllIcons(folder String) void {
+    drawIcons1(folder)
+    drawIcons2(folder)
+    drawIcons3(folder)
+    drawIcons4(folder)
+}
+
+/// The tool icons the program ships are drawn by its own engine.
+test "tool icons" {
+    const folder = cells.Or(values.EnvironmentText("TMPDIR"), ".") + "/vector-icons"
+    discard values.MakeDirectories(folder)
+    drawAllIcons(folder)
+    var same = 0
+    var seen = 0
+    for name in cells.TextsOf(["select", "direct", "lasso", "pen", "curvature", "pencil", "brush", "blob", "rectangle", "rounded", "ellipse", "polygon", "star", "line", "text", "scissors", "knife", "eraser", "shape-builder", "gradient", "mesh", "width", "eyedropper", "blend", "rotate", "scale", "reflect", "artboard", "hand", "zoom", "perspective", "repeat", "envelope", "3d", "graph"]).Items() {
+        const file = "vector-" + name + "-symbolic.svg"
+        const drawn = values.ReadFile(folder + "/" + file) else fault { panic(fault.Message) }
+        const shipped = values.ReadFile("../data/icons/actions/" + file) else { continue }
+        seen += 1
+        if text.Equal(drawn.Text(), shipped.Text()) { same += 1 }
+    }
+    expect(seen > 0)
+    expect(same == seen)
+}

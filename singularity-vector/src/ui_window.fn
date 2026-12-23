@@ -204,7 +204,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
     fn SetCanvas(self, value VectorCanvas) void { self.cell.Edit(fn(&data vectorWindowData) void capture(value) { data.canvas = value.Clone() }) }
 
     fn InspectorFrame(self) sit.WidgetRef {
-        return self.Inspector().base.AsWidget()
+        return self.Inspector().base().AsWidget()
     }
 
     fn BuildWelcome(self) sit.WidgetRef {
@@ -322,11 +322,11 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         self.Inspector().AddPage("libraries", i18n.Tr("Libraries"), self.Libraries().base().AsWidget())
         const owner6 = self.Clone()
         discard self.Inspector().Stack().OnNotify("visible-child-name", fn() void capture($owner6) {
-            if !owner6.Inspector().base.GetVisible() {
+            if !owner6.Inspector().base().GetVisible() {
                 owner6.SetInspectorVisible(true)
             }
         })
-        workspace.Append(self.Inspector().base)
+        workspace.Append(self.Inspector().base())
         return workspace.AsWidget()
     }
 
@@ -556,7 +556,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
             }
         }
         const owner13 = self.Clone()
-        discard self.Canvas().base().OnResize(fn(width i32, height i32) void capture($owner13) { owner13.FitTools(height) })
+        self.Canvas().base().OnResize(fn(width i32, height i32) void capture($owner13) { owner13.FitTools(height) })
 
         self.CanvasHost().Append(self.Canvas().base())
         self.UpdateToolTooltips()
@@ -645,8 +645,8 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
             const im = n.AsImageNode()
             if im.IsNull() || im.Link() != path continue
             if pix.Width() != im.PixelWidth() || pix.Height() != im.PixelHeight() {
-                const sx = f64.From(im.PixelWidth()) \/ f64.From(pix.Width())
-                const sy = f64.From(im.PixelHeight()) \/ f64.From(pix.Height())
+                const sx = f64.From(im.PixelWidth()) / f64.From(pix.Width())
+                const sy = f64.From(im.PixelHeight()) / f64.From(pix.Height())
                 im.SetMatrix(TransformsMultiply(sit.NewMatrix(sx, 0.0, 0.0, sy, 0.0, 0.0), im.Matrix()))
                 im.SetPixelWidth(pix.Width())
                 im.SetPixelHeight(pix.Height())

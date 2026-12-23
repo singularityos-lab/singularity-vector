@@ -1,0 +1,136 @@
+package main
+
+import sinty
+import sinty.cells
+import sinty.numeric
+import sinty.values
+import sit
+
+struct inspectorPanelData {
+    box Option<sit.Box>
+    target i32
+    switcher Option<sinty.SidebarTabs>
+    stack Option<sit.Stack>
+}
+
+struct InspectorPanel implements cells.Handle<InspectorPanel> {
+    native Option<sit.CustomWidget>
+    cell cells.Cell<inspectorPanelData>
+
+    fn Clone(self) InspectorPanel { InspectorPanel { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other InspectorPanel) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.CustomWidget { values.Must(self.native) }
+
+    fn Box(self) sit.Box { cells.Read(self.cell, fn(data inspectorPanelData) sit.Box { values.Must(data.box) }) }
+
+    fn SetBox(self, value sit.Box) void { self.cell.Edit(fn(&data inspectorPanelData) void capture(value) { data.box = .Some(value) }) }
+
+    fn Target(self) i32 { cells.Read(self.cell, fn(data inspectorPanelData) i32 { data.target }) }
+
+    fn SetTarget(self, value i32) void { self.cell.Edit(fn(&data inspectorPanelData) void capture(value) { data.target = value }) }
+
+    fn Switcher(self) sinty.SidebarTabs { cells.Read(self.cell, fn(data inspectorPanelData) sinty.SidebarTabs { values.Must(data.switcher) }) }
+
+    fn SetSwitcher(self, value sinty.SidebarTabs) void { self.cell.Edit(fn(&data inspectorPanelData) void capture(value) { data.switcher = .Some(value) }) }
+
+    fn Stack(self) sit.Stack { cells.Read(self.cell, fn(data inspectorPanelData) sit.Stack { values.Must(data.stack) }) }
+
+    fn SetStack(self, value sit.Stack) void { self.cell.Edit(fn(&data inspectorPanelData) void capture(value) { data.stack = .Some(value) }) }
+
+    fn Page(self) String {
+        return self.Stack().GetVisibleChildName()
+    }
+
+    fn SetPage(self, valueValue String) void {
+        self.Stack().SetVisibleChildName(valueValue)
+    }
+
+    fn AddPage(self, name String, title String, content sit.WidgetRef) void {
+        const s = sit.NewScrolledWindow()
+        const policy = s.GetPolicy()
+        s.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+        s.SetVexpand(true)
+        content.SetMarginStart(14)
+        content.SetMarginEnd(14)
+        content.SetMarginTop(4)
+        content.SetMarginBottom(24)
+        s.SetChild(content)
+        discard self.Stack().AddTitled(s, name, title)
+        self.Switcher().Switcher.AddOption(name, title)
+    }
+
+    fn measure(self, orientation sit.Orientation) sit.CustomMeasure {
+        const target = self.Target()
+        if orientation == sit.Orientation.Horizontal return sit.CustomMeasure { Minimum = target Natural = target MinimumBaseline = -1 NaturalBaseline = -1 }
+        const size = self.Box().Measure(orientation, target)
+        sit.CustomMeasure { Minimum = size.Minimum Natural = size.Natural MinimumBaseline = -1 NaturalBaseline = -1 }
+    }
+}
+
+fn NoInspectorPanel() InspectorPanel { InspectorPanel { native = .None cell = cells.NullCell<inspectorPanelData>() } }
+
+fn inspectorPanelFields() inspectorPanelData {
+
+    inspectorPanelData {
+        box = .None
+        target = 0
+        switcher = .None
+        stack = .None
+    }
+}
+
+fn freshInspectorPanel() InspectorPanel {
+    const base = sit.NewCustomWidget("widget")
+    InspectorPanel { native = .Some(base) cell = cells.NewCell(inspectorPanelFields()) }
+}
+
+fn NewInspectorPanel(width i32) InspectorPanel {
+    const made = freshInspectorPanel()
+    made.SetTarget(width)
+    made.base().AddCssClass("sx-inspector")
+    made.base().SetHexpand(false)
+    made.base().SetOverflow(sit.Overflow.Hidden)
+    made.SetBox(sit.NewBox(sit.Orientation.Vertical, 0))
+    made.Box().AddCssClass("sx-inspector-body")
+    made.Box().SetParent(made.base())
+    made.SetStack(sit.NewStack())
+    made.Stack().SetVexpand(true)
+    made.Stack().SetTransitionType(sit.StackTransitionType.Crossfade)
+    made.Stack().SetTransitionDuration(150)
+    made.SetSwitcher(sinty.NewSidebarTabs(.None))
+    made.Switcher().Switcher.Root.SetMarginBottom(0)
+    const header = sit.NewBox(sit.Orientation.Horizontal, 6)
+    header.AddCssClass("sx-inspector-header")
+    sinty.ApplyDefaultBubbleInset(header)
+    header.Append(made.Switcher().Switcher.Root)
+    made.Box().Append(header)
+    made.Box().Append(made.Stack())
+    const measured = made.Clone()
+    made.base().SetRequestMode(sit.SizeRequestMode.HeightForWidth)
+    made.base().OnMeasure(fn(orientation sit.Orientation, forSize i32) sit.CustomMeasure capture($measured) {
+        discard forSize
+        measured.measure(orientation)
+    })
+    const placed = made.Clone()
+    made.base().OnAllocate(fn(width i32, height i32, baseline i32) void capture($placed) {
+        placed.Box().Allocate(numeric.MaxInt(width, 0), height, baseline, sit.NewTransform())
+    })
+    const picked = made.Clone()
+    made.Switcher().Switcher.OnSelected(fn(name String) void capture($picked) {
+        if picked.Page() != name { picked.SetPage(name) }
+    })
+    const owner = made.Clone()
+    discard made.Stack().OnNotify("visible-child-name", fn() void capture($owner) {
+        const shown = owner.Page()
+        if shown != "" && owner.Switcher().Switcher.Active() != shown {
+            owner.Switcher().Switcher.SetActive(shown)
+        }
+    })
+    made
+}

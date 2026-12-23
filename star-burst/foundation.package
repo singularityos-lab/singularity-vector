@@ -1,0 +1,14 @@
+format foundation.package/v1
+name vector.starburst
+version 0.2.0
+language 1
+fcs strict
+native_library c
+native_name star-burst
+target linux
+source src
+dependency sinty.numeric 0.1.4 path ../../libsinty-own/repo/numeric
+dependency sinty.jsondoc 0.1.0 path ../../libsinty-own/repo/jsondoc
+dependency sinty.values 0.1.0 path ../../libsinty-own/repo/values
+native_source native/star_burst.c target linux
+foreign c star-burst-native 0.1.0 path native abi c/v1

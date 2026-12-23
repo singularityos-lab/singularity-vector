@@ -1,0 +1,379 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.fibers
+import sinty.i18n
+import sinty.jsondoc
+import sinty.platform
+import sinty.shapes
+import sinty.streams
+import sinty.values
+import sit
+import sit.gio as gio
+import std.format
+import std.text as strings
+
+/// Returns the window as its plugins see it.
+fn NewPluginHostImpl(win VectorWindow) Host {
+    const kept = win.Weak()
+    NewHost(fn(request HostRequest, value String) String capture($kept) {
+        const window = kept.Get()
+        match request {
+            DocumentJson: { return NativeFormatToString(window.Doc(), false, false) }
+            SetDocumentJson: { pluginHostSetDocument(window, value) }
+            SelectionIds: {
+                const ids = cells.Texts()
+                for n in window.Canvas().Selection().Items() { ids.Add(n.IdValue()) }
+                return cells.Join("\n", ids)
+            }
+            RunAction: { window.ActivateNamed(value, appcore.NoVariant()) }
+            SelectIds: {
+                const list = cells.Handles<VectorNode>()
+                for id in cells.Split(value, "\n", 0).Items() {
+                    const n = window.Doc().Find(id)
+                    if !n.IsNull() { list.Add(n.Clone()) }
+                }
+                window.Canvas().ApplySelection(list)
+            }
+            Message: { window.Toast(value) }
+        }
+        ""
+    })
+}
+
+fn pluginHostSetDocument(win VectorWindow, value String) void {
+    const parser = jsondoc.NewParser()
+    const loaded = parser.LoadFromData(value) else fault {
+        pluginHostFailed(win, fault)
+        return
+    }
+    discard loaded
+    win.Doc().Begin(i18n.Tr("Plugin"))
+    const done = NativeFormatDocumentIn(win.Doc(), parser.GetRoot().GetObject(), false) else fault {
+        pluginHostFailed(win, fault)
+        return
+    }
+    discard done
+    win.Doc().EnsureIds()
+    win.Doc().Commit()
+    win.Doc().EmitStructureChanged()
+}
+
+fn pluginHostFailed(win VectorWindow, problem values.Fault) void {
+    win.Doc().Cancel()
+    values.Warn("Vector: plugin document update failed: " + problem.Message)
+}
+
+struct pluginsData {
+    commands cells.List<Command>
+    exporters cells.List<Exporter>
+    modules cells.List<String>
+}
+
+struct Plugins implements cells.Handle<Plugins> {
+    cell cells.Cell<pluginsData>
+
+    fn Clone(self) Plugins { Plugins { cell = self.cell.Clone() } }
+
+    fn Same(self, other Plugins) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn Commands(self) cells.List<Command> { cells.Read(self.cell, fn(data pluginsData) cells.List<Command> { data.commands.Clone() }) }
+
+    fn SetCommands(self, value cells.List<Command>) void { self.cell.Edit(fn(&data pluginsData) void capture(value) { data.commands = value.Clone() }) }
+
+    fn Exporters(self) cells.List<Exporter> { cells.Read(self.cell, fn(data pluginsData) cells.List<Exporter> { data.exporters.Clone() }) }
+
+    fn SetExporters(self, value cells.List<Exporter>) void { self.cell.Edit(fn(&data pluginsData) void capture(value) { data.exporters = value.Clone() }) }
+
+    fn Modules(self) cells.List<String> { cells.Read(self.cell, fn(data pluginsData) cells.List<String> { data.modules.Clone() }) }
+
+    fn SetModules(self, value cells.List<String>) void { self.cell.Edit(fn(&data pluginsData) void capture(value) { data.modules = value.Clone() }) }
+}
+
+fn NoPlugins() Plugins { Plugins { cell = cells.NullCell<pluginsData>() } }
+
+fn pluginsFields() pluginsData {
+
+    pluginsData {
+        commands = cells.NewList<Command>(fn(value Command) Command { value }, fn(left Command, right Command) bool { false })
+        exporters = cells.NewList<Exporter>(fn(value Exporter) Exporter { value }, fn(left Exporter, right Exporter) bool { false })
+        modules = cells.Texts()
+    }
+}
+
+fn freshPlugins() Plugins {
+
+    Plugins { cell = cells.NewCell(pluginsFields()) }
+}
+
+fn NewPlugins() Plugins {
+    const made = freshPlugins()
+    const found = cells.Texts()
+    for d in PluginsSearchDirs().Items() {
+        if !values.IsDirectory(d) continue
+        addPluginFiles(d, found)
+        const names = values.ListDirectory(d) else { continue }
+        for name in names.Items() {
+            const sub = values.JoinPath([strings.Copy(d), strings.Copy(name)])
+            if values.IsDirectory(sub) { addPluginFiles(sub, found) }
+        }
+    }
+    for file in found.Items() { made.load(file) }
+    made
+}
+
+/// Adds the descriptions of the plugins that lie in a folder.
+fn addPluginFiles(folder String, found cells.List<String>) void {
+    const names = values.ListDirectory(folder) else { return }
+    for name in names.Items() {
+        if strings.EndsWith(name, ".plugin") { found.Add(values.JoinPath([strings.Copy(folder), strings.Copy(name)])) }
+    }
+}
+
+methods Plugins {
+    fn load(self, file String) void {
+        const keys = platform.NewKeyFile()
+        const read = keys.LoadFromFile(file, 0) else { return }
+        discard read
+        const name = keys.GetString("Plugin", "Module") else { return }
+        if self.Modules().Contains(name) return
+        const handle = loadPlugin(values.JoinPath([values.DirectoryName(file), "lib" + name + ".so"]))
+        if handle == 0 return
+        self.Modules().Add(strings.Copy(name))
+        if pluginOffers(handle, 0) { self.Commands().Add(Command { handle = handle }) }
+        if pluginOffers(handle, 1) { self.Exporters().Add(Exporter { handle = handle }) }
+    }
+}
+
+@threadlocal
+var pluginsInstanceKept Plugins = NoPlugins()
+
+fn PluginsInstance() Plugins { pluginsInstanceKept.With(fn(value Plugins) Plugins { value.Clone() }) }
+
+fn SetPluginsInstance(fresh Plugins) void {
+    pluginsInstanceKept.Edit(fn(&value Plugins) void capture(fresh) { value = fresh.Clone() })
+}
+
+fn PluginsGetDefault() Plugins {
+    if PluginsInstance().IsNull() {
+        SetPluginsInstance(NewPlugins())
+    }
+    PluginsInstance()
+}
+
+fn PluginsSearchDirs() cells.List<String> {
+    var dirs = cells.Texts()
+    const env = values.EnvironmentText("SINGULARITY_VECTOR_PLUGIN_PATH")
+    if !env.IsNone() {
+        for p in cells.Split(cells.OrEmpty(env), ":", 0).Items() {
+            if p != "" {
+                dirs.Add(strings.Copy(p))
+            }
+        }
+    }
+    match gio.FileReadLink("/proc/self/exe") {
+        Ok(exe): {
+            const prefix = values.DirectoryName(values.DirectoryName(exe))
+            for libdir in cells.TextsOf(["lib", "lib64", "lib/x86_64-linux-gnu", "lib/aarch64-linux-gnu"]).Items() {
+                dirs.Add(values.JoinPath([strings.Copy(prefix), strings.Copy(libdir), "singularity-vector", "plugins"]))
+            }
+        }
+        Err(problem): { discard problem }
+    }
+    dirs.Add(values.JoinPath([values.UserDataDirectory(), "singularity-vector", "plugins"]))
+    dirs.Copy()
+}
+
+fn PluginsRunCommand(win VectorWindow, cmd Command) void {
+    const done = cmd.Run(NewPluginHostImpl(win)) else fault {
+        FormsMessage(win.base().Window, i18n.Tr("Plugin Failed"), fault.Message)
+        return
+    }
+    discard done
+}
+
+fn PluginsShow(win VectorWindow) void {
+    const p = PluginsGetDefault()
+    const body = sit.NewBox(sit.Orientation.Vertical, 12)
+    const dlg = FormsForm(win.base().Window, i18n.Tr("Plugins"), i18n.Tr("Close"), body, NewDone(fn() void {
+
+    }), 440)
+    const g = sinty.NewPreferencesGroup(i18n.Tr("Installed Plugins"))
+    for cmd in p.Commands().Items() {
+        const c = cmd
+        const row = sinty.NewActionRow(c.Title(), i18n.Tr("Command"))
+        const win2 = win.Clone()
+        row.AddSuffix(FormsTextButton(i18n.Tr("Run"), NewDone(fn() void capture($win2, c, dlg) {
+            PluginsRunCommand(win2, c)
+            dlg.CloseDialog()
+        })))
+        g.AddRow(row.AsWidget())
+    }
+    for ex in p.Exporters().Items() {
+        const e = ex
+        const row = sinty.NewActionRow(e.Title(), i18n.Fill1(i18n.Tr("Exporter, .%s"), e.Suffix()))
+        const win2 = win.Clone()
+        row.AddSuffix(FormsTextButton(i18n.Tr("Export"), NewDone(fn() void capture($win2, e) {
+            const dialog = sit.NewFileDialog()
+            dialog.SetInitialName(win2.BaseName() + "." + e.Suffix())
+            const win3 = win2.Clone()
+            fibers.Start(fn() void capture(dialog, $win3, e) {
+                var failure Option<values.Fault> = .None
+                while true {
+                    const answered = FormsSaveFile(win3.base().Window, dialog) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    const file = answered.Clone()
+                    if file.IsNull() return
+                    const content = e.Export(NativeFormatToString(win3.Doc(), true, false)) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    const done = values.WriteFile(cells.OrEmpty(file.GetPath()), content) else fault {
+                        failure = .Some(fault)
+                        break
+                    }
+                    discard done
+                    win3.Toast(i18n.Fill1(i18n.Tr("Exported %s"), cells.OrEmpty(file.GetBasename())))
+                    break
+                }
+                match failure {
+                    Some(err): {
+                        if !err.Matches("Sit.DialogError.DISMISSED") {
+                            FormsMessage(win3.base().Window, i18n.Tr("Plugin Failed"), err.Message)
+                        }
+                    }
+                    None: {}
+                }
+            })
+        })))
+        g.AddRow(row.AsWidget())
+    }
+    if p.Commands().Size() == 0 && p.Exporters().Size() == 0 {
+        g.SetDescription(i18n.Tr("No plugins are installed. Plugins are loaded from the singularity-vector/plugins folder in your data directory."))
+    }
+    body.Append(g.AsWidget())
+    dlg.OpenDialog()
+}
+
+fn VectorizerRun(win VectorWindow) void {
+    var im = NoImageNode()
+    for n in win.Canvas().Selection().Items() {
+        if n.IsImageNode() {
+            im = n.AsImageNode()
+        }
+    }
+    if im.IsNull() {
+        win.Toast(i18n.Tr("Select an image to vectorize."))
+        return
+    }
+    const command = win.Settings().GetString("vectorizer-command") if !win.Settings().IsNull() else ""
+    if cells.Strip(command) == "" {
+        const opts = shapes.NewTraceOptions()
+        opts.SetMode("color")
+        opts.SetColors(12)
+        opts.SetNoise(4.0)
+        opts.SetIgnoreWhite(true)
+        ImageTraceRun(win.Canvas(), im, opts)
+        win.Toast(i18n.Tr("Vectorized with the built-in tracer. Set a local vectorizer command in Settings to use your own model."))
+        return
+    }
+    var failure Option<values.Fault> = .None
+    while true {
+        const got = VectorizerRunCommand(win.Doc(), im, command) else fault {
+            failure = .Some(fault)
+            break
+        }
+        const node = got.Clone()
+        win.Doc().Begin(i18n.Tr("Vectorize"))
+        const parent = im.base.Parent()
+        const index = parent.Children().IndexOf(im.base)
+        parent.Remove(im.base)
+        parent.Add(node, index)
+        win.Doc().EnsureIds()
+        win.Doc().Commit()
+        win.Canvas().SelectOnly(node)
+        break
+    }
+    match failure {
+        Some(e): {
+            FormsMessage(win.base().Window, i18n.Tr("Can't Vectorize"), e.Message)
+        }
+        None: {}
+    }
+}
+
+fn VectorizerRunCommand(doc VectorDocument, im ImageNode, command String) Result<VectorNode, values.Fault> {
+    const tmp = values.JoinPath([values.TemporaryDirectory(), "vector-vectorize-" + format.U32(values.RandomUint()) + ".png"])
+    var left Option<values.Fault> = .None
+    while true {
+        const rawSurface = RendererImageSurface(im, doc)
+        if rawSurface.IsNull() {
+            left = .Some(values.NewFault("GLib.IOError.NOT_FOUND", i18n.Tr("The image data is not available.")))
+            break
+        }
+        const saved = values.WriteFile(tmp, rawSurface.Png())
+        discard saved
+        const parsed = gio.ShellParseArgv(command) else problem {
+            left = .Some(values.NewFault("GLib.ShellError.FAILED", problem.Message))
+            break
+        }
+        const full = cells.Texts()
+        for argument in parsed { full.Add(strings.Copy(argument)) }
+        full.Add(strings.Copy(tmp))
+        var stdoutText Option<String> = .None
+        var stderrText Option<String> = .None
+        const started = streams.NewSubprocess(full, streams.StdoutPipe() | streams.StderrPipe()) else fault {
+            left = .Some(fault)
+            break
+        }
+        const finished = started.CommunicateUtf8(.None, &stdoutText, &stderrText, streams.NoCancellable()) else fault {
+            left = .Some(fault)
+            break
+        }
+        discard finished
+        const status = 0 if started.Successful() else 1
+        if status != 0 || !strings.Contains(cells.OrEmpty(stdoutText), "<svg") {
+            left = .Some(values.NewFault("GLib.IOError.FAILED", i18n.Fill1(i18n.Tr("The vectorizer did not return SVG: %s"), cells.Strip(cells.OrEmpty(stderrText)))))
+            break
+        }
+        const got = SvgReaderParse(cells.Substring(cells.OrEmpty(stdoutText), cells.IndexOf(cells.OrEmpty(stdoutText), "<", 0), -1), .None) else fault {
+            left = .Some(fault)
+            break
+        }
+        const part = got.Clone()
+        const g = NewGroupNode()
+        g.base.SetName(i18n.Tr("Vectorized Image"))
+        const board = part.Artboards().At(0).Rect() if part.Artboards().Size() > 0 else shapes.NewRect(0.0, 0.0, f64.From(im.PixelWidth()), f64.From(im.PixelHeight()))
+        var m = sit.NewMatrix(f64.From(im.PixelWidth()) / board.W, 0.0, 0.0, f64.From(im.PixelHeight()) / board.H, -board.X * f64.From(im.PixelWidth()) / board.W, -board.Y * f64.From(im.PixelHeight()) / board.H)
+        m = TransformsMultiply(m, im.Matrix())
+        for l in part.Layers().Items() {
+            for n in l.Children().Copy().Items() {
+                l.Remove(n)
+                n.ApplyTransform(m, true)
+                g.Add(n, -1)
+            }
+        }
+        for a in part.Assets().Values().Items() {
+            doc.Assets().Set(a.IdValue(), a.Clone())
+        }
+        const result = g.base.Clone()
+        discard values.RemoveFile(tmp)
+        return .Ok(result)
+    }
+    discard values.RemoveFile(tmp)
+    match left {
+        Some(raised): {
+            return .Err(raised)
+        }
+        None: {}
+    }
+    panic("not reached")
+}

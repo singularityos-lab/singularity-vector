@@ -788,7 +788,7 @@ fn DialogsRecolor(win VectorWindow) void {
     const colors3 = colors.Clone()
     const harmony2 = harmony.Clone()
     const pickers3 = pickers.Clone()
-    discard values.Must(harmony.Get()).Button.OnNotify("selected", fn() void capture($colors3, $harmony2, $pickers3) {
+    discard values.Must(harmony.Get()).OnSelected(fn(chosen u32) void capture($colors3, $harmony2, $pickers3) {
         if colors3.Size() == 0 return
         var bh = 0.0
         var bs = 0.0
@@ -1161,10 +1161,13 @@ fn DialogsRelink(win VectorWindow, im ImageNode) void {
     const win2 = win.Clone()
     const im2 = im.Clone()
     fibers.Start(fn() void capture(dialog, $win2, $im2) {
-        const outcome = dialog.Open(.Some(win2.Clone()), .None)
         var failure Option<values.Fault> = .None
         while true {
-            const file = outcome
+            const answered = FormsOpenFile(win2.base().Window, dialog) else fault {
+                failure = .Some(fault)
+                break
+            }
+            const file = answered.Clone()
             if file.IsNull() || file.GetPath().IsNone() return
             win2.Doc().Begin(i18n.Tr("Relink"))
             RendererForgetImage("link:" + im2.Link())

@@ -1,0 +1,929 @@
+package main
+
+import sinty
+import sinty.appcore
+import sinty.cells
+import sinty.i18n
+import sinty.numeric
+import sinty.values
+import sit
+import std.text as strings
+
+enum Drop {
+    Before
+    After
+    Into
+}
+
+methods Drop {
+    fn Value(self) i32 {
+        match self {
+            Before: 0
+            After: 1
+            Into: 2
+        }
+    }
+}
+
+/// Returns the value with a number, or the first one.
+fn DropOf(value i32) Drop {
+    if value == 1 return Drop.After
+    if value == 2 return Drop.Into
+    Drop.Before
+}
+
+struct layerRow {
+    row sit.ListBoxRow
+    id String
+    stack sit.Stack
+    entry sit.Entry
+}
+
+fn copyLayerRow(value layerRow) layerRow { layerRow { row = value.row id = strings.Copy(value.id) stack = value.stack entry = value.entry } }
+
+fn sameRow(left Option<sit.ListBoxRow>, right Option<sit.ListBoxRow>) bool {
+    const a = left else { return right.IsNone() }
+    const b = right else { return false }
+    a.Id() == b.Id()
+}
+
+struct layerListData {
+    parts cells.List<layerRow>
+    win weakVectorWindow
+    list Option<sit.ListBox>
+    expanded cells.Set<String>
+    rows cells.Map<VectorNode, sit.ListBoxRow>
+    byId cells.Map<String, VectorNode>
+    dropRow Option<sit.ListBoxRow>
+    editing Option<String>
+    listMods u32
+    dragging bool
+    dropZone Drop
+    pressRow Option<sit.ListBoxRow>
+    lastPressRow Option<sit.ListBoxRow>
+    lastPressTime u32
+    pressX f64
+    pressY f64
+    upButton Option<sit.Button>
+    downButton Option<sit.Button>
+    deleteButton Option<sit.Button>
+    duplicateButton Option<sit.Button>
+}
+
+struct LayerList implements cells.Handle<LayerList> {
+    native Option<sit.Box>
+    cell cells.Cell<layerListData>
+
+    fn Clone(self) LayerList { LayerList { native = self.native cell = self.cell.Clone() } }
+
+    fn Same(self, other LayerList) bool { self.cell.Same(other.cell) }
+
+    fn IsNull(self) bool { self.cell.IsNull() }
+
+    fn Id(self) u64 { self.cell.Id() }
+
+    fn base(self) sit.Box { values.Must(self.native) }
+
+    fn Win(self) VectorWindow { cells.Read(self.cell, fn(data layerListData) VectorWindow { data.win.Get() }) }
+
+    fn SetWin(self, value VectorWindow) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.win = value.Weak() }) }
+
+    fn List(self) sit.ListBox { cells.Read(self.cell, fn(data layerListData) sit.ListBox { values.Must(data.list) }) }
+
+    fn SetList(self, value sit.ListBox) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.list = .Some(value) }) }
+
+    fn Expanded(self) cells.Set<String> { cells.Read(self.cell, fn(data layerListData) cells.Set<String> { data.expanded.Clone() }) }
+
+    fn SetExpanded(self, value cells.Set<String>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.expanded = value.Clone() }) }
+
+    fn Rows(self) cells.Map<VectorNode, sit.ListBoxRow> { cells.Read(self.cell, fn(data layerListData) cells.Map<VectorNode, sit.ListBoxRow> { data.rows.Clone() }) }
+
+    fn SetRows(self, value cells.Map<VectorNode, sit.ListBoxRow>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.rows = value.Clone() }) }
+
+    fn ById(self) cells.Map<String, VectorNode> { cells.Read(self.cell, fn(data layerListData) cells.Map<String, VectorNode> { data.byId.Clone() }) }
+
+    fn SetById(self, value cells.Map<String, VectorNode>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.byId = value.Clone() }) }
+
+    fn DropRow(self) Option<sit.ListBoxRow> { cells.Read(self.cell, fn(data layerListData) Option<sit.ListBoxRow> { data.dropRow }) }
+
+    fn SetDropRow(self, value Option<sit.ListBoxRow>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.dropRow = value }) }
+
+    fn Editing(self) Option<String> { cells.Read(self.cell, fn(data layerListData) Option<String> { cells.CopyOption(data.editing) }) }
+
+    fn SetEditing(self, value Option<String>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.editing = cells.CopyOption(value) }) }
+
+    fn ListMods(self) u32 { cells.Read(self.cell, fn(data layerListData) u32 { data.listMods }) }
+
+    fn SetListMods(self, value u32) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.listMods = value }) }
+
+    fn Dragging(self) bool { cells.Read(self.cell, fn(data layerListData) bool { data.dragging }) }
+
+    fn SetDragging(self, value bool) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.dragging = value }) }
+
+    fn DropZone(self) Drop { cells.Read(self.cell, fn(data layerListData) Drop { data.dropZone }) }
+
+    fn SetDropZone(self, value Drop) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.dropZone = value }) }
+
+    fn PressRow(self) Option<sit.ListBoxRow> { cells.Read(self.cell, fn(data layerListData) Option<sit.ListBoxRow> { data.pressRow }) }
+
+    fn SetPressRow(self, value Option<sit.ListBoxRow>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.pressRow = value }) }
+
+    fn LastPressRow(self) Option<sit.ListBoxRow> { cells.Read(self.cell, fn(data layerListData) Option<sit.ListBoxRow> { data.lastPressRow }) }
+
+    fn SetLastPressRow(self, value Option<sit.ListBoxRow>) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.lastPressRow = value }) }
+
+    fn LastPressTime(self) u32 { cells.Read(self.cell, fn(data layerListData) u32 { data.lastPressTime }) }
+
+    fn SetLastPressTime(self, value u32) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.lastPressTime = value }) }
+
+    fn PressX(self) f64 { cells.Read(self.cell, fn(data layerListData) f64 { data.pressX }) }
+
+    fn SetPressX(self, value f64) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.pressX = value }) }
+
+    fn PressY(self) f64 { cells.Read(self.cell, fn(data layerListData) f64 { data.pressY }) }
+
+    fn SetPressY(self, value f64) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.pressY = value }) }
+
+    fn UpButton(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.upButton) }) }
+
+    fn SetUpButton(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.upButton = .Some(value) }) }
+
+    fn DownButton(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.downButton) }) }
+
+    fn SetDownButton(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.downButton = .Some(value) }) }
+
+    fn DeleteButton(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.deleteButton) }) }
+
+    fn SetDeleteButton(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.deleteButton = .Some(value) }) }
+
+    fn DuplicateButton(self) sit.Button { cells.Read(self.cell, fn(data layerListData) sit.Button { values.Must(data.duplicateButton) }) }
+
+    fn SetDuplicateButton(self, value sit.Button) void { self.cell.Edit(fn(&data layerListData) void capture(value) { data.duplicateButton = .Some(value) }) }
+
+    fn Doc(self) VectorDocument {
+        return self.Win().Doc()
+    }
+
+    fn BarButton(self, icon String, tooltip String, actionValue Done) sit.Button {
+        const b = sit.NewButtonFromIconName(icon)
+        b.SetTooltipText(tooltip)
+        b.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(tooltip))
+        const actionValue2 = actionValue.Clone()
+        discard b.OnClicked(fn() void capture($actionValue2) {
+            actionValue2.Call()
+        })
+        return b
+    }
+
+    fn Parts(self) cells.List<layerRow> { cells.Read(self.cell, fn(data layerListData) cells.List<layerRow> { data.parts.Clone() }) }
+
+    fn partOf(self, r sit.ListBoxRow) Option<layerRow> {
+        for part in self.Parts().Items() {
+            if part.row.Id() == r.Id() return .Some(part)
+        }
+        .None
+    }
+
+    fn NodeOf(self, r sit.ListBoxRow) VectorNode {
+        const part = self.partOf(r) else { return NoVectorNode() }
+        self.ById().Get(part.id) else { NoVectorNode() }
+    }
+
+    fn Pick(self, n VectorNode) void {
+        const g = n.AsGroupNode()
+        const c = self.Win().Canvas()
+        if c.IsNull() return
+        if !g.IsNull() && g.IsLayer() {
+            self.Doc().SetActiveLayer(g.Clone())
+            if (self.ListMods() & sit.ModifierTypeShiftMask()) == 0 {
+                c.ClearSelection()
+            }
+            self.SyncSelection()
+            return
+        }
+        const layer = n.Layer()
+        if !layer.IsNull() && !self.Doc().ActiveLayer().Same(layer) {
+            self.Doc().SetActiveLayer(layer.Clone())
+        }
+        if (self.ListMods() & sit.ModifierTypeShiftMask()) != 0 {
+            c.ToggleSelection(n)
+        } else {
+            c.SelectOnly(n)
+        }
+        self.SyncSelection()
+    }
+
+    fn SiblingsOf(self, n VectorNode) cells.List<VectorNode> {
+        if !n.Parent().IsNull() return n.Parent().Children()
+        const list = cells.Handles<VectorNode>()
+        for l in self.Doc().Layers().Items() {
+            list.Add(l.base.Clone())
+        }
+        return list
+    }
+
+    fn Current(self) cells.List<VectorNode> {
+        const outList = cells.Handles<VectorNode>()
+        const c = self.Win().Canvas()
+        if !c.IsNull() && c.Selection().Size() > 0 {
+            for n in c.Selection().Items() {
+                outList.Add(n.Clone())
+            }
+        } else {
+            if !self.Doc().ActiveLayer().IsNull() {
+                outList.Add(self.Doc().ActiveLayer().base.Clone())
+            }
+        }
+        return outList
+    }
+
+    fn MoveCurrent(self, dir i32) void {
+        const nodes = self.Current()
+        if nodes.Size() == 0 return
+        self.Doc().Begin(i18n.Tr("Move"))
+        for n in nodes.Items() {
+            self.Shift(n, dir)
+        }
+        self.Doc().Commit()
+        self.Rebuild()
+    }
+
+    fn Shift(self, n VectorNode, dir i32) void {
+        const g = n.AsGroupNode()
+        if n.Parent().IsNull() && !g.IsNull() {
+            const i = self.Doc().Layers().IndexOf(g)
+            const j = numeric.ClampInt(i + dir, 0, self.Doc().Layers().Size() - 1)
+            if i < 0 || i == j return
+            discard self.Doc().Layers().RemoveAt(i)
+            self.Doc().Layers().Insert(j, g.Clone())
+            return
+        }
+        if n.Parent().IsNull() return
+        const sib = n.Parent().Children()
+        const i = sib.IndexOf(n)
+        const j = numeric.ClampInt(i + dir, 0, sib.Size() - 1)
+        if i < 0 || i == j return
+        discard sib.RemoveAt(i)
+        sib.Insert(j, n.Clone())
+    }
+
+    fn DuplicateCurrent(self) void {
+        const c = self.Win().Canvas()
+        if !c.IsNull() && c.Selection().Size() > 0 {
+            CommandsDuplicate(c, 0.0, 0.0)
+            return
+        }
+        const l = self.Doc().ActiveLayer()
+        if l.IsNull() return
+        self.Doc().Begin(i18n.Tr("Duplicate Layer"))
+        const copy = l.base.Duplicate().AsGroupNode()
+        CommandsClearIds(copy.base)
+        copy.base.SetName(i18n.Fill1(i18n.Tr("%s Copy"), l.base.DisplayName()))
+        if !l.base.Parent().IsNull() {
+            l.base.Parent().Add(copy.base, l.base.Parent().Children().IndexOf(l.base) + 1)
+        } else {
+            self.Doc().Layers().Insert(self.Doc().Layers().IndexOf(l) + 1, copy.Clone())
+        }
+        self.Doc().EnsureIds()
+        self.Doc().SetActiveLayer(copy.Clone())
+        self.Doc().Commit()
+        self.Rebuild()
+    }
+
+    fn DeleteCurrent(self) void {
+        const c = self.Win().Canvas()
+        if !c.IsNull() && c.Selection().Size() > 0 {
+            CommandsDeleteSelection(c)
+            return
+        }
+        self.Win().ActivateNamed("layer-delete", appcore.NoVariant())
+    }
+
+    fn Contains(self, outer VectorNode, inner VectorNode) bool {
+        var n = inner.Clone()
+        while !n.IsNull() {
+            if n.Same(outer) return true
+            n = n.Parent().base.Clone()
+        }
+        return false
+    }
+
+    fn MoveNode(self, n VectorNode, target VectorNode, where Drop) void {
+        var where2 = where
+        if n.Same(target) || self.Contains(n, target) return
+        const tg = target.AsGroupNode()
+        const ng = n.AsGroupNode()
+        const nLayer = !ng.IsNull() && ng.IsLayer()
+        if target.Parent().IsNull() && !nLayer {
+            where2 = Drop.Into
+        }
+        if where2 == Drop.Into && tg.IsNull() {
+            where2 = Drop.Before
+        }
+        self.Doc().Begin(i18n.Tr("Reorder"))
+        if !n.Parent().IsNull() {
+            n.Parent().Remove(n)
+        } else {
+            if !ng.IsNull() {
+                discard self.Doc().Layers().Remove(ng)
+            }
+        }
+        if where2 == Drop.Into {
+            tg.Add(n, -1)
+            if tg.IsLayer() {
+                discard self.Expanded().Add(tg.base.IdValue())
+            }
+        } else {
+            if target.Parent().IsNull() {
+                const i = self.Doc().Layers().IndexOf(tg)
+                self.Doc().Layers().Insert(i + 1 if where2 == Drop.Before else i, ng.Clone())
+            } else {
+                const p = target.Parent()
+                const i = p.Children().IndexOf(target)
+                p.Add(n, i + 1 if where2 == Drop.Before else i)
+            }
+        }
+        self.Doc().EnsureIds()
+        self.Doc().Commit()
+        self.Rebuild()
+    }
+
+    fn Rebuild(self) void {
+        var c Option<sit.WidgetRef> = .None
+        while true {
+            c = self.List().GetFirstChild()
+            if !(!c.IsNone()) break
+            self.List().Remove(values.Must(c))
+        }
+        self.Rows().Clear()
+        self.Parts().Clear()
+        self.ById().Clear()
+        self.SetDropRow(.None)
+        if self.Doc().IsNull() return
+        for i in range(self.Doc().Layers().Size() - 1, 0 - 1, -1) {
+            self.AddRow(self.Doc().Layers().At(i).base, 0)
+        }
+        self.SyncSelection()
+    }
+
+    fn RowToggle(self, onIcon String, offIcon String, on bool, dimWhenOff bool, tooltip String) sit.ToggleButton {
+        const t = sit.NewToggleButton()
+        t.SetIconName(strings.Copy(onIcon) if on else strings.Copy(offIcon))
+        t.SetActive(on)
+        t.AddCssClass("flat")
+        t.AddCssClass("sx-layer-toggle")
+        t.SetValign(sit.Align.Center)
+        t.SetTooltipText(tooltip)
+        t.UpdateProperty(sit.AccessibleProperty.Label, sit.AccessibleString(tooltip))
+        if dimWhenOff && !on {
+            t.AddCssClass("sx-off")
+        }
+        return t
+    }
+
+    fn AddRow(self, n VectorNode, depth i32) void {
+        const g = n.AsGroupNode()
+        const isLayer = !g.IsNull() && g.IsLayer()
+        const hasChildren = !g.IsNull() && g.Children().Size() > 0
+        if n.IdValue() != "" {
+            self.ById().Set(n.IdValue(), n.Clone())
+        }
+        const row = sit.NewListBoxRow()
+        const box = sit.NewBox(sit.Orientation.Horizontal, 4)
+        box.SetMarginStart(4 + depth * 14)
+        box.SetMarginEnd(4)
+        box.SetMarginTop(3)
+        box.SetMarginBottom(3)
+        if hasChildren {
+            const open = self.Expanded().Has(n.IdValue())
+            const exp = sit.NewButtonFromIconName("pan-down-symbolic" if open else "pan-end-symbolic")
+            exp.AddCssClass("flat")
+            exp.AddCssClass("sx-layer-toggle")
+            exp.SetValign(sit.Align.Center)
+            exp.SetTooltipText(i18n.Tr("Hide Contents") if open else i18n.Tr("Show Contents"))
+            const owner = self.Clone()
+            const n2 = n.Clone()
+            discard exp.OnClicked(fn() void capture($owner, $n2) {
+                if owner.Expanded().Has(n2.IdValue()) {
+                    discard owner.Expanded().Remove(n2.IdValue())
+                } else {
+                    discard owner.Expanded().Add(n2.IdValue())
+                }
+                owner.Rebuild()
+            })
+            box.Append(exp)
+        } else {
+            const pad = sit.NewBox(sit.Orientation.Horizontal, 0)
+            pad.SetSizeRequest(24, -1)
+            box.Append(pad)
+        }
+        const tag = sit.NewDrawingArea()
+        tag.SetSizeRequest(3, 20)
+        tag.SetValign(sit.Align.Center)
+        const n2 = n.Clone()
+        tag.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($n2) {
+            const layer = n2.Layer()
+            const ink = InkHex(layer.Color() if !layer.IsNull() else "#888888")
+            cr.SetSourceRgb(ink.R(), ink.G(), ink.B())
+            cr.Arc(f64.From(w) / 2.0, f64.From(w) / 2.0, f64.From(w) / 2.0, numeric.Pi(), 0.0)
+            cr.Arc(f64.From(w) / 2.0, f64.From(h) - f64.From(w) / 2.0, f64.From(w) / 2.0, 0.0, numeric.Pi())
+            cr.ClosePath()
+            cr.Fill()
+        })
+        box.Append(tag)
+        const thumb = sit.NewDrawingArea()
+        thumb.SetSizeRequest(24, 24)
+        thumb.SetValign(sit.Align.Center)
+        thumb.SetMarginStart(2)
+        thumb.AddCssClass("sx-layer-thumb")
+        thumb.SetOverflow(sit.Overflow.Hidden)
+        const n3 = n.Clone()
+        const owner = self.Clone()
+        thumb.SetDrawFunc(fn(a sit.DrawingArea, cr sit.Canvas, w i32, h i32) void capture($n3, $owner) {
+            const b = n3.VisualBounds()
+            if b.W <= 0.0 && b.H <= 0.0 return
+            const s = numeric.Min(f64.From(w - 4) / numeric.Max(b.W, 0.01), f64.From(h - 4) / numeric.Max(b.H, 0.01))
+            cr.Translate(f64.From(w) / 2.0, f64.From(h) / 2.0)
+            cr.Scale(s, s)
+            cr.Translate(-b.Cx(), -b.Cy())
+            const wasHidden = n3.Hidden()
+            n3.SetHidden(false)
+            RendererDrawNode(cr, n3, NewRenderContext(owner.Doc()))
+            n3.SetHidden(wasHidden)
+        })
+        box.Append(thumb)
+        const nameStack = sit.NewStack()
+        nameStack.SetHexpand(true)
+        nameStack.SetMarginStart(4)
+        const label = sit.NewLabel(n.DisplayName())
+        label.SetXalign(0.0)
+        label.SetEllipsize(sit.EllipsizeMode.End)
+        label.AddCssClass("sx-layer-name")
+        if isLayer {
+            label.AddCssClass("sx-layer-is-layer")
+        }
+        if n.Hidden() {
+            label.AddCssClass("dim-label")
+        }
+        discard nameStack.AddNamed(label, "label")
+        const entry = sit.NewEntry()
+        entry.SetText(n.Name() if n.Name() != "" else n.DisplayName())
+        entry.AddCssClass("sx-layer-edit")
+        discard nameStack.AddNamed(entry, "entry")
+        nameStack.SetVisibleChildName("label")
+        const done = values.NewFlagVar(false)
+        const owner2 = self.Clone()
+        const n4 = n.Clone()
+        const done2 = done.Clone()
+        discard entry.OnActivate(fn() void capture($owner2, $n4, entry, $done2) {
+            var result bool = done2.Get()
+            owner2.FinishRename(n4, entry, &result)
+            done2.Set(result)
+        })
+        const keys = sit.NewEventControllerKey()
+        const done3 = done.Clone()
+        const owner3 = self.Clone()
+        discard keys.OnKeyPressed(fn(kv u32, code u32, stateValue u32) bool capture($done3, $owner3) {
+            if kv == sit.KeyEscape() {
+                done3.Set(true)
+                owner3.SetEditing(.None)
+                owner3.Rebuild()
+                return true
+            }
+            return false
+        })
+        entry.AddController(keys)
+        const focus = sit.NewEventControllerFocus()
+        const done4 = done.Clone()
+        const n5 = n.Clone()
+        const owner4 = self.Clone()
+        discard focus.OnLeave(fn() void capture($done4, entry, $n5, $owner4) {
+            if !done4.Get() {
+                const done4 = done4.Clone()
+                const owner4 = owner4.Clone()
+                const n5 = n5.Clone()
+                discard sit.AddTimeout(0, 150, fn() bool capture($done4, entry, $owner4, $n5) {
+                    if done4.Get() return false
+                    const root = values.Must(entry.GetRoot()).AsWindow()
+                    const inside = (entry.GetStateFlags() & sit.StateFlagsFocusWithin()) != 0
+                    if !root.IsNone() && values.Must(root).IsActive() && !inside {
+                        var result bool = done4.Get()
+                        owner4.FinishRename(n5, entry, &result)
+                        done4.Set(result)
+                    }
+                    return false
+                })
+            }
+        })
+        entry.AddController(focus)
+        box.Append(nameStack)
+        const vis = self.RowToggle("view-reveal-symbolic", "view-conceal-symbolic", !n.Hidden(), false, i18n.Tr("Show") if n.Hidden() else i18n.Tr("Hide"))
+        const n6 = n.Clone()
+        const owner5 = self.Clone()
+        discard vis.OnToggled(fn() void capture($n6, vis, $owner5) {
+            if n6.Hidden() == !vis.GetActive() return
+            owner5.Doc().Begin(i18n.Tr("Show") if vis.GetActive() else i18n.Tr("Hide"))
+            n6.SetHidden(!vis.GetActive())
+            owner5.Doc().Commit()
+        })
+        box.Append(vis)
+        const lock = self.RowToggle("changes-prevent-symbolic", "changes-allow-symbolic", n.Locked(), true, i18n.Tr("Unlock") if n.Locked() else i18n.Tr("Lock"))
+        const n7 = n.Clone()
+        const owner6 = self.Clone()
+        discard lock.OnToggled(fn() void capture($n7, lock, $owner6) {
+            if n7.Locked() == lock.GetActive() return
+            owner6.Doc().Begin(i18n.Tr("Lock") if lock.GetActive() else i18n.Tr("Unlock"))
+            n7.SetLocked(lock.GetActive())
+            owner6.Doc().Commit()
+        })
+        box.Append(lock)
+        row.SetChild(box)
+        const right = sit.NewGestureClick()
+        right.SetButton(3)
+        const owner7 = self.Clone()
+        const n8 = n.Clone()
+        discard right.OnPressed(fn(count i32, x f64, y f64) void capture(right, $owner7, $n8, row, nameStack, entry) {
+            discard right.SetState(sit.EventSequenceState.Claimed)
+            owner7.ShowMenu(n8, row, x, y, nameStack, entry)
+        })
+        row.AddController(right)
+        self.Parts().Add(layerRow { row = row id = n.IdValue() stack = nameStack entry = entry })
+        self.List().Append(row)
+        self.Rows().Set(n.Clone(), row)
+        if !self.Editing().IsNone() && cells.IsText(self.Editing(), n.IdValue()) {
+            self.StartRename(n, nameStack, entry)
+        }
+        if hasChildren && self.Expanded().Has(n.IdValue()) {
+            for i in range(g.Children().Size() - 1, 0 - 1, -1) {
+                self.AddRow(g.Children().At(i), depth + 1)
+            }
+        }
+    }
+
+    fn PointInList(self, ev sit.InputEvent) Option<[2]f64> {
+        const at = ev.GetPosition() else { return .None }
+        const native = self.List().GetNative() else { return .None }
+        const moved = native.GetSurfaceTransform()
+        native.AsWidget().ComputePoint(self.List(), at.X - moved[0], at.Y - moved[1])
+    }
+
+    fn OnRaw(self, ev sit.InputEvent) bool {
+        const typeValue = ev.GetEventType()
+        if typeValue == sit.EventType.ButtonPress {
+            if ev.GetButton() != 1 || !self.Editing().IsNone() return false
+            const point = self.PointInList(ev) else { return false }
+            const x = point[0]
+            const y = point[1]
+            const row = self.List().GetRowAtY(values.IntOfF64(y))
+            self.SetPressRow(row)
+            self.SetPressX(x)
+            self.SetPressY(y)
+            self.SetDragging(false)
+            const now = ev.GetTime()
+            if !row.IsNone() && sameRow(row, self.LastPressRow()) && values.SubU32(now, self.LastPressTime()) < 450 {
+                self.SetLastPressRow(.None)
+                const n = self.NodeOf(values.Must(row))
+                const part = self.partOf(values.Must(row)) else { return false }
+                if !n.IsNull() {
+                    self.SetPressRow(.None)
+                    self.StartRename(n, part.stack, part.entry)
+                    return true
+                }
+            }
+            self.SetLastPressRow(row)
+            self.SetLastPressTime(now)
+            return false
+        }
+        if typeValue == sit.EventType.MotionNotify {
+            if self.PressRow().IsNone() return false
+            if (ev.GetModifierState() & sit.ModifierTypeButton1Mask()) == 0 {
+                self.SetPressRow(.None)
+                return false
+            }
+            const point = self.PointInList(ev) else { return false }
+            const x = point[0]
+            const y = point[1]
+            if !self.Dragging() {
+                if numeric.Hypot(x - self.PressX(), y - self.PressY()) < 8.0 return false
+                self.SetDragging(true)
+                self.SetLastPressRow(.None)
+                values.Must(self.PressRow()).AddCssClass("sx-dragging")
+            }
+            const target = self.List().GetRowAtY(values.IntOfF64(y))
+            const tn = self.NodeOf(values.Must(target)) if !target.IsNone() else NoVectorNode()
+            const src = self.NodeOf(values.Must(self.PressRow()))
+            if target.IsNone() || tn.IsNull() || src.IsNull() || sameRow(target, self.PressRow()) || self.Contains(src, tn) {
+                self.MarkDrop(.None, Drop.Before)
+                return true
+            }
+            const bounds = values.Must(target).ComputeBounds(self.List()) else { return true }
+            self.SetDropZone(self.ZoneAt(tn, y - bounds.Y, bounds.Height))
+            self.MarkDrop(target, self.DropZone())
+            return true
+        }
+        if typeValue == sit.EventType.ButtonRelease {
+            if !self.Dragging() || self.PressRow().IsNone() {
+                self.SetPressRow(.None)
+                return false
+            }
+            const srcRow = self.PressRow()
+            const target = self.DropRow()
+            const where = self.DropZone()
+            self.MarkDrop(.None, Drop.Before)
+            values.Must(srcRow).RemoveCssClass("sx-dragging")
+            self.SetPressRow(.None)
+            const owner = self.Clone()
+            discard sit.AddIdle(200, fn() bool capture($owner, srcRow, target, where) {
+                owner.SetDragging(false)
+                const src = owner.NodeOf(values.Must(srcRow))
+                const tn = owner.NodeOf(values.Must(target)) if !target.IsNone() else NoVectorNode()
+                if !src.IsNull() && !tn.IsNull() {
+                    owner.MoveNode(src, tn, where)
+                }
+                return false
+            })
+            return true
+        }
+        return false
+    }
+
+    fn ZoneAt(self, n VectorNode, y f64, h f64) Drop {
+        const g = n.AsGroupNode()
+        if !g.IsNull() && y > h * 0.3 && y < h * 0.7 return Drop.Into
+        return Drop.Before if y < h / 2.0 else Drop.After
+    }
+
+    fn MarkDrop(self, row Option<sit.ListBoxRow>, where Drop) void {
+        if !self.DropRow().IsNone() {
+            values.Must(self.DropRow()).RemoveCssClass("sx-drop-before")
+            values.Must(self.DropRow()).RemoveCssClass("sx-drop-after")
+            values.Must(self.DropRow()).RemoveCssClass("sx-drop-into")
+        }
+        self.SetDropRow(row)
+        if row.IsNone() return
+        values.Must(row).AddCssClass("sx-drop-before" if where == Drop.Before else ("sx-drop-after" if where == Drop.After else "sx-drop-into"))
+    }
+
+    fn StartRename(self, n VectorNode, nameStack sit.Stack, entry sit.Entry) void {
+        self.SetEditing(.Some(n.IdValue()))
+        nameStack.SetVisibleChildName("entry")
+        const owner = self.Clone()
+        const n2 = n.Clone()
+        discard sit.AddTimeout(0, 60, fn() bool capture($owner, $n2, entry) {
+            if cells.IsText(owner.Editing(), n2.IdValue()) && !entry.GetRoot().IsNone() {
+                discard entry.GrabFocus()
+                entry.SelectRegion(0, -1)
+            }
+            return false
+        })
+    }
+
+    fn FinishRename(self, n VectorNode, entry sit.Entry, &done bool) void {
+        if done return
+        done = true
+        self.SetEditing(.None)
+        const text = cells.Strip(entry.GetText())
+        if text != "" && text != n.DisplayName() {
+            self.Doc().Begin(i18n.Tr("Rename"))
+            n.SetName(strings.Copy(text))
+            self.Doc().Commit()
+        }
+        self.Rebuild()
+    }
+
+    fn Rename(self, n VectorNode) void {
+        if !self.Rows().Has(n) {
+            var l = n.Parent()
+            while !l.IsNull() {
+                discard self.Expanded().Add(l.base.IdValue())
+                l = l.base.Parent()
+            }
+        }
+        self.SetEditing(.Some(n.IdValue()))
+        self.Rebuild()
+    }
+
+    fn ShowMenu(self, n VectorNode, row sit.ListBoxRow, x f64, y f64, nameStack sit.Stack, entry sit.Entry) void {
+        const g = n.AsGroupNode()
+        const isLayer = !g.IsNull() && g.IsLayer()
+        const menu = sinty.NewContextMenu(row)
+        const owner = self.Clone()
+        const n2 = n.Clone()
+        menu.AddItem(i18n.Tr("Rename"), "document-edit-symbolic", fn() void capture($owner, $n2, nameStack, entry) {
+            owner.StartRename(n2, nameStack, entry)
+        })
+        if isLayer {
+            const owner2 = self.Clone()
+            const g2 = g.Clone()
+            menu.AddItem(i18n.Tr("Layer Options…"), "document-properties-symbolic", fn() void capture($owner2, $g2) {
+                DialogsLayerOptions(owner2.Win(), g2)
+            })
+            const owner3 = self.Clone()
+            const g3 = g.Clone()
+            menu.AddItem(i18n.Tr("New Sublayer"), "list-add-symbolic", fn() void capture($owner3, $g3) {
+                owner3.Doc().SetActiveLayer(g3.Clone())
+                discard owner3.Expanded().Add(g3.base.IdValue())
+                owner3.Win().ActivateNamed("layer-sublayer", appcore.NoVariant())
+            })
+            const g4 = g.Clone()
+            const owner4 = self.Clone()
+            menu.AddItem(i18n.Tr("Select Objects"), "edit-select-all-symbolic", fn() void capture($g4, $owner4) {
+                const all = cells.Handles<VectorNode>()
+                for ch in g4.Children().Items() {
+                    if !ch.Locked() && !ch.Hidden() {
+                        all.Add(ch.Clone())
+                    }
+                }
+                owner4.Doc().SetActiveLayer(g4.Clone())
+                owner4.Win().Canvas().ApplySelection(all)
+            })
+            if self.Win().Canvas().Selection().Size() > 0 {
+                const owner5 = self.Clone()
+                const g5 = g.Clone()
+                menu.AddItem(i18n.Tr("Move Selection Here"), "mail-send-symbolic", fn() void capture($owner5, $g5) {
+                    CommandsMoveToLayer(owner5.Win().Canvas(), g5)
+                })
+            }
+        }
+        menu.AddSeparator()
+        const owner2 = self.Clone()
+        const g2 = g.Clone()
+        const n3 = n.Clone()
+        menu.AddStyledItem(i18n.Tr("Delete"), "user-trash-symbolic", "destructive-action", fn() void capture(isLayer, $owner2, $g2, $n3) {
+            if isLayer {
+                owner2.Doc().SetActiveLayer(g2.Clone())
+                owner2.Win().Canvas().ClearSelection()
+                owner2.Win().ActivateNamed("layer-delete", appcore.NoVariant())
+            } else {
+                owner2.Win().Canvas().SelectOnly(n3)
+                CommandsDeleteSelection(owner2.Win().Canvas())
+            }
+        })
+        const rect = sit.Rectangle { X = 0 Y = 0 Width = 0 Height = 0 }
+        rect.X = values.IntOfF64(x)
+        rect.Y = values.IntOfF64(y)
+        rect.Height = 1
+        rect.Width = rect.Height
+        menu.Popover.SetPointingTo(.Some(rect))
+        discard menu.Popover.OnClosed(fn() void capture(menu) {
+            discard sit.AddIdle(200, fn() bool capture(menu) {
+                if !menu.Popover.GetParent().IsNone() {
+                    menu.Popover.Unparent()
+                }
+                return false
+            })
+        })
+        menu.Popup()
+    }
+
+    fn SyncSelection(self) void {
+        const c = self.Win().Canvas()
+        if c.IsNull() || self.Doc().IsNull() return
+        var reveal = false
+        for n in c.Selection().Items() {
+            if self.Rows().Has(n) continue
+            var p = n.Parent()
+            while !p.IsNull() {
+                if p.base.IdValue() != "" && !self.Expanded().Has(p.base.IdValue()) {
+                    discard self.Expanded().Add(p.base.IdValue())
+                    reveal = true
+                }
+                p = p.base.Parent()
+            }
+        }
+        if reveal {
+            self.Rebuild()
+            return
+        }
+        const table = self.Rows()
+        for key in table.Keys().Items() {
+            const entry = table.At(key)
+            const g = key.AsGroupNode()
+            const active = !g.IsNull() && g.IsLayer() && self.Doc().ActiveLayer().Same(g) && c.Selection().Size() == 0
+            const selected = c.Selection().Contains(key)
+            if active {
+                entry.AddCssClass("sx-layer-active")
+            } else {
+                entry.RemoveCssClass("sx-layer-active")
+            }
+            if selected {
+                entry.AddCssClass("sx-layer-selected")
+            } else {
+                entry.RemoveCssClass("sx-layer-selected")
+            }
+        }
+        const any = c.Selection().Size() > 0 || !self.Doc().ActiveLayer().IsNull()
+        self.UpButton().SetSensitive(any)
+        self.DownButton().SetSensitive(any)
+        self.DuplicateButton().SetSensitive(any)
+        self.DeleteButton().SetSensitive(c.Selection().Size() > 0 || !self.Doc().ActiveLayer().IsNull() && (!self.Doc().ActiveLayer().base.Parent().IsNull() || self.Doc().Layers().Size() > 1))
+    }
+}
+
+fn NoLayerList() LayerList { LayerList { native = .None cell = cells.NullCell<layerListData>() } }
+
+fn layerListFields() layerListData {
+
+    layerListData {
+        parts = cells.NewList<layerRow>(copyLayerRow, fn(left layerRow, right layerRow) bool { left.row.Id() == right.row.Id() })
+        win = NoVectorWindow().Weak()
+        list = .None
+        expanded = cells.TextSet()
+        rows = cells.NewMap<VectorNode, sit.ListBoxRow>(fn(value VectorNode) VectorNode { value.Clone() }, fn(left VectorNode, right VectorNode) bool { left.Same(right) }, fn(value VectorNode) u64 { value.Id() }, fn(value sit.ListBoxRow) sit.ListBoxRow { value })
+        byId = cells.TextMap<VectorNode>(fn(value VectorNode) VectorNode { value.Clone() })
+        dropRow = .None
+        editing = .None
+        listMods = 0
+        dragging = false
+        dropZone = Drop.Before
+        pressRow = .None
+        lastPressRow = .None
+        lastPressTime = 0
+        pressX = 0.0
+        pressY = 0.0
+        upButton = .None
+        downButton = .None
+        deleteButton = .None
+        duplicateButton = .None
+    }
+}
+
+fn freshLayerList() LayerList {
+    const base = sit.NewBox(sit.Orientation.Horizontal, 0)
+    LayerList { native = .Some(base) cell = cells.NewCell(layerListFields()) }
+}
+
+fn NewLayerList(win VectorWindow) LayerList {
+    const made = freshLayerList()
+    made.base().SetOrientation(sit.Orientation.Vertical)
+    made.base().SetSpacing(0)
+    made.SetWin(win.Clone())
+    made.base().AddCssClass("sx-layer-list-panel")
+    made.base().SetVexpand(true)
+    sinty.ApplyTitlebarInset(made.base())
+    made.base().Append(sinty.NewSidebarSectionLabel(i18n.Tr("Layers")))
+    const scroll = sit.NewScrolledWindow()
+    scroll.SetVexpand(true)
+    const policy = scroll.GetPolicy()
+    scroll.SetPolicy(sit.PolicyType.Never, policy.VscrollbarPolicy)
+    scroll.SetMarginTop(4)
+    made.SetList(sit.NewListBox())
+    made.List().AddCssClass("sx-layer-list")
+    made.List().SetSelectionMode(sit.SelectionMode.None)
+    made.List().SetActivateOnSingleClick(true)
+    const owner = made.Clone()
+    discard made.List().OnRowActivated(fn(r sit.ListBoxRow) void capture($owner) {
+        if !owner.Editing().IsNone() || owner.Dragging() return
+        const n = owner.NodeOf(r)
+        if !n.IsNull() {
+            owner.Pick(n)
+        }
+    })
+    const raw = sit.NewEventControllerLegacy()
+    raw.SetPropagationPhase(sit.PropagationPhase.Capture)
+    const owner2 = made.Clone()
+    discard raw.OnEvent(fn(ev sit.InputEvent) bool capture($owner2) {
+        owner2.OnRaw(ev)
+    })
+    made.List().AddController(raw)
+    const mods = sit.NewGestureClick()
+    mods.SetPropagationPhase(sit.PropagationPhase.Capture)
+    const owner3 = made.Clone()
+    discard mods.OnPressed(fn(valueValue i32, valueValue2 f64, valueValue3 f64) void capture($owner3, mods) {
+        owner3.SetListMods(mods.GetCurrentEventState())
+    })
+    made.List().AddController(mods)
+    scroll.SetChild(made.List())
+    made.base().Append(scroll)
+    const bar = sit.NewBox(sit.Orientation.Horizontal, 6)
+    bar.AddCssClass("sx-layer-list-bar")
+    const win2 = win.Clone()
+    bar.Append(made.BarButton("list-add-symbolic", i18n.Tr("New Layer"), NewDone(fn() void capture($win2) {
+        win2.ActivateNamed("layer-new", appcore.NoVariant())
+    })))
+    const owner4 = made.Clone()
+    made.SetDuplicateButton(made.BarButton("edit-copy-symbolic", i18n.Tr("Duplicate"), NewDone(fn() void capture($owner4) {
+        owner4.DuplicateCurrent()
+    })))
+    bar.Append(made.DuplicateButton())
+    const owner5 = made.Clone()
+    made.SetUpButton(made.BarButton("go-up-symbolic", i18n.Tr("Move Up"), NewDone(fn() void capture($owner5) {
+        owner5.MoveCurrent(1)
+    })))
+    bar.Append(made.UpButton())
+    const owner6 = made.Clone()
+    made.SetDownButton(made.BarButton("go-down-symbolic", i18n.Tr("Move Down"), NewDone(fn() void capture($owner6) {
+        owner6.MoveCurrent(-1)
+    })))
+    bar.Append(made.DownButton())
+    const spacer = sit.NewBox(sit.Orientation.Horizontal, 0)
+    spacer.SetHexpand(true)
+    bar.Append(spacer)
+    const owner7 = made.Clone()
+    made.SetDeleteButton(made.BarButton("user-trash-symbolic", i18n.Tr("Delete"), NewDone(fn() void capture($owner7) {
+        owner7.DeleteCurrent()
+    })))
+    bar.Append(made.DeleteButton())
+    made.base().Append(bar)
+    made
+}
