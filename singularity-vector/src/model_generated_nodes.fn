@@ -2,6 +2,7 @@ package main
 
 import sinty.cells
 import sinty.jsondoc
+import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -383,7 +384,7 @@ fn ChartNodeNiceStep(raw f64) f64 {
 
 fn ChartNodeFmt(v f64) String {
     if numeric.Abs(v - numeric.Round(v)) < 1e-9 return values.Fixed(v, 0)
-    return values.Fixed(v, 1)
+    return i18n.FormatFixed(v, 1)
 }
 
 struct V3 {

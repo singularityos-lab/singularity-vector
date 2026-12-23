@@ -2213,22 +2213,20 @@ struct SymbolSprayerTool implements cells.Handle<SymbolSprayerTool> {
 
     fn Release(self, p shapes.Point, mods u32) void {
         if self.Made().Size() == 0 return
-        if true {
-            const group = NewGroupNode()
-            group.base.SetName(Tr("Symbol Set"))
-            const parent = self.base.TargetGroup()
-            const index = parent.Children().IndexOf(self.Made().At(0))
-            for n in self.Made().Items() {
-                parent.Remove(n)
-            }
-            for n2 in self.Made().Items() {
-                group.Add(n2, -1)
-            }
-            parent.Add(group.base, index)
-            self.base.Doc().EnsureIds()
-            self.base.Doc().Commit()
-            self.base.Canvas().SelectOnly(group.base)
+        const group = NewGroupNode()
+        group.base.SetName(Tr("Symbol Set"))
+        const parent = self.base.TargetGroup()
+        const index = parent.Children().IndexOf(self.Made().At(0))
+        for n in self.Made().Items() {
+            parent.Remove(n)
         }
+        for n2 in self.Made().Items() {
+            group.Add(n2, -1)
+        }
+        parent.Add(group.base, index)
+        self.base.Doc().EnsureIds()
+        self.base.Doc().Commit()
+        self.base.Canvas().SelectOnly(group.base)
         self.Made().Clear()
     }
 }

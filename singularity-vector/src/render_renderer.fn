@@ -856,7 +856,7 @@ fn RendererPatternSource(paint Paint, ctx RenderContext) drawing.Ink {
     if def.Tiling() == "hex-col" {
         pw = tw * 1.5
     }
-    const rec = drawing.NewRecording()
+    const rec = drawing.NewRecordingOf(0.0, 0.0, pw, ph)
     const rc = rec.Canvas()
     const tileBox = def.Tile().GeometricBounds()
     const ox = -tileBox.X if tileBox.W >= 0.0 else 0.0

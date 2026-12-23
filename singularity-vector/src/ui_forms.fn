@@ -424,3 +424,11 @@ fn PlainTexts(lines cells.List<String>) texts.List {
     for line in lines.Items() { all.Append(strings.Copy(line)) }
     all
 }
+
+/// Whether a widget inside a panel has the keyboard focus of its window.
+fn focusIsInside(panel sit.Box) bool {
+    const root = panel.GetRoot() else { return false }
+    const window = root.AsWindow() else { return false }
+    const focused = window.GetFocus() else { return false }
+    focused.IsAncestor(panel)
+}

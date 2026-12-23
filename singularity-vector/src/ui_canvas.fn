@@ -2,6 +2,7 @@ package main
 
 import sinty.cells
 import sinty.drawing
+import sinty.i18n
 import sinty.numeric
 import sinty.shapes
 import sinty.values
@@ -1568,7 +1569,7 @@ fn UnitsFactor(unit String) f64 {
 
 fn UnitsFormat(v f64) String {
     if numeric.Abs(v - numeric.Round(v)) < 1e-6 return values.Fixed(v, 0)
-    values.Fixed(v, 1)
+    i18n.FormatFixed(v, 1)
 }
 
 fn UnitsLabel(unit String) String {

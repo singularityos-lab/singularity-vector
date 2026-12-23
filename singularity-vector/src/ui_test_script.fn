@@ -79,26 +79,18 @@ struct TestScript implements cells.Handle<TestScript> {
     }
 
     fn MeasureTree(self, w sit.WidgetRef, depth i32) void {
-        var min = 0
-        var nat = 0
-        var mb = 0
-        var nb = 0
         const found = w.Measure(sit.Orientation.Horizontal, -1)
-        min = found.Minimum
-        nat = found.Natural
-        mb = found.MinimumBaseline
-        nb = found.NaturalBaseline
-        if min > 290 {
-            var label Option<String> = .Some("")
-            const l = w.AsLabel()
-            if !l.IsNone() {
-                label = .Some(values.Must(l).GetLabel())
+        if found.Minimum > 290 {
+            var label = ""
+            match w.AsLabel() {
+                Some(shown): { label = shown.GetLabel() }
+                None: {}
             }
-            const b = w.AsButton()
-            if !b.IsNone() && !false {
-                label = .Some(values.Must(b).GetLabel())
+            match w.AsButton() {
+                Some(shown): { label = shown.GetLabel() }
+                None: {}
             }
-            values.PrintError("measure: " + values.RepeatText(32, depth) + w.GetTypeName() + " min=" + format.I32(min) + " " + cells.OrEmpty(label) + "\n")
+            values.PrintError("measure: " + values.RepeatText(32, depth) + w.GetTypeName() + " min=" + format.I32(found.Minimum) + " " + label + "\n")
         }
         var c = w.GetFirstChild()
         while !c.IsNone() {

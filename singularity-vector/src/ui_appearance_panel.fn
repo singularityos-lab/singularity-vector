@@ -64,11 +64,7 @@ struct AppearancePanel implements cells.Handle<AppearancePanel> {
 
     fn Refresh(self) void {
         if self.Building() return
-        const root = values.Must(self.base().GetRoot()).AsWindow()
-        if !root.IsNone() {
-            const f = values.Must(root).GetFocus()
-            if !f.IsNone() && values.Must(f).IsAncestor(self.base()) return
-        }
+        if focusIsInside(self.base()) return
         self.SetBuilding(true)
         var c Option<sit.WidgetRef> = .None
         while true {

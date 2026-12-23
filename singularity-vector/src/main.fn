@@ -5,6 +5,10 @@ import sinty.i18n
 
 fn main(args [String]) i32 {
     i18n.SetLocale(TextDomain(), i18n.ProgramLocaleDirectory())
+    match sinty.NewAppOptions(TextDomain()).Settle(args) {
+        Some(status): { return status }
+        None: {}
+    }
     sinty.RunApp<vectorState>(appId(), TextDomain(), Tr("Vector"), true, args, fn(host sinty.AppHost) vectorState {
         vectorState { app = NewVectorApp(host) }
     })

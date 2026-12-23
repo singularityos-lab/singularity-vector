@@ -166,12 +166,7 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
     }
 
     fn RefreshValues(self) void {
-        const root = values.Must(self.base().GetRoot()).AsWindow()
-        if !root.IsNone() {
-            const f = values.Must(root).GetFocus()
-            if !f.IsNone() && values.Must(f).IsAncestor(self.base()) return
-        }
-        self.Refresh()
+        if !focusIsInside(self.base()) { self.Refresh() }
     }
 
     fn Refresh(self) void {
@@ -1737,7 +1732,7 @@ fn NewPropertiesPanel(win VectorWindow) PropertiesPanel {
 fn PropertiesPanelFeatureOn(features String, tag String, defaultOn bool) bool {
     for f in cells.Split(features, ",", 0).Items() {
         const kv = cells.Split(cells.Strip(f), "=", 0)
-        if kv.At(0) == tag return kv.Size() < 2 || kv.At(1) != "0"
+        if kv.Size() > 0 && kv.At(0) == tag return kv.Size() < 2 || kv.At(1) != "0"
     }
     defaultOn
 }

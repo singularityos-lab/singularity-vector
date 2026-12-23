@@ -1548,13 +1548,15 @@ fn freshVectorDocument() VectorDocument {
 
 fn NewVectorDocument() VectorDocument {
     const made = freshVectorDocument()
-    const owner = made.Clone()
+    const owner = made.Weak()
     discard made.OnChanged(fn() void capture($owner) {
-        owner.SetThreads(-1)
+        const held = owner.Get()
+        if !held.IsNull() { held.SetThreads(-1) }
     })
-    const owner2 = made.Clone()
+    const owner2 = made.Weak()
     discard made.OnStructureChanged(fn() void capture($owner2) {
-        owner2.SetThreads(-1)
+        const held = owner2.Get()
+        if !held.IsNull() { held.SetThreads(-1) }
     })
     made
 }

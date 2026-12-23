@@ -1019,7 +1019,7 @@ fn CommandsOutlineStroke(c VectorCanvas) void {
         if pn.base.FirstStroke().IsNull() continue
         const g = CommandsOutlineNode(pn)
         const result = g.Children().At(0) if g.Children().Size() == 1 else g.base.Clone()
-        if result.Same(g.Children().At(0)) {
+        if g.Children().Size() == 1 {
             g.Remove(result)
         }
         result.SetOpacity(pn.base.Opacity())

@@ -121,33 +121,21 @@ struct TextEditor implements cells.Handle<TextEditor> {
     fn FocusEditor(self) void {
         discard self.View().GrabFocus()
         if self.Fresh() {
-            var start = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
-            var end = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
-            start = sit.TextBufferIterAtOffset(self.View().GetBuffer(), 0)
-            end = sit.TextBufferIterAtOffset(self.View().GetBuffer(), -1)
-            sit.TextBufferSelectRange(self.View().GetBuffer(), start, end)
+            const buffer = self.View().GetBuffer()
+            sit.TextBufferSelectRange(buffer, sit.TextBufferIterAtOffset(buffer, 0), sit.TextBufferIterAtOffset(buffer, -1))
         }
     }
 
     fn HasRange(self) bool {
-        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
-        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
-        const selection = sinty.TextSelection(self.View().GetBuffer())
-        a = selection.Start
-        b = selection.End
-        return selection.Any
+        sinty.TextSelection(self.View().GetBuffer()).Any
     }
 
     fn ApplyRun(self, editValue TextEditorCharEdit) void {
-        var a = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
-        var b = sit.TextBufferStartIter(sit.NewTextBuffer(.None))
         const selection = sinty.TextSelection(self.View().GetBuffer())
-        a = selection.Start
-        b = selection.End
         if !selection.Any return
         const text = self.Node().Text()
-        const start = cells.CharOffset(text, sit.TextIterOffset(a))
-        const end = cells.CharOffset(text, sit.TextIterOffset(b))
+        const start = cells.CharOffset(text, sit.TextIterOffset(selection.Start))
+        const end = cells.CharOffset(text, sit.TextIterOffset(selection.End))
         if end <= start return
         var baseStyle = self.Node().Style().Copy()
         for r in self.Node().Runs().Items() {

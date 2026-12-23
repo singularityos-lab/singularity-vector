@@ -916,7 +916,8 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
 
     /// Stops listening to the document the window shows, before it shows another one.
     fn DropHandlers(self) void {
-        if self.Doc().IsNull() || self.Handlers().Size() != 3 return
+        if self.Doc().IsNull() { self.Handlers().Clear() }
+        if self.Handlers().Size() != 3 return
         self.Doc().ForgetChanged(self.Handlers().At(0))
         self.Doc().ForgetStructureChanged(self.Handlers().At(1))
         self.Doc().ForgetHistoryChanged(self.Handlers().At(2))

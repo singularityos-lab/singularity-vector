@@ -506,9 +506,10 @@ struct LayerList implements cells.Handle<LayerList> {
                 const n5Held = n5.Clone()
                 discard sit.AddTimeout(0, 150, fn() bool capture($done4Held, entry, $owner4Held, $n5Held) {
                     if done4Held.Get() return false
-                    const root = values.Must(entry.GetRoot()).AsWindow()
+                    const root = entry.GetRoot() else { return false }
+                    const window = root.AsWindow() else { return false }
                     const inside = (entry.GetStateFlags() & sit.StateFlagsFocusWithin()) != 0
-                    if !root.IsNone() && values.Must(root).IsActive() && !inside {
+                    if window.IsActive() && !inside {
                         var result bool = done4Held.Get()
                         owner4Held.FinishRename(n5Held, entry, &result)
                         done4Held.Set(result)
