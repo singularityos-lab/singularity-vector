@@ -1,3 +1,4 @@
+#define _GNU_SOURCE
 #include <foundation/runtime.h>
 #include <lcms2.h>
 #include <stdint.h>
