@@ -1492,7 +1492,7 @@ struct PropertiesPanel implements cells.Handle<PropertiesPanel> {
         const owner12 = self.Clone()
         discard brush.OnSelected(fn(chosen u32) void capture($owner12, brush) {
             const owner12Held = owner12.Clone()
-            owner12Held.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(brush, $owner12Held) {
+            owner12.EditStroke(NewStrokeEdit(fn(l PaintLayer) void capture(brush, $owner12Held) {
                 l.SetBrush("" if brush.Selected() == 0 else owner12Held.Doc().Brushes().At(values.IntOfU32(brush.Selected()) - 1).IdValue())
             }))
         })
