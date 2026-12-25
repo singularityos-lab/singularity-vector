@@ -197,8 +197,8 @@ test "pdf" {
     const spaces = pdfValue.Lookup(res, "ColorSpace")
     var separation = false
     if spaces.IsDict() {
-        for k in spaces.Dict().Keys().Items() {
-            const cs = pdfValue.Resolve(spaces.Get(k))
+        for k in spaces.Keys().Items() {
+            const cs = pdfValue.Resolve(pdfValue.Lookup(spaces, k))
             if cs.IsArray() && pdfValue.Resolve(cs.At(0)).IsName(.Some("Separation")) {
                 separation = true
             }

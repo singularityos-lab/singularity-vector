@@ -178,6 +178,7 @@ install_subdir('data/icons/actions',
 install_data('data/dev.sinty.vector.desktop', install_dir: get_option('datadir') / 'applications')
 install_data('data/dev.sinty.vector.gschema.xml', install_dir: get_option('datadir') / 'glib-2.0' / 'schemas')
 install_data('data/dev.sinty.vector.json', install_dir: get_option('datadir') / 'singularity' / 'app-settings')
+install_data('data/capabilities/dev.sinty.Collab.Artwork1.ini', install_dir: get_option('datadir') / 'singularity' / 'capabilities')
 vector_service_conf = configuration_data()
 vector_service_conf.set('bindir', get_option('prefix') / get_option('bindir'))
 configure_file(

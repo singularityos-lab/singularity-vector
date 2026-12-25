@@ -3,6 +3,7 @@ package main
 import sinty
 import sinty.appcore
 import sinty.cells
+import sinty.live
 import sinty.platform
 import sinty.values
 import sit
@@ -143,13 +144,13 @@ struct VectorApp implements cells.Handle<VectorApp> {
         masks.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Make Clipping Mask"), "win.clip-make", Tr("Release Clipping Mask"), "win.clip-release", Tr("Make Opacity Mask"), "win.mask-make", Tr("Release Opacity Mask"), "win.mask-release"]), 2)))
         masks.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Make Compound Path"), "win.compound-make", Tr("Release Compound Path"), "win.compound-release"]), 2)))
         object.AppendSubmenu(.Some(Tr("Masks and Compounds")), masks)
-        const live = sit.NewMenu()
-        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Make Blend"), "win.blend-make", Tr("Release Blend"), "win.blend-release", Tr("Replace Spine"), "win.blend-spine"]), 2)))
-        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Envelope with Warp…"), "win.envelope-warp", Tr("Envelope with Mesh…"), "win.envelope-mesh", Tr("Envelope with Top Object"), "win.envelope-top", Tr("Free Distort Envelope"), "win.envelope-distort", Tr("Release Envelope"), "win.envelope-release"]), 2)))
-        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Radial Repeat"), "win.repeat-radial", Tr("Grid Repeat"), "win.repeat-grid", Tr("Mirror Repeat"), "win.repeat-mirror"]), 2)))
-        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Make Live Paint"), "win.live-paint-make", Tr("Create Gradient Mesh…"), "win.mesh-create"]), 2)))
-        live.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("3D Extrude"), "win.3d-extrude", Tr("3D Revolve"), "win.3d-revolve", Tr("New Graph…"), "win.graph-create"]), 2)))
-        object.AppendSubmenu(.Some(Tr("Live Objects")), live)
+        const liveMenu = sit.NewMenu()
+        liveMenu.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Make Blend"), "win.blend-make", Tr("Release Blend"), "win.blend-release", Tr("Replace Spine"), "win.blend-spine"]), 2)))
+        liveMenu.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Envelope with Warp…"), "win.envelope-warp", Tr("Envelope with Mesh…"), "win.envelope-mesh", Tr("Envelope with Top Object"), "win.envelope-top", Tr("Free Distort Envelope"), "win.envelope-distort", Tr("Release Envelope"), "win.envelope-release"]), 2)))
+        liveMenu.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Radial Repeat"), "win.repeat-radial", Tr("Grid Repeat"), "win.repeat-grid", Tr("Mirror Repeat"), "win.repeat-mirror"]), 2)))
+        liveMenu.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Make Live Paint"), "win.live-paint-make", Tr("Create Gradient Mesh…"), "win.mesh-create"]), 2)))
+        liveMenu.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("3D Extrude"), "win.3d-extrude", Tr("3D Revolve"), "win.3d-revolve", Tr("New Graph…"), "win.graph-create"]), 2)))
+        object.AppendSubmenu(.Some(Tr("Live Objects")), liveMenu)
         object.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("Image Trace…"), "win.image-trace", Tr("Vectorize Image"), "win.vectorize", Tr("Embed Image"), "win.image-embed"]), 2)))
         object.AppendSection(.None, VectorAppSection(values.GridOf<String>(cells.TextsOf([Tr("New Symbol"), "win.symbol-new", Tr("Break Symbol Link"), "win.symbol-break", Tr("Make Pattern"), "win.pattern-make"]), 2)))
         const boards = sit.NewMenu()
@@ -206,6 +207,8 @@ struct vectorState implements sinty.AppState<vectorState> {
         self.app.BuildMenu()
         self.app.InstallAccels()
         VectorIntentsInstall(self.app)
+        const joiner = self.app.Clone()
+        live.ServeInvitations(host, togetherKind(), "/dev/sinty/vector/Collab", fn(session String, snapshot String, from String) void capture($joiner) { TogetherJoin(joiner, session, snapshot, from) })
     }
 
     fn BuildPlan(&self, $request sinty.StartupRequest) sinty.StartupPlan<vectorState> {

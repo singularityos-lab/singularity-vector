@@ -1,6 +1,8 @@
 package main
 
 import sinty.cells
+import sinty.jsondoc
+import sinty.live
 import sinty.numeric
 import sinty.platform
 import sinty.shapes
@@ -877,6 +879,7 @@ struct vectorDocumentData {
     pendingLabel String
     depth i32
     historyLimit i32
+    shared live.SharedDocument
     threads i32
     modified bool
     changedEvent cells.Signal<bool>
@@ -993,6 +996,11 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
     fn ActiveLayer(self) GroupNode { cells.Read(self.cell, fn(data vectorDocumentData) GroupNode { data.activeLayer.Clone() }) }
 
     fn SetActiveLayer(self, value GroupNode) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.activeLayer = value.Clone() }) }
+
+    /// The document as people share it, or a null one.
+    fn Shared(self) live.SharedDocument { cells.Read(self.cell, fn(data vectorDocumentData) live.SharedDocument { data.shared.Clone() }) }
+
+    fn SetShared(self, value live.SharedDocument) void { self.cell.Edit(fn(&data vectorDocumentData) void capture(value) { data.shared = value.Clone() }) }
 
     fn NextId(self) i32 { cells.Read(self.cell, fn(data vectorDocumentData) i32 { data.nextId }) }
 
@@ -1274,11 +1282,27 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
         return id
     }
 
+    fn stateNow(self) String {
+        const now = NativeFormatSnapshot(self)
+        if !self.Shared().IsNull() { self.Shared().Remember(now) }
+        now
+    }
+
+    /// Shows the document with what other people changed.
+    fn TakeShared(self, source String) Result<bool, values.Fault> {
+        const root = jsondoc.FromText(source) else fault { return .Err(fault) }
+        const done = NativeFormatDocumentIn(self, root.GetObject(), true) else fault { return .Err(fault) }
+        self.SetModified(true)
+        self.EmitStructureChanged()
+        self.EmitChanged()
+        .Ok(done)
+    }
+
     fn Begin(self, label String) void {
         const before = self.Depth()
         self.SetDepth(self.Depth() + 1)
         if before > 0 return
-        self.SetPending(.Some(NativeFormatSnapshot(self)))
+        self.SetPending(.Some(self.stateNow()))
         self.SetPendingLabel(strings.Copy(label))
     }
 
@@ -1341,7 +1365,7 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
 
     fn Undo(self) bool {
         if self.UndoStack().Size() == 0 return false
-        self.RedoStack().Add(NativeFormatSnapshot(self))
+        self.RedoStack().Add(self.stateNow())
         self.RedoLabels().Add(self.UndoLabels().At(self.UndoLabels().Size() - 1))
         const stateValue = self.UndoStack().RemoveAt(self.UndoStack().Size() - 1)
         discard self.UndoLabels().RemoveAt(self.UndoLabels().Size() - 1)
@@ -1355,7 +1379,7 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
 
     fn Redo(self) bool {
         if self.RedoStack().Size() == 0 return false
-        self.UndoStack().Add(NativeFormatSnapshot(self))
+        self.UndoStack().Add(self.stateNow())
         self.UndoLabels().Add(self.RedoLabels().At(self.RedoLabels().Size() - 1))
         const stateValue = self.RedoStack().RemoveAt(self.RedoStack().Size() - 1)
         discard self.RedoLabels().RemoveAt(self.RedoLabels().Size() - 1)
@@ -1379,7 +1403,7 @@ struct VectorDocument implements cells.Handle<VectorDocument> {
         var failure Option<values.Fault> = .None
         while true {
             const layerId Option<String> = .Some(self.ActiveLayer().base.IdValue()) if !self.ActiveLayer().IsNull() else .None
-            const done = NativeFormatRestore(self, stateValue) else fault {
+            const done = NativeFormatRestore(self, self.Shared().Rebase(stateValue) if !self.Shared().IsNull() else strings.Copy(stateValue)) else fault {
                 failure = .Some(fault)
                 break
             }
@@ -1532,6 +1556,7 @@ fn vectorDocumentFields() vectorDocumentData {
         pendingLabel = ""
         depth = 0
         historyLimit = 0
+        shared = live.NoSharedDocument()
         threads = -1
         modified = false
         changedEvent = cells.NewSignal<bool>()

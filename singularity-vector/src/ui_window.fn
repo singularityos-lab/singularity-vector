@@ -6,6 +6,7 @@ import sinty.cells
 import sinty.drawing
 import sinty.fibers
 import sinty.i18n
+import sinty.live
 import sinty.numeric
 import sinty.platform
 import sinty.shapes
@@ -75,6 +76,7 @@ struct vectorWindowData {
     ribbon VectorRibbon
     textEditor TextEditor
     closeConfirmed bool
+    joining live.SharedDocument
     artboardIds cells.List<String>
     actions cells.Map<String, sit.SimpleAction>
     recorder ActionRecorder
@@ -178,6 +180,13 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
     fn CloseConfirmed(self) bool { cells.Read(self.cell, fn(data vectorWindowData) bool { data.closeConfirmed }) }
 
     fn SetCloseConfirmed(self, value bool) void { self.cell.Edit(fn(&data vectorWindowData) void capture(value) { data.closeConfirmed = value }) }
+
+    /// The artwork of another person this window waits for.
+    fn Joining(self) live.SharedDocument { cells.Read(self.cell, fn(data vectorWindowData) live.SharedDocument { data.joining.Clone() }) }
+
+    fn SetJoining(self, value live.SharedDocument) void { self.cell.Edit(fn(&data vectorWindowData) void capture(value) { data.joining = value.Clone() }) }
+
+    fn stopSharing(self) void { if !self.Doc().IsNull() && !self.Doc().Shared().IsNull() { self.Doc().Shared().Stop() } }
 
     fn ArtboardIds(self) cells.List<String> { cells.Read(self.cell, fn(data vectorWindowData) cells.List<String> { data.artboardIds.Clone() }) }
 
@@ -444,6 +453,15 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         })
         self.base().AddBubbleWidget(self.InspectorToggle())
         discard self.Track(self.InspectorToggle().AsWidget())
+        const sharer = self.Weak()
+        match live.AddWorkTogether(self.base(), fn() live.SharedDocument capture($sharer) {
+            const w = sharer.Get()
+            if w.IsNull() return live.NoSharedDocument()
+            TogetherOf(w)
+        }) {
+            Some(button): { discard self.Track(button) }
+            None: {}
+        }
         const export = self.base().AddBubbleSuggested(Tr("Export"), self.App().Host().Emitter(), 0)
         const owner5 = self.Clone()
         discard export.OnClicked(fn() void capture($owner5) { owner5.ActivateNamed("export-screens", appcore.NoVariant()) })
@@ -513,8 +531,13 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
         if !self.TextEditor().IsNull() {
             self.TextEditor().Finish()
         }
+        self.stopSharing()
         self.DropHandlers()
         self.SetDoc(d.Clone())
+        if !self.Joining().IsNull() {
+            d.SetShared(self.Joining())
+            self.SetJoining(live.NoSharedDocument())
+        }
         TextLayoutInvalidate()
         RendererClearImages()
         if !self.Settings().IsNull() {
@@ -604,6 +627,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
     }
 
     fn OnChanged(self) void {
+        if !self.Doc().Shared().IsNull() { self.Doc().Shared().Changed() }
         self.WatchLinks()
         if !self.Properties().IsNull() {
             self.Properties().RefreshValues()
@@ -966,6 +990,7 @@ struct VectorWindow implements cells.Handle<VectorWindow> {
             }))
             return
         }
+        self.stopSharing()
         self.SetDoc(NoVectorDocument())
         self.SetCanvas(NoVectorCanvas())
         var child Option<sit.WidgetRef> = .None
@@ -1020,6 +1045,7 @@ fn vectorWindowFields() vectorWindowData {
         ribbon = NoVectorRibbon()
         textEditor = NoTextEditor()
         closeConfirmed = false
+        joining = live.NoSharedDocument()
         artboardIds = cells.Texts()
         actions = cells.TextMap<sit.SimpleAction>(fn(value sit.SimpleAction) sit.SimpleAction { value })
         recorder = NoActionRecorder()
