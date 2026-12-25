@@ -136,6 +136,7 @@ if get_option('legacy_vala')
   executable('vector-iconsgen', core_sources + files('legacy/tests/iconsgen.vala'), include_directories: core_inc, dependencies: core_deps, vala_args: core_args, build_by_default: false)
 elif foundation_binary == ''
   foundationc = find_program('foundationc')
+  run_command('foundation', 'package', 'prepare', meson.current_source_dir() / 'singularity-vector', check: true)
   custom_target('singularity-vector',
     output: 'singularity-vector',
     command: [foundationc, 'build', meson.current_source_dir() / 'singularity-vector', '-o', '@OUTPUT@'],
