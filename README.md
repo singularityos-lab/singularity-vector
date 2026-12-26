@@ -2,9 +2,9 @@
 
 > [!IMPORTANT]
 > Report bugs and request features in the
-> [Singularity Desktop tracker](https://github.com/singularityos-lab/singularity-desktop/issues/new/choose).
+> [Sinty Desktop tracker](https://github.com/singularityos-lab/singularity-desktop/issues/new/choose).
 
-Vector for the [Singularity Desktop Environment](https://github.com/singularityos-lab): create illustrations, icons, and scalable graphics.
+Vector for the [Sinty Desktop Environment](https://github.com/singularityos-lab): create illustrations, icons, and scalable graphics.
 
 ## Requirements
 
