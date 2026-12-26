@@ -31,8 +31,8 @@ struct gStateData {
     blend BlendMode
     clip shapes.PathData
     clipEvenOdd bool
-    fillSpace String
-    strokeSpace String
+    fillSpace pdfengine.Obj
+    strokeSpace pdfengine.Obj
     fillSpot String
     strokeSpot String
 }
@@ -112,13 +112,13 @@ struct GState implements cells.Handle<GState> {
 
     fn SetClipEvenOdd(self, value bool) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.clipEvenOdd = value }) }
 
-    fn FillSpace(self) String { cells.Read(self.cell, fn(data gStateData) String { strings.Copy(data.fillSpace) }) }
+    fn FillSpace(self) pdfengine.Obj { cells.Read(self.cell, fn(data gStateData) pdfengine.Obj { data.fillSpace.Clone() }) }
 
-    fn SetFillSpace(self, value String) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fillSpace = strings.Copy(value) }) }
+    fn SetFillSpace(self, value pdfengine.Obj) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.fillSpace = value.Clone() }) }
 
-    fn StrokeSpace(self) String { cells.Read(self.cell, fn(data gStateData) String { strings.Copy(data.strokeSpace) }) }
+    fn StrokeSpace(self) pdfengine.Obj { cells.Read(self.cell, fn(data gStateData) pdfengine.Obj { data.strokeSpace.Clone() }) }
 
-    fn SetStrokeSpace(self, value String) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.strokeSpace = strings.Copy(value) }) }
+    fn SetStrokeSpace(self, value pdfengine.Obj) void { self.cell.Edit(fn(&data gStateData) void capture(value) { data.strokeSpace = value.Clone() }) }
 
     fn FillSpot(self) String { cells.Read(self.cell, fn(data gStateData) String { strings.Copy(data.fillSpot) }) }
 
@@ -175,8 +175,8 @@ fn gStateFields() gStateData {
         blend = BlendMode.Normal
         clip = shapes.NoPathData()
         clipEvenOdd = false
-        fillSpace = "DeviceGray"
-        strokeSpace = "DeviceGray"
+        fillSpace = pdfengine.ObjNameObj("DeviceGray")
+        strokeSpace = pdfengine.ObjNameObj("DeviceGray")
         fillSpot = ""
         strokeSpot = ""
     }
@@ -202,6 +202,7 @@ struct pdfImportData {
     lastClip shapes.PathData
     clipGroup GroupNode
     baseMatrix sit.Matrix
+    hidden cells.List<i32>
 }
 
 struct PdfImport implements cells.Handle<PdfImport> {
@@ -218,6 +219,10 @@ struct PdfImport implements cells.Handle<PdfImport> {
     fn Pdf(self) pdfengine.Document { cells.Read(self.cell, fn(data pdfImportData) pdfengine.Document { data.pdf.Clone() }) }
 
     fn SetPdf(self, value pdfengine.Document) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.pdf = value.Clone() }) }
+
+    fn Hidden(self) cells.List<i32> { cells.Read(self.cell, fn(data pdfImportData) cells.List<i32> { data.hidden.Clone() }) }
+
+    fn SetHidden(self, value cells.List<i32>) void { self.cell.Edit(fn(&data pdfImportData) void capture(value) { data.hidden = value.Clone() }) }
 
     fn Doc(self) VectorDocument { cells.Read(self.cell, fn(data pdfImportData) VectorDocument { data.doc.Clone() }) }
 
@@ -253,6 +258,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
 
     fn Read(self, pdf pdfengine.Document, title String) Result<VectorDocument, values.Fault> {
         self.SetPdf(pdf.Clone())
+        self.SetHidden(pdfHiddenGroups(pdf))
         self.SetDoc(NewVectorDocument())
         self.Doc().SetTitle(strings.Copy(title))
         const pages = pdf.PageCount()
@@ -312,68 +318,31 @@ struct PdfImport implements cells.Handle<PdfImport> {
         return sit.NewMatrix(op.Num(0), op.Num(1), op.Num(2), op.Num(3), op.Num(4), op.Num(5))
     }
 
-    fn ColorFrom(self, args cells.List<pdfengine.Obj>, space String, &spot String) Ink {
-        spot = ""
-        var n = 0
+    fn ColorFrom(self, args cells.List<pdfengine.Obj>, space pdfengine.Obj) Ink {
+        const numbers = cells.Reals()
         for a in args.Items() {
-            if a.IsNumber() {
-                n += 1
-            }
+            if a.IsNumber() { numbers.Add(a.AsNumber(0.0)) }
         }
-        var v = cells.Reals()
-        for a2 in args.Items() {
-            if a2.IsNumber() {
-                v.Add(a2.AsNumber(0.0))
-            }
-        }
-        if strings.StartsWith(space, "Separation:") {
-            spot = cells.Substring(space, 11, -1)
-            const parts = cells.Split(spot, "|", 0)
-            spot = parts.At(0)
-            const t = v.At(0) if v.Size() > 0 else 1.0
-            const alt = InkHex(parts.At(1)) if parts.Size() > 1 else NewInkRgb(0.0, 0.0, 0.0)
-            const ink = NewInkRgb(1.0 - (1.0 - alt.R()) * t, 1.0 - (1.0 - alt.G()) * t, 1.0 - (1.0 - alt.B()) * t)
-            ink.SetSpot(strings.Copy(spot))
-            ink.SetTint(1.0)
-            return ink
-        }
-        if n == 4 return NewInkCmyk(v.At(0), v.At(1), v.At(2), v.At(3))
-        if n == 3 return NewInkRgb(v.At(0), v.At(1), v.At(2))
-        if n >= 1 return NewInkRgb(v.At(0), v.At(0), v.At(0))
-        return NewInk()
+        self.InkIn(space, numbers)
     }
 
-    fn SpaceOf(self, res pdfengine.Obj, name String) String {
-        if name == "DeviceRGB" || name == "DeviceCMYK" || name == "DeviceGray" || name == "Pattern" return strings.Copy(name)
-        const spaces = self.Pdf().Lookup(res, "ColorSpace")
-        if !spaces.IsDict() return strings.Copy(name)
-        const cs = self.Pdf().Resolve(spaces.Get(name))
-        if cs.IsArray() && cs.Length() > 0 {
-            const kind = self.Pdf().Resolve(cs.At(0))
-            if kind.IsName(.Some("Separation")) && cs.Length() >= 4 {
-                const named = self.Pdf().Resolve(cs.At(1))
-                const spot = named.Name() if named.IsName(.None) else "Spot"
-                const fnValue = self.Pdf().Resolve(cs.At(3))
-                var altHex = "#000000"
-                const c1 = self.Pdf().Resolve(fnValue.Get("C1"))
-                if !c1.IsNull() && c1.IsArray() {
-                    var v = cells.Reals()
-                    for i in range(0, c1.Length(), 1) {
-                        v.Add(self.Pdf().Resolve(c1.At(i)).AsNumber(0.0))
-                    }
-                    const alt = NewInkCmyk(v.At(0), v.At(1), v.At(2), v.At(3)) if v.Size() == 4 else (NewInkRgb(v.At(0), v.At(1), v.At(2)) if v.Size() == 3 else NewInkRgb(v.At(0) if v.Size() > 0 else 0.0, v.At(0) if v.Size() > 0 else 0.0, v.At(0) if v.Size() > 0 else 0.0))
-                    altHex = alt.ToHex()
-                }
-                return "Separation:" + spot + "|" + altHex
-            }
-            if kind.IsName(.Some("Pattern")) return "Pattern"
-            if kind.IsName(.Some("ICCBased")) && cs.Length() >= 2 {
-                const stream = self.Pdf().Resolve(cs.At(1))
-                const ncomp = self.Pdf().Resolve(stream.Get("N")).AsInt(3) if !stream.Get("N").IsNull() else 3
-                return "DeviceCMYK" if ncomp == 4 else ("DeviceGray" if ncomp == 1 else "DeviceRGB")
-            }
+    fn InkIn(self, space pdfengine.Obj, numbers cells.List<f64>) Ink {
+        const ink = pdfInk(self.Pdf(), space, numbers, 0)
+        const spot = pdfSpotName(self.Pdf(), space)
+        if spot != "" && spot != "All" && spot != "None" {
+            ink.SetSpot(spot)
+            ink.SetTint(1.0)
         }
-        return strings.Copy(name)
+        ink
+    }
+
+    /// The colour space an operator names: one of the device or one of the resources.
+    fn SpaceOf(self, res pdfengine.Obj, op pdfengine.Op) pdfengine.Obj {
+        if op.Args().Size() == 0 return pdfengine.ObjNameObj("DeviceGray")
+        const name = op.Args().At(0).Name()
+        const spaces = self.Pdf().Lookup(res, "ColorSpace")
+        if !spaces.IsNull() && spaces.IsDict() && spaces.Has(name) return self.Pdf().Resolve(spaces.Get(name))
+        pdfengine.ObjNameObj(name)
     }
 
     fn PatternPaint(self, res pdfengine.Obj, name String, ctmAtUse sit.Matrix) Paint {
@@ -403,16 +372,8 @@ struct PdfImport implements cells.Handle<PdfImport> {
         }
         const paint = NewPaint()
         paint.SetKind(PaintKind.Linear if typeValue == 2 else PaintKind.Radial)
-        const cs = self.Pdf().Resolve(sh.Get("ColorSpace"))
-        var ncomp = 3
-        if cs.IsName(.Some("DeviceCMYK")) {
-            ncomp = 4
-        } else {
-            if cs.IsName(.Some("DeviceGray")) {
-                ncomp = 1
-            }
-        }
-        self.AddFunctionStops(paint.Gradient(), self.Pdf().Resolve(sh.Get("Function")), 0.0, 1.0, ncomp)
+        const limits = pdfNumbers(self.Pdf(), sh.Get("Domain"))
+        self.AddFunctionStops(paint.Gradient(), sh.Get("Function"), pdfNumberAt(limits, 0, 0.0), pdfNumberAt(limits, 1, 1.0), sh.Get("ColorSpace"))
         if paint.Gradient().Stops().Size() < 2 return NoPaint()
         const g = paint.Gradient()
         if typeValue == 2 && c.Size() >= 4 {
@@ -458,44 +419,47 @@ struct PdfImport implements cells.Handle<PdfImport> {
         return paint
     }
 
-    fn AddFunctionStops(self, g Gradient, fnValue pdfengine.Obj, t0 f64, t1 f64, ncomp i32) void {
-        if !fnValue.IsDict() return
-        const typeValue = self.Pdf().Resolve(fnValue.Get("FunctionType")).AsInt(-1)
-        if typeValue == 2 {
-            const c0 = self.Pdf().Resolve(fnValue.Get("C0"))
-            const c1 = self.Pdf().Resolve(fnValue.Get("C1"))
-            g.Stops().Add(NewGradientStop(t0, self.InkOf(c0, ncomp, 0.0), 1.0))
-            g.Stops().Add(NewGradientStop(t1, self.InkOf(c1, ncomp, 1.0), 1.0))
-        } else {
-            if typeValue == 3 {
-                const fns = self.Pdf().Resolve(fnValue.Get("Functions"))
-                const bounds = self.Pdf().Resolve(fnValue.Get("Bounds"))
-                if !fns.IsArray() return
-                var prev = t0
-                for i in range(0, fns.Length(), 1) {
-                    const next = self.Pdf().Resolve(bounds.At(i)).AsNumber(0.0) if i < bounds.Length() else t1
-                    self.AddFunctionStops(g, self.Pdf().Resolve(fns.At(i)), prev, next, ncomp)
-                    prev = next
-                }
-            } else {
-                if typeValue == 0 {
-                    g.Stops().Add(NewGradientStop(t0, NewInkRgb(0.0, 0.0, 0.0), 1.0))
-                    g.Stops().Add(NewGradientStop(t1, NewInkRgb(1.0, 1.0, 1.0), 1.0))
-                }
+    /// The colours of a gradient, at the ends of its parts and between them where the change is not even.
+    fn AddFunctionStops(self, g Gradient, function pdfengine.Obj, from f64, to f64, space pdfengine.Obj) void {
+        const made = self.Pdf().Resolve(function)
+        if made.IsNull() || to == from return
+        const places = cells.Reals()
+        places.Add(from)
+        const kind = if made.IsDict() { self.Pdf().Resolve(made.Get("FunctionType")).AsInt(-1) } else { -1 }
+        var steps = 16
+        if kind == 2 && self.Pdf().Resolve(made.Get("N")).AsNumber(1.0) == 1.0 { steps = 1 }
+        if kind == 3 {
+            for bound in pdfNumbers(self.Pdf(), made.Get("Bounds")).Items() { if bound > from && bound < to { places.Add(bound) } }
+            steps = if self.EvenParts(made) { 1 } else { 6 }
+        }
+        places.Add(to)
+        for i in range(0, places.Size() - 1, 1) {
+            const low = places.At(i)
+            const high = places.At(i + 1)
+            const short = (high - low) * 0.0001
+            for step in range(0, steps + 1, 1) {
+                if step == 0 && i > 0 && kind != 3 continue
+                const at = low + (high - low) * f64.From(step) / f64.From(steps)
+                const inside = if kind == 3 && step == steps && i < places.Size() - 2 { at - short } else { at }
+                const input = cells.Reals()
+                input.Add(inside)
+                const numbers = pdfFunction(self.Pdf(), made, input)
+                if numbers.Size() == 0 return
+                g.Stops().Add(NewGradientStop((at - from) / (to - from), self.InkIn(space, numbers), 1.0))
             }
         }
     }
 
-    fn InkOf(self, arr pdfengine.Obj, ncomp i32, fallback f64) Ink {
-        if arr.IsNull() || !arr.IsArray() return NewInkRgb(fallback, fallback, fallback)
-        var v = cells.Reals()
-        for i in range(0, arr.Length(), 1) {
-            v.Add(self.Pdf().Resolve(arr.At(i)).AsNumber(0.0))
+    /// Whether every part of a stitched function changes evenly.
+    fn EvenParts(self, made pdfengine.Obj) bool {
+        const parts = self.Pdf().Resolve(made.Get("Functions"))
+        if parts.IsNull() || !parts.IsArray() return false
+        for i in range(0, parts.Length(), 1) {
+            const part = self.Pdf().Resolve(parts.At(i))
+            if self.Pdf().Resolve(part.Get("FunctionType")).AsInt(-1) != 2 return false
+            if self.Pdf().Resolve(part.Get("N")).AsNumber(1.0) != 1.0 return false
         }
-        if ncomp == 4 && v.Size() >= 4 return NewInkCmyk(v.At(0), v.At(1), v.At(2), v.At(3))
-        if v.Size() >= 3 return NewInkRgb(v.At(0), v.At(1), v.At(2))
-        if v.Size() >= 1 return NewInkRgb(v.At(0), v.At(0), v.At(0))
-        return NewInk()
+        true
     }
 
     fn Emit(self, n VectorNode, gs GState) void {
@@ -515,6 +479,14 @@ struct PdfImport implements cells.Handle<PdfImport> {
             self.SetLastClip(gs.Clip())
         }
         self.ClipGroup().Add(n, -1)
+    }
+
+    /// Whether a mark opens optional content that starts hidden.
+    fn HiddenMark(self, res pdfengine.Obj, op pdfengine.Op) bool {
+        if op.Args().Size() < 2 || op.Args().At(0).Name() != "OC" return false
+        const properties = self.Pdf().Lookup(res, "Properties")
+        if properties.IsNull() || !properties.IsDict() return false
+        pdfContentHidden(self.Pdf(), properties.Get(op.Args().At(1).Name()), self.Hidden())
     }
 
     fn PaintPath(self, path shapes.PathData, gs GState, fill bool, stroke bool, evenOdd bool) void {
@@ -568,8 +540,22 @@ struct PdfImport implements cells.Handle<PdfImport> {
         var pendingClip = false
         var pendingEo = false
         var inText = false
+        const marked = cells.Ints()
+        var hidden = 0
         for op in ops.Items() {
-            const subject = op.Name()
+            const named = op.Name()
+            if named == "BMC" || named == "BDC" {
+                const off = named == "BDC" && self.HiddenMark(res, op)
+                marked.Add(if off { 1 } else { 0 })
+                hidden += if off { 1 } else { 0 }
+                continue
+            }
+            if named == "EMC" {
+                if marked.Size() > 0 { hidden -= marked.RemoveAt(marked.Size() - 1) }
+                continue
+            }
+            if hidden > 0 && (named == "sh" || named == "Do") continue
+            const subject = if hidden > 0 && pdfPaints(named) { "n" } else { named }
             if subject == "q" {
                 stack.Add(gs.Copy())
             }
@@ -663,13 +649,13 @@ struct PdfImport implements cells.Handle<PdfImport> {
                 path.Close()
             }
             if subject == "S" || subject == "s" || subject == "f" || subject == "F" || subject == "f*" || subject == "B" || subject == "B*" || subject == "b" || subject == "b*" || subject == "n" {
-                if op.Name() == "s" || op.Name() == "b" || op.Name() == "b*" {
+                if subject == "s" || subject == "b" || subject == "b*" {
                     path.Close()
                 }
-                const fill = strings.StartsWith(op.Name(), "f") || op.Name() == "F" || strings.StartsWith(op.Name(), "B") || strings.StartsWith(op.Name(), "b")
-                const stroke = op.Name() == "S" || op.Name() == "s" || strings.StartsWith(op.Name(), "B") || strings.StartsWith(op.Name(), "b")
-                const eo = strings.EndsWith(op.Name(), "*")
-                if op.Name() != "n" {
+                const fill = strings.StartsWith(subject, "f") || subject == "F" || strings.StartsWith(subject, "B") || strings.StartsWith(subject, "b")
+                const stroke = subject == "S" || subject == "s" || strings.StartsWith(subject, "B") || strings.StartsWith(subject, "b")
+                const eo = strings.EndsWith(subject, "*")
+                if subject != "n" {
                     self.PaintPath(path, gs, fill, stroke, eo)
                 }
                 if pendingClip {
@@ -684,82 +670,77 @@ struct PdfImport implements cells.Handle<PdfImport> {
                 pendingEo = op.Name() == "W*"
             }
             if subject == "g" {
-                var result String = ""
-                const outcome = self.ColorFrom(op.Args(), "DeviceGray", &result)
-                gs.SetFillSpot(strings.Copy(result))
+                gs.SetFillSpace(pdfengine.ObjNameObj("DeviceGray"))
+                const outcome = self.ColorFrom(op.Args(), gs.FillSpace())
+                gs.SetFillSpot(outcome.Spot())
                 gs.SetFill(outcome.Clone())
                 gs.SetFillKind(PaintKind.Solid)
             }
             if subject == "G" {
-                var result String = ""
-                const outcome = self.ColorFrom(op.Args(), "DeviceGray", &result)
-                gs.SetStrokeSpot(strings.Copy(result))
+                gs.SetStrokeSpace(pdfengine.ObjNameObj("DeviceGray"))
+                const outcome = self.ColorFrom(op.Args(), gs.StrokeSpace())
+                gs.SetStrokeSpot(outcome.Spot())
                 gs.SetStroke(outcome.Clone())
             }
             if subject == "rg" {
-                var result String = ""
-                const outcome = self.ColorFrom(op.Args(), "DeviceRGB", &result)
-                gs.SetFillSpot(strings.Copy(result))
+                gs.SetFillSpace(pdfengine.ObjNameObj("DeviceRGB"))
+                const outcome = self.ColorFrom(op.Args(), gs.FillSpace())
+                gs.SetFillSpot(outcome.Spot())
                 gs.SetFill(outcome.Clone())
                 gs.SetFillKind(PaintKind.Solid)
             }
             if subject == "RG" {
-                var result String = ""
-                const outcome = self.ColorFrom(op.Args(), "DeviceRGB", &result)
-                gs.SetStrokeSpot(strings.Copy(result))
+                gs.SetStrokeSpace(pdfengine.ObjNameObj("DeviceRGB"))
+                const outcome = self.ColorFrom(op.Args(), gs.StrokeSpace())
+                gs.SetStrokeSpot(outcome.Spot())
                 gs.SetStroke(outcome.Clone())
             }
             if subject == "k" {
-                var result String = ""
-                const outcome = self.ColorFrom(op.Args(), "DeviceCMYK", &result)
-                gs.SetFillSpot(strings.Copy(result))
+                gs.SetFillSpace(pdfengine.ObjNameObj("DeviceCMYK"))
+                const outcome = self.ColorFrom(op.Args(), gs.FillSpace())
+                gs.SetFillSpot(outcome.Spot())
                 gs.SetFill(outcome.Clone())
                 gs.SetFillKind(PaintKind.Solid)
             }
             if subject == "K" {
-                var result String = ""
-                const outcome = self.ColorFrom(op.Args(), "DeviceCMYK", &result)
-                gs.SetStrokeSpot(strings.Copy(result))
+                gs.SetStrokeSpace(pdfengine.ObjNameObj("DeviceCMYK"))
+                const outcome = self.ColorFrom(op.Args(), gs.StrokeSpace())
+                gs.SetStrokeSpot(outcome.Spot())
                 gs.SetStroke(outcome.Clone())
             }
             if subject == "cs" {
-                var chosen String = ""
-                if op.Args().Size() > 0 {
-                    chosen = self.SpaceOf(res, op.Args().At(0).Name())
-                } else {
-                    chosen = "DeviceGray"
-                }
-                gs.SetFillSpace(strings.Copy(chosen))
+                const chosen = self.SpaceOf(res, op)
+                gs.SetFillSpace(chosen)
+                const outcome = self.InkIn(chosen, pdfFirstColor(self.Pdf(), chosen))
+                gs.SetFillSpot(outcome.Spot())
+                gs.SetFill(outcome)
+                gs.SetFillKind(PaintKind.Solid)
             }
             if subject == "CS" {
-                var chosen String = ""
-                if op.Args().Size() > 0 {
-                    chosen = self.SpaceOf(res, op.Args().At(0).Name())
-                } else {
-                    chosen = "DeviceGray"
-                }
-                gs.SetStrokeSpace(strings.Copy(chosen))
+                const chosen = self.SpaceOf(res, op)
+                gs.SetStrokeSpace(chosen)
+                const outcome = self.InkIn(chosen, pdfFirstColor(self.Pdf(), chosen))
+                gs.SetStrokeSpot(outcome.Spot())
+                gs.SetStroke(outcome)
             }
             if subject == "sc" || subject == "scn" {
-                if gs.FillSpace() == "Pattern" && op.Args().Size() > 0 && op.Args().At(op.Args().Size() - 1).IsName(.None) {
-                    self.SetBaseMatrix(gs.Ctm())
+                if pdfIsPattern(self.Pdf(), gs.FillSpace()) && op.Args().Size() > 0 && op.Args().At(op.Args().Size() - 1).IsName(.None) {
+                    self.SetBaseMatrix(start.Ctm())
                     const pp = self.PatternPaint(res, op.Args().At(op.Args().Size() - 1).Name(), gs.Ctm())
                     if !pp.IsNull() {
                         gs.SetFillPaint(pp.Clone())
                         gs.SetFillKind(pp.Kind())
                     }
                 } else {
-                    var result String = ""
-                    const outcome = self.ColorFrom(op.Args(), gs.FillSpace(), &result)
-                    gs.SetFillSpot(strings.Copy(result))
+                    const outcome = self.ColorFrom(op.Args(), gs.FillSpace())
+                    gs.SetFillSpot(outcome.Spot())
                     gs.SetFill(outcome.Clone())
                     gs.SetFillKind(PaintKind.Solid)
                 }
             }
             if subject == "SC" || subject == "SCN" {
-                var result String = ""
-                const outcome = self.ColorFrom(op.Args(), gs.StrokeSpace(), &result)
-                gs.SetStrokeSpot(strings.Copy(result))
+                const outcome = self.ColorFrom(op.Args(), gs.StrokeSpace())
+                gs.SetStrokeSpot(outcome.Spot())
                 gs.SetStroke(outcome.Clone())
             }
             if subject == "sh" {
@@ -796,7 +777,7 @@ struct PdfImport implements cells.Handle<PdfImport> {
                     if !xobjects.IsDict() || op.Args().Size() == 0 break
                     const found = op.Args().At(0).Name()
                     const xo = self.Pdf().Resolve(xobjects.Get(found))
-                    if !xo.IsDict() break
+                    if !xo.IsDict() || pdfContentHidden(self.Pdf(), xo.Get("OC"), self.Hidden()) break
                     const subtype = xo.Get("Subtype")
                     if !subtype.IsNull() && self.Pdf().Resolve(subtype).IsName(.Some("Form")) {
                         var fm = sit.IdentityMatrix()
@@ -896,6 +877,7 @@ fn pdfImportFields() pdfImportData {
         lastClip = shapes.NoPathData()
         clipGroup = NoGroupNode()
         baseMatrix = sit.IdentityMatrix()
+        hidden = cells.Ints()
     }
 }
 

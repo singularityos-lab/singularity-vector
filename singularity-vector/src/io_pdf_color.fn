@@ -1,0 +1,494 @@
+package main
+
+import sinty.cells
+import sinty.numeric
+import sinty.pdfengine
+import sinty.values
+import std.text as strings
+import texts
+
+/// The numbers of a PDF array, or none.
+fn pdfNumbers(pdf pdfengine.Document, value pdfengine.Obj) cells.List<f64> {
+    const found = cells.Reals()
+    const array = pdf.Resolve(value)
+    if array.IsNull() || !array.IsArray() return found
+    for i in range(0, array.Length(), 1) { found.Add(pdf.Resolve(array.At(i)).AsNumber(0.0)) }
+    found
+}
+
+fn pdfNumberAt(numbers cells.List<f64>, at i32, fallback f64) f64 { if at < numbers.Size() { numbers.At(at) } else { fallback } }
+
+fn pdfScaled(value f64, low f64, high f64, toLow f64, toHigh f64) f64 {
+    if high == low return toLow
+    toLow + (value - low) * (toHigh - toLow) / (high - low)
+}
+
+/// Keeps every value inside its pair of limits.
+fn pdfLimited(given cells.List<f64>, limits cells.List<f64>) cells.List<f64> {
+    const kept = cells.Reals()
+    for i in range(0, given.Size(), 1) {
+        const low = pdfNumberAt(limits, i * 2, given.At(i))
+        const high = pdfNumberAt(limits, i * 2 + 1, given.At(i))
+        kept.Add(numeric.Clamp(given.At(i), low, high))
+    }
+    kept
+}
+
+/// Works out a PDF function, or a list of them that give one number each.
+fn pdfFunction(pdf pdfengine.Document, function pdfengine.Obj, given cells.List<f64>) cells.List<f64> {
+    const made = pdf.Resolve(function)
+    if made.IsNull() return cells.Reals()
+    if made.IsArray() {
+        const all = cells.Reals()
+        for i in range(0, made.Length(), 1) { all.Add(pdfNumberAt(pdfFunction(pdf, made.At(i), given), 0, 0.0)) }
+        return all
+    }
+    if !made.IsDict() return cells.Reals()
+    const input = pdfLimited(given, pdfNumbers(pdf, made.Get("Domain")))
+    const kind = pdf.Resolve(made.Get("FunctionType")).AsInt(-1)
+    var result = cells.Reals()
+    if kind == 0 { result = pdfSampled(pdf, made, input) }
+    if kind == 2 { result = pdfExponential(pdf, made, pdfNumberAt(input, 0, 0.0)) }
+    if kind == 3 { result = pdfStitched(pdf, made, pdfNumberAt(input, 0, 0.0)) }
+    if kind == 4 { result = pdfCalculated(pdf.StreamData(made), input) }
+    pdfLimited(result, pdfNumbers(pdf, made.Get("Range")))
+}
+
+fn pdfExponential(pdf pdfengine.Document, made pdfengine.Obj, at f64) cells.List<f64> {
+    const first = pdfNumbers(pdf, made.Get("C0"))
+    const last = pdfNumbers(pdf, made.Get("C1"))
+    const power = pdf.Resolve(made.Get("N")).AsNumber(1.0)
+    const share = if power == 1.0 { at } else { numeric.Pow(at, power) }
+    const result = cells.Reals()
+    for i in range(0, numeric.MaxInt(1, numeric.MaxInt(first.Size(), last.Size())), 1) {
+        const from = pdfNumberAt(first, i, 0.0)
+        result.Add(from + (pdfNumberAt(last, i, 1.0) - from) * share)
+    }
+    result
+}
+
+fn pdfStitched(pdf pdfengine.Document, made pdfengine.Obj, at f64) cells.List<f64> {
+    const parts = pdf.Resolve(made.Get("Functions"))
+    const domain = pdfNumbers(pdf, made.Get("Domain"))
+    const bounds = pdfNumbers(pdf, made.Get("Bounds"))
+    const encode = pdfNumbers(pdf, made.Get("Encode"))
+    if parts.IsNull() || !parts.IsArray() || parts.Length() == 0 return cells.Reals()
+    var index = 0
+    while index < parts.Length() - 1 && index < bounds.Size() && at >= bounds.At(index) { index += 1 }
+    const low = if index == 0 { pdfNumberAt(domain, 0, 0.0) } else { bounds.At(index - 1) }
+    const high = pdfNumberAt(bounds, index, pdfNumberAt(domain, 1, 1.0))
+    const inner = cells.Reals()
+    inner.Add(pdfScaled(at, low, high, pdfNumberAt(encode, index * 2, 0.0), pdfNumberAt(encode, index * 2 + 1, 1.0)))
+    pdfFunction(pdf, parts.At(index), inner)
+}
+
+fn pdfSampleBits(data values.Octets, start i64, bits i32) f64 {
+    var value = 0.0
+    var at = start
+    var left = bits
+    while left > 0 {
+        const place = values.IntOfI64(at / 8)
+        const byte = if place < data.Size() { i32.From(data.At(place)) } else { 0 }
+        const offset = values.IntOfI64(at % 8)
+        if offset == 0 && left >= 8 {
+            value = value * 256.0 + f64.From(byte)
+            at += 8
+            left -= 8
+        } else {
+            value = value * 2.0 + f64.From((byte >> (7 - offset)) & 1)
+            at += 1
+            left -= 1
+        }
+    }
+    value
+}
+
+/// Reads the table of a sampled function between its nearest samples.
+fn pdfSampled(pdf pdfengine.Document, made pdfengine.Obj, input cells.List<f64>) cells.List<f64> {
+    const result = cells.Reals()
+    const size = pdfNumbers(pdf, made.Get("Size"))
+    const domain = pdfNumbers(pdf, made.Get("Domain"))
+    const outputs = pdfNumbers(pdf, made.Get("Range"))
+    const encode = pdfNumbers(pdf, made.Get("Encode"))
+    const decode = pdfNumbers(pdf, made.Get("Decode"))
+    const bits = pdf.Resolve(made.Get("BitsPerSample")).AsInt(8)
+    const inputs = numeric.MinInt(size.Size(), input.Size())
+    if inputs == 0 || inputs > 8 || bits < 1 || bits > 32 return result
+    const data = pdf.StreamData(made)
+    const floors = cells.Reals()
+    const shares = cells.Reals()
+    for i in range(0, inputs, 1) {
+        const last = size.At(i) - 1.0
+        const placed = pdfScaled(input.At(i), pdfNumberAt(domain, i * 2, 0.0), pdfNumberAt(domain, i * 2 + 1, 1.0),
+            pdfNumberAt(encode, i * 2, 0.0), pdfNumberAt(encode, i * 2 + 1, last))
+        const inside = numeric.Clamp(placed, 0.0, numeric.Max(last, 0.0))
+        const floor = numeric.Min(numeric.Floor(inside), numeric.Max(last - 1.0, 0.0))
+        floors.Add(floor)
+        shares.Add(inside - floor)
+    }
+    const amount = outputs.Size() / 2
+    const most = numeric.Pow(2.0, f64.From(bits)) - 1.0
+    for j in range(0, amount, 1) {
+        var total = 0.0
+        for corner in range(0, 1 << inputs, 1) {
+            var weight = 1.0
+            var index = 0.0
+            var stride = 1.0
+            for i in range(0, inputs, 1) {
+                const upper = ((corner >> i) & 1) == 1
+                weight *= if upper { shares.At(i) } else { 1.0 - shares.At(i) }
+                index += (floors.At(i) + if upper { 1.0 } else { 0.0 }) * stride
+                stride *= size.At(i)
+            }
+            if weight > 0.0 {
+                const start = values.LongOfF64((index * f64.From(amount) + f64.From(j)) * f64.From(bits))
+                total += weight * pdfSampleBits(data, start, bits)
+            }
+        }
+        const low = pdfNumberAt(decode, j * 2, outputs.At(j * 2))
+        const high = pdfNumberAt(decode, j * 2 + 1, outputs.At(j * 2 + 1))
+        result.Add(low + total / most * (high - low))
+    }
+    result
+}
+
+/// Runs the small stack language of calculator functions.
+fn pdfCalculated(program values.Octets, input cells.List<f64>) cells.List<f64> {
+    const spaced = texts.Replace(texts.Replace(program.Text(), "{", " { "), "}", " } ")
+    const words = cells.Texts()
+    var word = ""
+    var at u64 = 0
+    while at < strings.ByteLen(spaced) {
+        const code = strings.ByteAt(spaced, at) else { break }
+        const next = strings.Slice(spaced, at, at + 1) else { break }
+        at += 1
+        if code <= 32 {
+            if word != "" { words.Add(strings.Copy(word)) }
+            word = ""
+            continue
+        }
+        word += next
+    }
+    if word != "" { words.Add(strings.Copy(word)) }
+    const stack = input.Copy()
+    pdfCalculate(words, 0, words.Size(), stack)
+    stack
+}
+
+/// The place after the block that opens at a word.
+fn pdfBlockEnd(words cells.List<String>, start i32, end i32) i32 {
+    var depth = 0
+    var at = start
+    while at < end {
+        if words.At(at) == "{" { depth += 1 }
+        if words.At(at) == "}" { depth -= 1 }
+        at += 1
+        if depth == 0 return at
+    }
+    end
+}
+
+fn pdfPop(stack cells.List<f64>) f64 {
+    if stack.Size() == 0 return 0.0
+    stack.RemoveAt(stack.Size() - 1)
+}
+
+fn pdfCalculate(words cells.List<String>, start i32, end i32, stack cells.List<f64>) void {
+    var at = start
+    const blocks = cells.Ints()
+    while at < end {
+        const word = words.At(at)
+        if word == "{" {
+            const after = pdfBlockEnd(words, at, end)
+            if at == start && after == end && start == 0 {
+                pdfCalculate(words, at + 1, after - 1, stack)
+                return
+            }
+            blocks.Add(at + 1)
+            blocks.Add(after - 1)
+            at = after
+            continue
+        }
+        at += 1
+        if word == "if" || word == "ifelse" {
+            const wanted = if word == "if" { 2 } else { 4 }
+            if blocks.Size() < wanted return
+            const chosen = pdfPop(stack) != 0.0
+            const first = blocks.Size() - wanted
+            if chosen { pdfCalculate(words, blocks.At(first), blocks.At(first + 1), stack) }
+            if !chosen && wanted == 4 { pdfCalculate(words, blocks.At(first + 2), blocks.At(first + 3), stack) }
+            while blocks.Size() > first { discard blocks.RemoveAt(blocks.Size() - 1) }
+            continue
+        }
+        pdfOperator(word, stack)
+    }
+}
+
+fn pdfTruth(value bool) f64 { if value { 1.0 } else { 0.0 } }
+
+fn pdfOperator(word String, stack cells.List<f64>) void {
+    const digit = strings.ByteAt(word, 0) else { 0 }
+    if (digit >= 48 && digit <= 57) || digit == 45 || digit == 46 || digit == 43 {
+        stack.Add(values.ParseReal(word))
+        return
+    }
+    if word == "true" || word == "false" {
+        stack.Add(pdfTruth(word == "true"))
+        return
+    }
+    if word == "pop" {
+        discard pdfPop(stack)
+        return
+    }
+    if word == "dup" {
+        const top = pdfPop(stack)
+        stack.Add(top)
+        stack.Add(top)
+        return
+    }
+    if word == "copy" {
+        const amount = numeric.RoundInt(pdfPop(stack))
+        const base = stack.Size() - amount
+        if amount > 0 && base >= 0 { for i in range(0, amount, 1) { stack.Add(stack.At(base + i)) } }
+        return
+    }
+    if word == "index" {
+        const back = numeric.RoundInt(pdfPop(stack))
+        const place = stack.Size() - 1 - back
+        stack.Add(if back >= 0 && place >= 0 { stack.At(place) } else { 0.0 })
+        return
+    }
+    if word == "roll" {
+        const turns = numeric.RoundInt(pdfPop(stack))
+        const amount = numeric.RoundInt(pdfPop(stack))
+        const base = stack.Size() - amount
+        if amount <= 0 || base < 0 return
+        const moved = cells.Reals()
+        for i in range(0, amount, 1) { moved.Add(stack.At(base + (((i - turns) % amount) + amount) % amount)) }
+        while stack.Size() > base { discard stack.RemoveAt(stack.Size() - 1) }
+        stack.AddAll(moved)
+        return
+    }
+    const right = pdfPop(stack)
+    if word == "exch" {
+        const left = pdfPop(stack)
+        stack.Add(right)
+        stack.Add(left)
+        return
+    }
+    if pdfSingle(word, right, stack) return
+    pdfPair(word, pdfPop(stack), right, stack)
+}
+
+/// Operators that take one number; false when the word is not one of them.
+fn pdfSingle(word String, value f64, stack cells.List<f64>) bool {
+    const turn = 0.017453292519943295
+    if word == "neg" { stack.Add(-value) }
+    if word == "abs" { stack.Add(numeric.Abs(value)) }
+    if word == "sqrt" { stack.Add(numeric.Sqrt(numeric.Max(value, 0.0))) }
+    if word == "sin" { stack.Add(numeric.Sin(value * turn)) }
+    if word == "cos" { stack.Add(numeric.Cos(value * turn)) }
+    if word == "ln" { stack.Add(numeric.Log(value)) }
+    if word == "log" { stack.Add(numeric.Log10(value)) }
+    if word == "ceiling" { stack.Add(numeric.Ceil(value)) }
+    if word == "floor" { stack.Add(numeric.Floor(value)) }
+    if word == "round" { stack.Add(numeric.Floor(value + 0.5)) }
+    if word == "truncate" || word == "cvi" { stack.Add(numeric.Trunc(value)) }
+    if word == "cvr" { stack.Add(value) }
+    if word == "not" { stack.Add(pdfTruth(value == 0.0)) }
+    word == "neg" || word == "abs" || word == "sqrt" || word == "sin" || word == "cos" || word == "ln" || word == "log" || word == "ceiling" ||
+        word == "floor" || word == "round" || word == "truncate" || word == "cvi" || word == "cvr" || word == "not"
+}
+
+fn pdfPair(word String, left f64, right f64, stack cells.List<f64>) void {
+    if word == "add" { stack.Add(left + right) }
+    if word == "sub" { stack.Add(left - right) }
+    if word == "mul" { stack.Add(left * right) }
+    if word == "div" { stack.Add(if right == 0.0 { 0.0 } else { left / right }) }
+    if word == "idiv" { stack.Add(if right == 0.0 { 0.0 } else { numeric.Trunc(left / right) }) }
+    if word == "mod" { stack.Add(if right == 0.0 { 0.0 } else { left - numeric.Trunc(left / right) * right }) }
+    if word == "exp" { stack.Add(numeric.Pow(left, right)) }
+    if word == "atan" {
+        const angle = numeric.Atan2(left, right) * 57.29577951308232
+        stack.Add(if angle < 0.0 { angle + 360.0 } else { angle })
+    }
+    if word == "eq" { stack.Add(pdfTruth(left == right)) }
+    if word == "ne" { stack.Add(pdfTruth(left != right)) }
+    if word == "gt" { stack.Add(pdfTruth(left > right)) }
+    if word == "ge" { stack.Add(pdfTruth(left >= right)) }
+    if word == "lt" { stack.Add(pdfTruth(left < right)) }
+    if word == "le" { stack.Add(pdfTruth(left <= right)) }
+    if word == "and" { stack.Add(f64.From(numeric.RoundInt(left) & numeric.RoundInt(right))) }
+    if word == "or" { stack.Add(f64.From(numeric.RoundInt(left) | numeric.RoundInt(right))) }
+}
+
+/// How many numbers a colour of a space has.
+fn pdfColorCount(pdf pdfengine.Document, space pdfengine.Obj) i32 {
+    const found = pdf.Resolve(space)
+    if found.IsNull() return 0
+    const named = if found.IsArray() && found.Length() > 0 { pdf.Resolve(found.At(0)).Name() } else { found.Name() }
+    if named == "DeviceCMYK" || named == "CMYK" return 4
+    if named == "ICCBased" return pdf.Resolve(pdf.Resolve(found.At(1)).Get("N")).AsInt(3)
+    if named == "DeviceN" return pdf.Resolve(found.At(1)).Length()
+    if named == "DeviceRGB" || named == "RGB" || named == "CalRGB" || named == "Lab" return 3
+    1
+}
+
+/// The colour a space starts with.
+fn pdfFirstColor(pdf pdfengine.Document, space pdfengine.Obj) cells.List<f64> {
+    const found = pdf.Resolve(space)
+    const start = cells.Reals()
+    const amount = pdfColorCount(pdf, found)
+    const named = if !found.IsNull() && found.IsArray() && found.Length() > 0 { pdf.Resolve(found.At(0)).Name() } else { "" }
+    const full = named == "Separation" || named == "DeviceN"
+    for i in range(0, amount, 1) { start.Add(if full || (amount == 4 && i == 3) { 1.0 } else { 0.0 }) }
+    start
+}
+
+/// The name of the spot colour of a space, or an empty text.
+fn pdfSpotName(pdf pdfengine.Document, space pdfengine.Obj) String {
+    const found = pdf.Resolve(space)
+    if found.IsNull() || !found.IsArray() || found.Length() < 4 return ""
+    const kind = pdf.Resolve(found.At(0)).Name()
+    const named = pdf.Resolve(found.At(1))
+    if kind == "Separation" return named.Name()
+    if kind == "DeviceN" && named.IsArray() && named.Length() == 1 return pdf.Resolve(named.At(0)).Name()
+    ""
+}
+
+/// The ink of a colour given in any PDF colour space.
+fn pdfInk(pdf pdfengine.Document, space pdfengine.Obj, numbers cells.List<f64>, depth i32) Ink {
+    const found = pdf.Resolve(space)
+    if depth > 6 || found.IsNull() || !found.IsArray() || found.Length() < 2 return pdfPlainInk(numbers)
+    const kind = pdf.Resolve(found.At(0)).Name()
+    if kind == "Lab" return pdfLabInk(pdf, pdf.Resolve(found.At(1)), numbers)
+    if kind == "Indexed" || kind == "I" return pdfIndexedInk(pdf, found, numbers, depth)
+    if (kind == "Separation" || kind == "DeviceN") && found.Length() >= 4 {
+        const worked = pdfFunction(pdf, found.At(3), numbers)
+        if worked.Size() == 0 return pdfPlainInk(numbers)
+        return pdfInk(pdf, found.At(2), worked, depth + 1)
+    }
+    pdfPlainInk(numbers)
+}
+
+fn pdfPlainInk(numbers cells.List<f64>) Ink {
+    const amount = numbers.Size()
+    if amount >= 4 return NewInkCmyk(numbers.At(0), numbers.At(1), numbers.At(2), numbers.At(3))
+    if amount == 3 return NewInkRgb(numbers.At(0), numbers.At(1), numbers.At(2))
+    if amount >= 1 return NewInkRgb(numbers.At(0), numbers.At(0), numbers.At(0))
+    NewInk()
+}
+
+fn pdfIndexedInk(pdf pdfengine.Document, space pdfengine.Obj, numbers cells.List<f64>, depth i32) Ink {
+    if space.Length() < 4 return pdfPlainInk(numbers)
+    const amount = pdfColorCount(pdf, space.At(1))
+    const last = pdf.Resolve(space.At(2)).AsInt(255)
+    const place = numeric.ClampInt(numeric.RoundInt(pdfNumberAt(numbers, 0, 0.0)), 0, last)
+    const table = pdf.Resolve(space.At(3))
+    const data = if table.IsStream() { pdf.StreamData(table) } else { table.Bytes() }
+    const base = pdf.Resolve(space.At(1))
+    const lab = base.IsArray() && base.Length() > 1 && pdf.Resolve(base.At(0)).Name() == "Lab"
+    const limits = if lab { pdfNumbers(pdf, pdf.Resolve(base.At(1)).Get("Range")) } else { cells.Reals() }
+    const color = cells.Reals()
+    for i in range(0, amount, 1) {
+        const at = place * amount + i
+        const share = if at < data.Size() { f64.From(i32.From(data.At(at))) / 255.0 } else { 0.0 }
+        if !lab { color.Add(share) }
+        if lab && i == 0 { color.Add(share * 100.0) }
+        if lab && i > 0 {
+            const low = pdfNumberAt(limits, i * 2 - 2, -100.0)
+            color.Add(low + share * (pdfNumberAt(limits, i * 2 - 1, 100.0) - low))
+        }
+    }
+    pdfInk(pdf, base, color, depth + 1)
+}
+
+fn pdfLabCurve(value f64) f64 {
+    if value >= 6.0 / 29.0 return value * value * value
+    108.0 / 841.0 * (value - 4.0 / 29.0)
+}
+
+fn pdfScreen(value f64) f64 {
+    const kept = numeric.Clamp(value, 0.0, 1.0)
+    if kept <= 0.0031308 return kept * 12.92
+    1.055 * numeric.Pow(kept, 1.0 / 2.4) - 0.055
+}
+
+/// Lab against its own white, shown on the white of the screen.
+fn pdfLabInk(pdf pdfengine.Document, details pdfengine.Obj, numbers cells.List<f64>) Ink {
+    var limits = if details.IsNull() { cells.Reals() } else { pdfNumbers(pdf, details.Get("Range")) }
+    if limits.Size() < 4 { limits = cells.RealsOf([-100.0, 100.0, -100.0, 100.0]) }
+    const light = (numeric.Clamp(pdfNumberAt(numbers, 0, 0.0), 0.0, 100.0) + 16.0) / 116.0
+    const a = numeric.Clamp(pdfNumberAt(numbers, 1, 0.0), limits.At(0), limits.At(1))
+    const b = numeric.Clamp(pdfNumberAt(numbers, 2, 0.0), limits.At(2), limits.At(3))
+    const x = pdfLabCurve(light + a / 500.0) * 0.9642
+    const y = pdfLabCurve(light)
+    const z = pdfLabCurve(light - b / 200.0) * 0.8249
+    NewInkRgb(
+        pdfScreen(3.1338561 * x - 1.6168667 * y - 0.4906146 * z),
+        pdfScreen(-0.9787684 * x + 1.9161415 * y + 0.0334540 * z),
+        pdfScreen(0.0719453 * x - 0.2289914 * y + 1.4052427 * z)
+    )
+}
+
+/// The groups of optional content that start hidden, by the number of their object.
+fn pdfHiddenGroups(pdf pdfengine.Document) cells.List<i32> {
+    const hidden = cells.Ints()
+    const properties = pdf.Resolve(pdf.Catalog().Get("OCProperties"))
+    if properties.IsNull() || !properties.IsDict() return hidden
+    const chosen = pdf.Resolve(properties.Get("D"))
+    if chosen.IsNull() || !chosen.IsDict() return hidden
+    const base = pdf.Resolve(chosen.Get("BaseState"))
+    if !base.IsNull() && base.Name() == "OFF" {
+        pdfAddReferences(pdf, properties.Get("OCGs"), hidden)
+        const shown = cells.Ints()
+        pdfAddReferences(pdf, chosen.Get("ON"), shown)
+        for number in shown.Items() { discard hidden.Remove(number) }
+    }
+    pdfAddReferences(pdf, chosen.Get("OFF"), hidden)
+    hidden
+}
+
+fn pdfAddReferences(pdf pdfengine.Document, value pdfengine.Obj, into cells.List<i32>) void {
+    const list = pdf.Resolve(value)
+    if list.IsNull() || !list.IsArray() return
+    for i in range(0, list.Length(), 1) {
+        const item = list.At(i)
+        if item.IsRef() { into.Add(item.Num()) }
+    }
+}
+
+/// Whether optional content is hidden: a group, or a set of groups with its rule.
+fn pdfContentHidden(pdf pdfengine.Document, value pdfengine.Obj, hidden cells.List<i32>) bool {
+    if value.IsNull() || hidden.Size() == 0 return false
+    if value.IsRef() && hidden.Contains(value.Num()) return true
+    const found = pdf.Resolve(value)
+    if found.IsNull() || !found.IsDict() || pdf.Resolve(found.Get("Type")).Name() != "OCMD" return false
+    const members = found.Get("OCGs")
+    if members.IsNull() return false
+    if members.IsRef() && !pdf.Resolve(members).IsArray() return hidden.Contains(members.Num())
+    const list = pdf.Resolve(members)
+    if !list.IsArray() || list.Length() == 0 return false
+    var off = 0
+    for i in range(0, list.Length(), 1) {
+        const item = list.At(i)
+        if item.IsRef() && hidden.Contains(item.Num()) { off += 1 }
+    }
+    const rule = pdf.Resolve(found.Get("P")).Name()
+    if rule == "AllOn" return off > 0
+    if rule == "AnyOff" return off == 0
+    if rule == "AllOff" return off < list.Length()
+    off == list.Length()
+}
+
+/// Whether an operator draws the path.
+fn pdfPaints(name String) bool {
+    name == "S" || name == "s" || name == "f" || name == "F" || name == "f*" || name == "B" || name == "B*" || name == "b" || name == "b*"
+}
+
+fn pdfIsPattern(pdf pdfengine.Document, space pdfengine.Obj) bool {
+    const found = pdf.Resolve(space)
+    if found.IsNull() return false
+    if found.IsArray() && found.Length() > 0 return pdf.Resolve(found.At(0)).Name() == "Pattern"
+    found.Name() == "Pattern"
+}
