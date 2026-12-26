@@ -121,7 +121,7 @@ fn colorManagerSearch(dir String, depth i32, &fallback Option<String>) Option<St
         const l = values.Down(name)
         if !strings.EndsWith(l, ".icc") && !strings.EndsWith(l, ".icm") continue
         if !strings.Contains(l, "cmyk") && !strings.Contains(l, "fogra") && !strings.Contains(l, "swop") && !strings.Contains(l, "coated") && !strings.Contains(l, "gracol") continue
-        if strings.Contains(l, "fogra39") || strings.Contains(l, "coated") return .Some(path)
+        if strings.Contains(l, "fogra39") || (strings.Contains(l, "coated") && !strings.Contains(l, "uncoated")) return .Some(path)
         if fallback.IsNone() { fallback = .Some(path) }
     }
     .None

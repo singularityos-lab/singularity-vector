@@ -356,13 +356,20 @@ fn pdfSpotName(pdf pdfengine.Document, space pdfengine.Obj) String {
     ""
 }
 
-/// The ink of a colour given in any PDF colour space.
+/// The ink of a colour given in any PDF colour space. The numbers of an ICC
+/// profile over Lab are those of Lab, which do not go from 0 to 1.
 fn pdfInk(pdf pdfengine.Document, space pdfengine.Obj, numbers cells.List<f64>, depth i32) Ink {
     const found = pdf.Resolve(space)
     if depth > 6 || found.IsNull() || !found.IsArray() || found.Length() < 2 return pdfPlainInk(numbers)
     const kind = pdf.Resolve(found.At(0)).Name()
     if kind == "Lab" return pdfLabInk(pdf, pdf.Resolve(found.At(1)), numbers)
     if kind == "Indexed" || kind == "I" return pdfIndexedInk(pdf, found, numbers, depth)
+    if kind == "ICCBased" {
+        const other = pdf.Resolve(pdf.Resolve(found.At(1)).Get("Alternate"))
+        if !other.IsNull() && other.IsArray() && other.Length() > 1 && pdf.Resolve(other.At(0)).Name() == "Lab" {
+            return pdfInk(pdf, other, numbers, depth + 1)
+        }
+    }
     if (kind == "Separation" || kind == "DeviceN") && found.Length() >= 4 {
         const worked = pdfFunction(pdf, found.At(3), numbers)
         if worked.Size() == 0 return pdfPlainInk(numbers)
