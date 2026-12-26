@@ -6,9 +6,10 @@ import sinty.numeric
 import sinty.shapes
 import sinty.values
 import sit
+import std.shared
 
 struct textEditorCharEditData {
-    run fn(CharStyle) void
+    run shared.Shared<fn(CharStyle) void>
 }
 
 struct TextEditorCharEdit implements cells.Handle<TextEditorCharEdit> {
@@ -22,14 +23,15 @@ struct TextEditorCharEdit implements cells.Handle<TextEditorCharEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, s CharStyle) void { self.cell.With(fn(data textEditorCharEditData) void capture(s) { runTextEditorCharEdit(data.run, s) }) }
+    fn Call(self, s CharStyle) void {
+        const held = cells.Read(self.cell, fn(data textEditorCharEditData) shared.Shared<fn(CharStyle) void> { data.run.Clone() })
+        held.With(fn(run fn(CharStyle) void) void capture(s) { run(s) })
+    }
 }
 
 fn NoTextEditorCharEdit() TextEditorCharEdit { TextEditorCharEdit { cell = cells.NullCell<textEditorCharEditData>() } }
 
-fn NewTextEditorCharEdit($run fn(CharStyle) void) TextEditorCharEdit { TextEditorCharEdit { cell = cells.NewCell<textEditorCharEditData>(textEditorCharEditData { run = run }) } }
-
-fn runTextEditorCharEdit(call fn(CharStyle) void, s CharStyle) void { call(s) }
+fn NewTextEditorCharEdit($run fn(CharStyle) void) TextEditorCharEdit { TextEditorCharEdit { cell = cells.NewCell<textEditorCharEditData>(textEditorCharEditData { run = shared.New<fn(CharStyle) void>($run) }) } }
 
 struct textEditorData {
     win weakVectorWindow

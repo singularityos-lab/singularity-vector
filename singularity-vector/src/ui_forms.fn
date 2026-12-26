@@ -8,6 +8,7 @@ import sinty.numeric
 import sinty.platform
 import sinty.values
 import sit
+import std.shared
 import std.text as strings
 import texts
 
@@ -52,7 +53,7 @@ fn NewFieldRow(title String) FieldRow {
 }
 
 struct doneData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Done implements cells.Handle<Done> {
@@ -66,17 +67,18 @@ struct Done implements cells.Handle<Done> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data doneData) void { runDone(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data doneData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoDone() Done { Done { cell = cells.NullCell<doneData>() } }
 
-fn NewDone($run fn() void) Done { Done { cell = cells.NewCell<doneData>(doneData { run = run }) } }
-
-fn runDone(call fn() void) void { call() }
+fn NewDone($run fn() void) Done { Done { cell = cells.NewCell<doneData>(doneData { run = shared.New<fn() void>($run) }) } }
 
 struct menuFillData {
-    run fn(sinty.ContextMenu) void
+    run shared.Shared<fn(sinty.ContextMenu) void>
 }
 
 struct MenuFill implements cells.Handle<MenuFill> {
@@ -90,14 +92,15 @@ struct MenuFill implements cells.Handle<MenuFill> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, menu sinty.ContextMenu) void { self.cell.With(fn(data menuFillData) void capture(menu) { runMenuFill(data.run, menu) }) }
+    fn Call(self, menu sinty.ContextMenu) void {
+        const held = cells.Read(self.cell, fn(data menuFillData) shared.Shared<fn(sinty.ContextMenu) void> { data.run.Clone() })
+        held.With(fn(run fn(sinty.ContextMenu) void) void capture(menu) { run(menu) })
+    }
 }
 
 fn NoMenuFill() MenuFill { MenuFill { cell = cells.NullCell<menuFillData>() } }
 
-fn NewMenuFill($run fn(sinty.ContextMenu) void) MenuFill { MenuFill { cell = cells.NewCell<menuFillData>(menuFillData { run = run }) } }
-
-fn runMenuFill(call fn(sinty.ContextMenu) void, menu sinty.ContextMenu) void { call(menu) }
+fn NewMenuFill($run fn(sinty.ContextMenu) void) MenuFill { MenuFill { cell = cells.NewCell<menuFillData>(menuFillData { run = shared.New<fn(sinty.ContextMenu) void>($run) }) } }
 
 struct formsData {
     made bool

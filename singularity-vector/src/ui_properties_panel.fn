@@ -10,10 +10,11 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct boolSetData {
-    run fn(bool) void
+    run shared.Shared<fn(bool) void>
 }
 
 struct BoolSet implements cells.Handle<BoolSet> {
@@ -27,17 +28,18 @@ struct BoolSet implements cells.Handle<BoolSet> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, v bool) void { self.cell.With(fn(data boolSetData) void capture(v) { runBoolSet(data.run, v) }) }
+    fn Call(self, v bool) void {
+        const held = cells.Read(self.cell, fn(data boolSetData) shared.Shared<fn(bool) void> { data.run.Clone() })
+        held.With(fn(run fn(bool) void) void capture(v) { run(v) })
+    }
 }
 
 fn NoBoolSet() BoolSet { BoolSet { cell = cells.NullCell<boolSetData>() } }
 
-fn NewBoolSet($run fn(bool) void) BoolSet { BoolSet { cell = cells.NewCell<boolSetData>(boolSetData { run = run }) } }
-
-fn runBoolSet(call fn(bool) void, v bool) void { call(v) }
+fn NewBoolSet($run fn(bool) void) BoolSet { BoolSet { cell = cells.NewCell<boolSetData>(boolSetData { run = shared.New<fn(bool) void>($run) }) } }
 
 struct charEditData {
-    run fn(CharStyle) void
+    run shared.Shared<fn(CharStyle) void>
 }
 
 struct CharEdit implements cells.Handle<CharEdit> {
@@ -51,17 +53,18 @@ struct CharEdit implements cells.Handle<CharEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, s CharStyle) void { self.cell.With(fn(data charEditData) void capture(s) { runCharEdit(data.run, s) }) }
+    fn Call(self, s CharStyle) void {
+        const held = cells.Read(self.cell, fn(data charEditData) shared.Shared<fn(CharStyle) void> { data.run.Clone() })
+        held.With(fn(run fn(CharStyle) void) void capture(s) { run(s) })
+    }
 }
 
 fn NoCharEdit() CharEdit { CharEdit { cell = cells.NullCell<charEditData>() } }
 
-fn NewCharEdit($run fn(CharStyle) void) CharEdit { CharEdit { cell = cells.NewCell<charEditData>(charEditData { run = run }) } }
-
-fn runCharEdit(call fn(CharStyle) void, s CharStyle) void { call(s) }
+fn NewCharEdit($run fn(CharStyle) void) CharEdit { CharEdit { cell = cells.NewCell<charEditData>(charEditData { run = shared.New<fn(CharStyle) void>($run) }) } }
 
 struct paraEditData {
-    run fn(ParaStyle) void
+    run shared.Shared<fn(ParaStyle) void>
 }
 
 struct ParaEdit implements cells.Handle<ParaEdit> {
@@ -75,17 +78,18 @@ struct ParaEdit implements cells.Handle<ParaEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, p ParaStyle) void { self.cell.With(fn(data paraEditData) void capture(p) { runParaEdit(data.run, p) }) }
+    fn Call(self, p ParaStyle) void {
+        const held = cells.Read(self.cell, fn(data paraEditData) shared.Shared<fn(ParaStyle) void> { data.run.Clone() })
+        held.With(fn(run fn(ParaStyle) void) void capture(p) { run(p) })
+    }
 }
 
 fn NoParaEdit() ParaEdit { ParaEdit { cell = cells.NullCell<paraEditData>() } }
 
-fn NewParaEdit($run fn(ParaStyle) void) ParaEdit { ParaEdit { cell = cells.NewCell<paraEditData>(paraEditData { run = run }) } }
-
-fn runParaEdit(call fn(ParaStyle) void, p ParaStyle) void { call(p) }
+fn NewParaEdit($run fn(ParaStyle) void) ParaEdit { ParaEdit { cell = cells.NewCell<paraEditData>(paraEditData { run = shared.New<fn(ParaStyle) void>($run) }) } }
 
 struct strokeEditData {
-    run fn(PaintLayer) void
+    run shared.Shared<fn(PaintLayer) void>
 }
 
 struct StrokeEdit implements cells.Handle<StrokeEdit> {
@@ -99,14 +103,15 @@ struct StrokeEdit implements cells.Handle<StrokeEdit> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, l PaintLayer) void { self.cell.With(fn(data strokeEditData) void capture(l) { runStrokeEdit(data.run, l) }) }
+    fn Call(self, l PaintLayer) void {
+        const held = cells.Read(self.cell, fn(data strokeEditData) shared.Shared<fn(PaintLayer) void> { data.run.Clone() })
+        held.With(fn(run fn(PaintLayer) void) void capture(l) { run(l) })
+    }
 }
 
 fn NoStrokeEdit() StrokeEdit { StrokeEdit { cell = cells.NullCell<strokeEditData>() } }
 
-fn NewStrokeEdit($run fn(PaintLayer) void) StrokeEdit { StrokeEdit { cell = cells.NewCell<strokeEditData>(strokeEditData { run = run }) } }
-
-fn runStrokeEdit(call fn(PaintLayer) void, l PaintLayer) void { call(l) }
+fn NewStrokeEdit($run fn(PaintLayer) void) StrokeEdit { StrokeEdit { cell = cells.NewCell<strokeEditData>(strokeEditData { run = shared.New<fn(PaintLayer) void>($run) }) } }
 
 struct propertiesPanelData {
     win weakVectorWindow

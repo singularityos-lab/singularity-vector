@@ -5,6 +5,7 @@ import sinty.numeric
 import sinty.shapes
 import sinty.values
 import sit
+import std.shared
 import std.text as strings
 
 enum HandleMode {
@@ -34,7 +35,7 @@ fn HandleModeOf(value i32) HandleMode {
 }
 
 struct walkFuncData {
-    run fn(VectorNode) bool
+    run shared.Shared<fn(VectorNode) bool>
 }
 
 struct WalkFunc implements cells.Handle<WalkFunc> {
@@ -48,14 +49,18 @@ struct WalkFunc implements cells.Handle<WalkFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, n VectorNode) bool { cells.Read(self.cell, fn(data walkFuncData) bool capture(n) { runWalkFunc(data.run, n) }) }
+    fn Call(self, n VectorNode) bool {
+        const held = cells.Read(self.cell, fn(data walkFuncData) shared.Shared<fn(VectorNode) bool> { data.run.Clone() })
+        var given Option<bool> = .None
+        held.With(fn(run fn(VectorNode) bool) void capture(n, &given) { given = .Some(run(n)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoWalkFunc() WalkFunc { WalkFunc { cell = cells.NullCell<walkFuncData>() } }
 
-fn NewWalkFunc($run fn(VectorNode) bool) WalkFunc { WalkFunc { cell = cells.NewCell<walkFuncData>(walkFuncData { run = run }) } }
-
-fn runWalkFunc(call fn(VectorNode) bool, n VectorNode) bool { call(n) }
+fn NewWalkFunc($run fn(VectorNode) bool) WalkFunc { WalkFunc { cell = cells.NewCell<walkFuncData>(walkFuncData { run = shared.New<fn(VectorNode) bool>($run) }) } }
 
 struct weakVectorNode {
     cell cells.Weak<vectorNodeData>

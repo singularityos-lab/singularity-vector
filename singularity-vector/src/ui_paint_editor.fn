@@ -10,6 +10,7 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct gradientBarData {
@@ -192,7 +193,7 @@ fn NewGradientBar(g Gradient) GradientBar {
 }
 
 struct inkFuncData {
-    run fn(Ink) void
+    run shared.Shared<fn(Ink) void>
 }
 
 struct InkFunc implements cells.Handle<InkFunc> {
@@ -206,14 +207,15 @@ struct InkFunc implements cells.Handle<InkFunc> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, ink Ink) void { self.cell.With(fn(data inkFuncData) void capture(ink) { runInkFunc(data.run, ink) }) }
+    fn Call(self, ink Ink) void {
+        const held = cells.Read(self.cell, fn(data inkFuncData) shared.Shared<fn(Ink) void> { data.run.Clone() })
+        held.With(fn(run fn(Ink) void) void capture(ink) { run(ink) })
+    }
 }
 
 fn NoInkFunc() InkFunc { InkFunc { cell = cells.NullCell<inkFuncData>() } }
 
-fn NewInkFunc($run fn(Ink) void) InkFunc { InkFunc { cell = cells.NewCell<inkFuncData>(inkFuncData { run = run }) } }
-
-fn runInkFunc(call fn(Ink) void, ink Ink) void { call(ink) }
+fn NewInkFunc($run fn(Ink) void) InkFunc { InkFunc { cell = cells.NewCell<inkFuncData>(inkFuncData { run = shared.New<fn(Ink) void>($run) }) } }
 
 struct paintEditorData {
     paint Paint

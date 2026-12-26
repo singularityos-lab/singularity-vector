@@ -9,10 +9,11 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 
 struct changeData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Change implements cells.Handle<Change> {
@@ -26,14 +27,15 @@ struct Change implements cells.Handle<Change> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data changeData) void { runChange(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data changeData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoChange() Change { Change { cell = cells.NullCell<changeData>() } }
 
-fn NewChange($run fn() void) Change { Change { cell = cells.NewCell<changeData>(changeData { run = run }) } }
-
-fn runChange(call fn() void) void { call() }
+fn NewChange($run fn() void) Change { Change { cell = cells.NewCell<changeData>(changeData { run = shared.New<fn() void>($run) }) } }
 
 struct appearancePanelData {
     win weakVectorWindow

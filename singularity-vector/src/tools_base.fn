@@ -6,6 +6,7 @@ import sinty.numeric
 import sinty.shapes
 import sinty.values
 import sit
+import std.shared
 import std.text as strings
 
 struct drawStyleData {
@@ -1758,7 +1759,7 @@ fn DirectToolModeOf(value i32) DirectToolMode {
 }
 
 struct pointTestData {
-    run fn(shapes.Point) bool
+    run shared.Shared<fn(shapes.Point) bool>
 }
 
 struct PointTest implements cells.Handle<PointTest> {
@@ -1772,14 +1773,18 @@ struct PointTest implements cells.Handle<PointTest> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self, p shapes.Point) bool { cells.Read(self.cell, fn(data pointTestData) bool capture(p) { runPointTest(data.run, p) }) }
+    fn Call(self, p shapes.Point) bool {
+        const held = cells.Read(self.cell, fn(data pointTestData) shared.Shared<fn(shapes.Point) bool> { data.run.Clone() })
+        var given Option<bool> = .None
+        held.With(fn(run fn(shapes.Point) bool) void capture(p, &given) { given = .Some(run(p)) })
+        const answer = given else { panic("a call without an answer") }
+        answer
+    }
 }
 
 fn NoPointTest() PointTest { PointTest { cell = cells.NullCell<pointTestData>() } }
 
-fn NewPointTest($run fn(shapes.Point) bool) PointTest { PointTest { cell = cells.NewCell<pointTestData>(pointTestData { run = run }) } }
-
-fn runPointTest(call fn(shapes.Point) bool, p shapes.Point) bool { call(p) }
+fn NewPointTest($run fn(shapes.Point) bool) PointTest { PointTest { cell = cells.NewCell<pointTestData>(pointTestData { run = shared.New<fn(shapes.Point) bool>($run) }) } }
 
 struct directToolData {
     envelope EnvelopeNode

@@ -13,11 +13,12 @@ import sinty.shapes
 import sinty.values
 import sit
 import std.format
+import std.shared
 import std.text as strings
 import texts
 
 struct thenData {
-    run fn() void
+    run shared.Shared<fn() void>
 }
 
 struct Then implements cells.Handle<Then> {
@@ -31,14 +32,15 @@ struct Then implements cells.Handle<Then> {
 
     fn Id(self) u64 { self.cell.Id() }
 
-    fn Call(self) void { self.cell.With(fn(data thenData) void { runThen(data.run) }) }
+    fn Call(self) void {
+        const held = cells.Read(self.cell, fn(data thenData) shared.Shared<fn() void> { data.run.Clone() })
+        held.With(fn(run fn() void) void { run() })
+    }
 }
 
 fn NoThen() Then { Then { cell = cells.NullCell<thenData>() } }
 
-fn NewThen($run fn() void) Then { Then { cell = cells.NewCell<thenData>(thenData { run = run }) } }
-
-fn runThen(call fn() void) void { call() }
+fn NewThen($run fn() void) Then { Then { cell = cells.NewCell<thenData>(thenData { run = shared.New<fn() void>($run) }) } }
 
 struct weakVectorWindow {
     native Option<sinty.AppWindow>
