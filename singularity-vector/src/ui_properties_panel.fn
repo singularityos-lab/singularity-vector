@@ -1746,7 +1746,7 @@ fn PropertiesPanelSetFeature(features String, tag String, on bool, defaultOn boo
     var outList = cells.Texts()
     for f in cells.Split(features, ",", 0).Items() {
         const t = cells.Strip(f)
-        if t == "" || cells.Split(t, "=", 0).At(0) == tag continue
+        if t == "" || cells.Substring(t, 0, cells.IndexOf(t, "=", 0)) == tag continue
         outList.Add(strings.Copy(t))
     }
     if on != defaultOn {
