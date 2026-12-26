@@ -120,8 +120,15 @@ fn NewRenderer() Renderer {
     made
 }
 
+/// Opens the store of the surfaces first, so that the pictures go away before it.
+fn noRendererImages() cells.Map<String, drawing.Picture> {
+    const first = drawing.NewPicture(1, 1)
+    discard first.IsNull()
+    cells.NullMap<String, drawing.Picture>()
+}
+
 @threadlocal
-var rendererImageCacheKept cells.Map<String, drawing.Picture> = cells.NullMap<String, drawing.Picture>()
+var rendererImageCacheKept cells.Map<String, drawing.Picture> = noRendererImages()
 
 fn RendererImageCache() cells.Map<String, drawing.Picture> { rendererImageCacheKept.With(fn(value cells.Map<String, drawing.Picture>) cells.Map<String, drawing.Picture> { value.Clone() }) }
 

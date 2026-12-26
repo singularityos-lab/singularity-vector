@@ -250,6 +250,10 @@ struct svgReaderData {
     baseDir Option<String>
     depthGuard i32
     symbolsDone cells.Set<String>
+    /// The definitions being read, which cannot use themselves.
+    open cells.Set<String>
+    viewW f64
+    viewH f64
 }
 
 struct SvgReader implements cells.Handle<SvgReader> {
@@ -286,6 +290,38 @@ struct SvgReader implements cells.Handle<SvgReader> {
     fn SymbolsDone(self) cells.Set<String> { cells.Read(self.cell, fn(data svgReaderData) cells.Set<String> { data.symbolsDone.Clone() }) }
 
     fn SetSymbolsDone(self, value cells.Set<String>) void { self.cell.Edit(fn(&data svgReaderData) void capture(value) { data.symbolsDone = value.Clone() }) }
+
+    /// Reports whether a reference leads to a definition of the kind that is needed.
+    fn named(self, reference Option<String>, kind String) bool {
+        values.ValueOr<xmldoc.Node>(self.Ids().Get(cells.OrEmpty(reference)), xmldoc.NoNode()).Name() == kind
+    }
+
+    /// Starts reading a definition, or tells that it is already being read.
+    fn Enter(self, key String) bool {
+        const open = cells.Read(self.cell, fn(data svgReaderData) cells.Set<String> { data.open.Clone() })
+        open.Add(strings.Copy(key))
+    }
+
+    fn Leave(self, key String) void {
+        const open = cells.Read(self.cell, fn(data svgReaderData) cells.Set<String> { data.open.Clone() })
+        discard open.Remove(key)
+    }
+
+    /// The width that horizontal percentages refer to.
+    fn ViewW(self) f64 { cells.Read(self.cell, fn(data svgReaderData) f64 { data.viewW }) }
+
+    /// The height that vertical percentages refer to.
+    fn ViewH(self) f64 { cells.Read(self.cell, fn(data svgReaderData) f64 { data.viewH }) }
+
+    /// The length that other percentages refer to.
+    fn ViewDiagonal(self) f64 { numeric.Hypot(self.ViewW(), self.ViewH()) / numeric.Sqrt(2.0) }
+
+    fn SetView(self, w f64, h f64) void {
+        self.cell.Edit(fn(&data svgReaderData) void capture(w, h) {
+            data.viewW = w
+            data.viewH = h
+        })
+    }
 
     fn Index(self, n xmldoc.Node) void {
         var c = n.Children()
@@ -365,7 +401,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
 
     fn PropsOf(self, n xmldoc.Node) cells.Map<String, String> {
         const props = cells.TextTable()
-        const names = cells.TextsOf(["fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "fill-rule", "clip-rule", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "letter-spacing", "text-decoration", "color", "display", "visibility", "opacity", "mix-blend-mode", "stop-color", "stop-opacity", "isolation"])
+        const names = cells.TextsOf(["fill", "stroke", "stroke-width", "fill-opacity", "stroke-opacity", "stroke-linecap", "stroke-linejoin", "stroke-miterlimit", "stroke-dasharray", "stroke-dashoffset", "fill-rule", "clip-rule", "font-family", "font-size", "font-weight", "font-style", "text-anchor", "letter-spacing", "text-decoration", "color", "display", "visibility", "opacity", "mix-blend-mode", "stop-color", "stop-opacity", "isolation", "overflow"])
         for name in names.Items() {
             const v = n.Prop(name)
             if !v.IsNone() {
@@ -399,10 +435,12 @@ struct SvgReader implements cells.Handle<SvgReader> {
             s.SetColor(cells.OrEmpty(p.Get("color")))
         }
         if p.Has("fill") {
-            s.SetFill(cells.OrEmpty(.Some(s.Color()) if cells.IsText(p.Get("fill"), "currentColor") else p.Get("fill")))
+            const fill = values.Replaced(cells.OrEmpty(p.Get("fill")), "currentColor", s.Color())
+            if SvgReaderIsPaint(fill) { s.SetFill(fill) }
         }
         if p.Has("stroke") {
-            s.SetStroke(cells.OrEmpty(.Some(s.Color()) if cells.IsText(p.Get("stroke"), "currentColor") else p.Get("stroke")))
+            const stroke = values.Replaced(cells.OrEmpty(p.Get("stroke")), "currentColor", s.Color())
+            if SvgReaderIsPaint(stroke) { s.SetStroke(stroke) }
         }
         if p.Has("stroke-width") {
             s.SetStrokeWidth(SvgReaderLength(p.Get("stroke-width"), 1.0, 100.0))
@@ -493,10 +531,26 @@ struct SvgReader implements cells.Handle<SvgReader> {
             }
             if !holds break
             const v = cur.Prop(name)
-            if !v.IsNone() return v
-            cur = self.ResolveHref(cur)
+            if !v.IsNone() && gradientHas(cur.Name(), name) return v
+            const next = self.ResolveHref(cur)
+            if next.IsNull() || !sameServer(cur.Name(), next.Name()) return .None
+            cur = next
         }
         return .None
+    }
+
+    /// Returns the colour of a stop, taken from what holds it when it says so.
+    fn stopColor(self, stop xmldoc.Node, value String) String {
+        const name = "color" if values.Down(value) == "currentcolor" else "stop-color"
+        if value != "inherit" && name != "color" return strings.Copy(value)
+        var holder = stop if name == "color" else stop.Parent()
+        while !holder.IsNull() && holder.Kind() == xmldoc.ElementNode() {
+            const p = self.PropsOf(holder)
+            if p.Has(name) && !cells.IsText(p.Get(name), "inherit") return cells.OrEmpty(p.Get(name))
+            if name != "color" && !p.Has(name) return "#000000"
+            holder = holder.Parent()
+        }
+        "#000000"
     }
 
     fn GradientPaint(self, id String, bbox shapes.Rect, ctm sit.Matrix) Paint {
@@ -524,26 +578,39 @@ struct SvgReader implements cells.Handle<SvgReader> {
                 c = c.Next()
             }
             if has break
-            stopsOwner = self.ResolveHref(stopsOwner)
+            const next = self.ResolveHref(stopsOwner)
+            if next.IsNull() || !sameServer(stopsOwner.Name(), next.Name()) {
+                stopsOwner = xmldoc.NoNode()
+                break
+            }
+            stopsOwner = next
         }
         if !stopsOwner.IsNull() {
             var c = stopsOwner.Children()
+            var reached = 0.0
             while !c.IsNull() {
                 if c.Kind() != xmldoc.ElementNode() || c.Name() != "stop" {
                     c = c.Next()
                     continue
                 }
                 const p = self.PropsOf(c)
-                const off = numeric.Clamp(SvgReaderNumber(c.Prop("offset"), 0.0), 0.0, 1.0)
-                const found = SvgReaderColor(p.Get("stop-color") if p.Has("stop-color") else .Some("#000000"))
+                const off = numeric.Max(numeric.Clamp(SvgReaderNumber(c.Prop("offset"), 0.0), 0.0, 1.0), reached)
+                reached = off
+                const shade = self.stopColor(c, cells.Or(p.Get("stop-color"), "#000000"))
+                const found = SvgReaderColor(.Some(strings.Copy(shade)))
                 const ink = found.Clone() if !found.IsNull() else NewInk()
-                const op = SvgReaderNumber(p.Get("stop-opacity"), 1.0) if p.Has("stop-opacity") else 1.0
+                const solid = SvgReaderNumber(p.Get("stop-opacity"), 1.0) if p.Has("stop-opacity") else 1.0
+                const op = solid * SvgReaderAlpha(shade)
                 paint.Gradient().Stops().Add(NewGradientStop(off, ink, op))
                 c = c.Next()
             }
         }
         if paint.Gradient().Stops().Size() == 0 return NoPaint()
-        if paint.Gradient().Stops().Size() == 1 return NewPaintSolid(paint.Gradient().Stops().At(0).Color())
+        if paint.Gradient().Stops().Size() == 1 {
+            const only = paint.Gradient().Stops().At(0)
+            if only.Opacity() >= 1.0 return NewPaintSolid(only.Color())
+            paint.Gradient().Stops().Add(NewGradientStop(1.0, only.Color(), only.Opacity()))
+        }
         const bboxUnits = !cells.IsText(self.Gattr(g, "gradientUnits"), "userSpaceOnUse")
         const gt = SvgReaderTransform(self.Gattr(g, "gradientTransform"))
         var m = gt
@@ -557,10 +624,10 @@ struct SvgReader implements cells.Handle<SvgReader> {
         const spread = cells.Or(self.Gattr(g, "spreadMethod"), "pad")
         gr.SetSpread(strings.Copy(spread))
         if paint.Kind() == PaintKind.Linear {
-            var x1 = SvgReaderLength(self.Gattr(g, "x1"), 0.0, 1.0 if bboxUnits else 100.0)
-            var y1 = SvgReaderLength(self.Gattr(g, "y1"), 0.0, 1.0 if bboxUnits else 100.0)
-            var x2 = SvgReaderLength(self.Gattr(g, "x2"), 1.0 if bboxUnits else 100.0, 1.0 if bboxUnits else 100.0)
-            var y2 = SvgReaderLength(self.Gattr(g, "y2"), 0.0, 1.0 if bboxUnits else 100.0)
+            var x1 = SvgReaderLength(self.Gattr(g, "x1"), 0.0, 1.0 if bboxUnits else self.ViewW())
+            var y1 = SvgReaderLength(self.Gattr(g, "y1"), 0.0, 1.0 if bboxUnits else self.ViewH())
+            var x2 = SvgReaderLength(self.Gattr(g, "x2"), 1.0 if bboxUnits else self.ViewW(), 1.0 if bboxUnits else self.ViewW())
+            var y2 = SvgReaderLength(self.Gattr(g, "y2"), 0.0, 1.0 if bboxUnits else self.ViewH())
             if bboxUnits && self.Gattr(g, "x2").IsNone() {
                 x2 = 1.0
             }
@@ -575,11 +642,11 @@ struct SvgReader implements cells.Handle<SvgReader> {
             gr.SetX2(x2)
             gr.SetY2(y2)
         } else {
-            var cx = SvgReaderLength(self.Gattr(g, "cx"), 0.5, 1.0 if bboxUnits else 100.0)
-            var cy = SvgReaderLength(self.Gattr(g, "cy"), 0.5, 1.0 if bboxUnits else 100.0)
-            const r = SvgReaderLength(self.Gattr(g, "r"), 0.5, 1.0 if bboxUnits else 100.0)
-            var fx = SvgReaderLength(self.Gattr(g, "fx"), cx, 1.0 if bboxUnits else 100.0) if !self.Gattr(g, "fx").IsNone() else cx
-            var fy = SvgReaderLength(self.Gattr(g, "fy"), cy, 1.0 if bboxUnits else 100.0) if !self.Gattr(g, "fy").IsNone() else cy
+            var cx = SvgReaderLength(self.Gattr(g, "cx"), 0.5 if bboxUnits else self.ViewW() / 2.0, 1.0 if bboxUnits else self.ViewW())
+            var cy = SvgReaderLength(self.Gattr(g, "cy"), 0.5 if bboxUnits else self.ViewH() / 2.0, 1.0 if bboxUnits else self.ViewH())
+            const r = SvgReaderLength(self.Gattr(g, "r"), 0.5 if bboxUnits else self.ViewDiagonal() / 2.0, 1.0 if bboxUnits else self.ViewDiagonal())
+            var fx = SvgReaderLength(self.Gattr(g, "fx"), cx, 1.0 if bboxUnits else self.ViewW()) if !self.Gattr(g, "fx").IsNone() else cx
+            var fy = SvgReaderLength(self.Gattr(g, "fy"), cy, 1.0 if bboxUnits else self.ViewH()) if !self.Gattr(g, "fy").IsNone() else cy
             var ax = cx + r
             var ay = cy
             var bx = cx
@@ -615,17 +682,24 @@ struct SvgReader implements cells.Handle<SvgReader> {
         return paint
     }
 
-    fn PatternPaint(self, id String, ctm sit.Matrix) Paint {
+    fn PatternPaint(self, id String, bbox shapes.Rect, ctm sit.Matrix) Paint {
         if !self.Ids().Has(id) return NoPaint()
         const p = values.ValueOr<xmldoc.Node>(self.Ids().Get(id), xmldoc.NoNode())
         if p.Name() != "pattern" return NoPaint()
-        const pid = "svgpat-" + id
+        const inUser = cells.IsText(self.Gattr(p, "patternUnits"), "userSpaceOnUse")
+        const boxed = cells.IsText(self.Gattr(p, "patternContentUnits"), "objectBoundingBox")
+        const w = SvgReaderLength(self.Gattr(p, "width"), 0.0, self.ViewW() if inUser else 1.0) * (1.0 if inUser else bbox.W)
+        const h = SvgReaderLength(self.Gattr(p, "height"), 0.0, self.ViewH() if inUser else 1.0) * (1.0 if inUser else bbox.H)
+        if w <= 0.0 || h <= 0.0 return NoPaint()
+        var pid = "svgpat-" + id
+        if !inUser || boxed { pid += "-" + values.Fixed(bbox.W, 3) + "x" + values.Fixed(bbox.H, 3) }
         if self.Doc().FindPattern(pid).IsNull() {
+            if !self.Enter(pid) return NoPaint()
             const def = NewPatternDef()
             def.SetIdValue(strings.Copy(pid))
             def.SetName(strings.Copy(id))
-            def.SetW(SvgReaderLength(self.Gattr(p, "width"), 10.0, 100.0))
-            def.SetH(SvgReaderLength(self.Gattr(p, "height"), 10.0, 100.0))
+            def.SetW(w)
+            def.SetH(h)
             var content = p
             var guard = 0
             while true {
@@ -640,26 +714,22 @@ struct SvgReader implements cells.Handle<SvgReader> {
             }
             if !content.IsNull() {
                 const tile = NewGroupNode()
-                const vb = self.Gattr(p, "viewBox")
-                var baseM = sit.IdentityMatrix()
-                if !vb.IsNone() {
-                    const v = SvgReaderNumbers(cells.OrEmpty(vb))
-                    if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
-                        baseM.Scale(def.W() / v.At(2), def.H() / v.At(3))
-                        baseM.Translate(-v.At(0), -v.At(1))
-                    }
-                }
+                var baseM = viewMatrixOf(self.Gattr(p, "viewBox"), self.Gattr(p, "preserveAspectRatio"), w, h)
+                if boxed && self.Gattr(p, "viewBox").IsNone() { baseM.Scale(bbox.W, bbox.H) }
                 self.Children(content, tile, NewSvgStyle(), baseM)
                 tile.Add(self.InvisibleRect(def.W(), def.H()).base, 0)
                 def.SetTile(tile.Clone())
             }
             self.Doc().Patterns().Add(def.Clone())
+            self.Leave(pid)
         }
         const paint = NewPaint()
         paint.SetKind(PaintKind.Pattern)
         paint.SetPattern(strings.Copy(pid))
         const pt = SvgReaderTransform(self.Gattr(p, "patternTransform"))
-        const origin = TransformsTranslate(SvgReaderLength(self.Gattr(p, "x"), 0.0, 100.0), SvgReaderLength(self.Gattr(p, "y"), 0.0, 100.0))
+        const x = SvgReaderLength(self.Gattr(p, "x"), 0.0, self.ViewW() if inUser else 1.0)
+        const y = SvgReaderLength(self.Gattr(p, "y"), 0.0, self.ViewH() if inUser else 1.0)
+        const origin = TransformsTranslate(x if inUser else bbox.X + x * bbox.W, y if inUser else bbox.Y + y * bbox.H)
         paint.SetPatternMatrix(TransformsMultiply(TransformsMultiply(origin, pt), ctm))
         return paint
     }
@@ -674,7 +744,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         const id = self.UrlId(.Some(strings.Copy(spec)))
         if !id.IsNone() {
             const found = self.GradientPaint(cells.OrEmpty(id), bbox, ctm)
-            const p = found.Clone() if !found.IsNull() else self.PatternPaint(cells.OrEmpty(id), ctm)
+            const p = found.Clone() if !found.IsNull() else self.PatternPaint(cells.OrEmpty(id), bbox, ctm)
             if !p.IsNull() return p
             const sp = cells.IndexOf(spec, ")", 0)
             if sp >= 0 && sp + 1 < cells.Length(spec) {
@@ -692,14 +762,14 @@ struct SvgReader implements cells.Handle<SvgReader> {
         const fill = self.PaintFor(s.Fill(), bbox, ctm)
         if !fill.IsNull() {
             const l = NewPaintLayerFill(fill)
-            l.SetOpacity(s.FillOpacity())
+            l.SetOpacity(s.FillOpacity() * SvgReaderAlpha(s.Fill()))
             node.Appearance().Add(l.Clone())
         }
         const stroke = self.PaintFor(s.Stroke(), bbox, ctm)
         if !stroke.IsNull() && s.StrokeWidth() > 0.0 {
             const scale = TransformsScaleFactor(ctm)
             const l = NewPaintLayerLine(stroke, s.StrokeWidth() * scale)
-            l.SetOpacity(s.StrokeOpacity())
+            l.SetOpacity(s.StrokeOpacity() * SvgReaderAlpha(s.Stroke()))
             l.SetCap(shapes.CapKind.Round if s.Linecap() == "round" else (shapes.CapKind.Square if s.Linecap() == "square" else shapes.CapKind.Butt))
             l.SetJoin(shapes.JoinKind.Round if s.Linejoin() == "round" else (shapes.JoinKind.Bevel if s.Linejoin() == "bevel" else shapes.JoinKind.Miter))
             l.SetMiter(s.Miter())
@@ -731,21 +801,17 @@ struct SvgReader implements cells.Handle<SvgReader> {
         if !vb.IsNone() {
             const v = SvgReaderNumbers(cells.OrEmpty(vb))
             if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
+                self.SetView(v.At(2), v.At(3))
+                if w <= 0.0 && h > 0.0 {
+                    w = h * v.At(2) / v.At(3)
+                }
                 if w <= 0.0 {
                     w = v.At(2)
                 }
                 if h <= 0.0 {
-                    h = v.At(3)
+                    h = w * v.At(3) / v.At(2)
                 }
-                var sx = w / v.At(2)
-                var sy = h / v.At(3)
-                const par = cells.Or(root.Prop("preserveAspectRatio"), "xMidYMid meet")
-                if !strings.Contains(par, "none") {
-                    sy = numeric.Min(sx, sy)
-                    sx = sy
-                }
-                baseM.Scale(sx, sy)
-                baseM.Translate(-v.At(0), -v.At(1))
+                baseM = viewMatrix(root, w, h)
             }
         }
         if w <= 0.0 {
@@ -754,6 +820,8 @@ struct SvgReader implements cells.Handle<SvgReader> {
         if h <= 0.0 {
             h = 600.0
         }
+        if vb.IsNone() { self.SetView(w, h) }
+        baseM = TransformsMultiply(SvgReaderTransform(root.Prop("transform")), baseM)
         board = shapes.NewRect(0.0, 0.0, w, h)
         self.Doc().SetTitle(cells.Or(root.Prop("title"), ""))
         const a = NewArtboard(Tr("Artboard 1"), board.X, board.Y, board.W, board.H)
@@ -832,8 +900,13 @@ struct SvgReader implements cells.Handle<SvgReader> {
     }
 
     fn Element(self, n xmldoc.Node, target GroupNode, parentStyle SvgStyle, parentCtm sit.Matrix) void {
+        if self.DepthGuard() >= 400 return
         self.SetDepthGuard(self.DepthGuard() + 1)
-        if self.DepthGuard() > 20000 return
+        self.readElement(n, target, parentStyle, parentCtm)
+        self.SetDepthGuard(self.DepthGuard() - 1)
+    }
+
+    fn readElement(self, n xmldoc.Node, target GroupNode, parentStyle SvgStyle, parentCtm sit.Matrix) void {
         const name = n.Name()
         if name == "defs" || name == "style" || name == "title" || name == "desc" || name == "metadata" || name == "linearGradient" || name == "radialGradient" || name == "pattern" || name == "clipPath" || name == "mask" || name == "filter" || name == "symbol" || name == "marker" || name == "script" {
             return
@@ -843,28 +916,22 @@ struct SvgReader implements cells.Handle<SvgReader> {
         if !style.Display() return
         const ctm = TransformsMultiply(SvgReaderTransform(n.Prop("transform")), parentCtm)
         var node = NoVectorNode()
-        if name == "g" || name == "a" || name == "switch" {
+        if name == "switch" {
+            const g = NewGroupNode()
+            const chosen = switchChoice(n)
+            if !chosen.IsNull() { self.Element(chosen, g, style, ctm) }
+            node = g.base.Clone()
+        }
+        if name == "g" || name == "a" {
             const g = NewGroupNode()
             self.Children(n, g, style, ctm)
             node = g.base.Clone()
         }
         if name == "svg" {
-            const g = NewGroupNode()
-            var m = TransformsTranslate(SvgReaderLength(n.Prop("x"), 0.0, 100.0), SvgReaderLength(n.Prop("y"), 0.0, 100.0))
-            const vb = n.Prop("viewBox")
-            if !vb.IsNone() {
-                const v = SvgReaderNumbers(cells.OrEmpty(vb))
-                const w = SvgReaderLength(n.Prop("width"), v.At(2) if v.Size() == 4 else 100.0, 100.0)
-                const h = SvgReaderLength(n.Prop("height"), v.At(3) if v.Size() == 4 else 100.0, 100.0)
-                if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
-                    var s = sit.IdentityMatrix()
-                    s.Scale(w / v.At(2), h / v.At(3))
-                    s.Translate(-v.At(0), -v.At(1))
-                    m = TransformsMultiply(s, m)
-                }
-            }
-            self.Children(n, g, style, TransformsMultiply(m, ctm))
-            node = g.base.Clone()
+            const w = fontLength(style, n.Prop("width"), self.ViewW(), self.ViewW())
+            const h = fontLength(style, n.Prop("height"), self.ViewH(), self.ViewH())
+            const at = TransformsTranslate(fontLength(style, n.Prop("x"), 0.0, self.ViewW()), fontLength(style, n.Prop("y"), 0.0, self.ViewH()))
+            node = self.nested(n, w, h, style, TransformsMultiply(at, ctm)).base.Clone()
         }
         if name == "path" {
             const d = n.Prop("d")
@@ -874,12 +941,12 @@ struct SvgReader implements cells.Handle<SvgReader> {
         }
         if name == "rect" {
             while true {
-                const x = SvgReaderLength(n.Prop("x"), 0.0, 100.0)
-                const y = SvgReaderLength(n.Prop("y"), 0.0, 100.0)
-                const w = SvgReaderLength(n.Prop("width"), 0.0, 100.0)
-                const h = SvgReaderLength(n.Prop("height"), 0.0, 100.0)
+                const x = fontLength(style, n.Prop("x"), 0.0, self.ViewW())
+                const y = fontLength(style, n.Prop("y"), 0.0, self.ViewH())
+                const w = fontLength(style, n.Prop("width"), 0.0, self.ViewW())
+                const h = fontLength(style, n.Prop("height"), 0.0, self.ViewH())
                 if w <= 0.0 || h <= 0.0 break
-                const rx = SvgReaderLength(values.EitherText(n.Prop("rx"), n.Prop("ry")), 0.0, 100.0)
+                const rx = fontLength(style, values.EitherText(n.Prop("rx"), n.Prop("ry")), 0.0, 100.0)
                 const pn = self.Shape(shapes.NewPathDataRoundRect(x, y, w, h, numeric.Min(rx, numeric.Min(w, h) / 2.0)) if rx > 0.0 else shapes.NewPathDataRect(x, y, w, h), style, ctm)
                 if ctm.Xy == 0.0 && ctm.Yx == 0.0 && ctm.Xx > 0.0 && ctm.Yy > 0.0 {
                     pn.SetLive(NewLiveShape())
@@ -902,10 +969,10 @@ struct SvgReader implements cells.Handle<SvgReader> {
         }
         if name == "circle" || name == "ellipse" {
             while true {
-                const cx = SvgReaderLength(n.Prop("cx"), 0.0, 100.0)
-                const cy = SvgReaderLength(n.Prop("cy"), 0.0, 100.0)
-                const rx = SvgReaderLength(n.Prop("r"), 0.0, 100.0) if name == "circle" else SvgReaderLength(n.Prop("rx"), 0.0, 100.0)
-                const ry = rx if name == "circle" else SvgReaderLength(n.Prop("ry"), 0.0, 100.0)
+                const cx = fontLength(style, n.Prop("cx"), 0.0, self.ViewW())
+                const cy = fontLength(style, n.Prop("cy"), 0.0, self.ViewH())
+                const rx = fontLength(style, n.Prop("r"), 0.0, 100.0) if name == "circle" else fontLength(style, n.Prop("rx"), 0.0, self.ViewW())
+                const ry = rx if name == "circle" else fontLength(style, n.Prop("ry"), 0.0, self.ViewH())
                 if rx <= 0.0 || ry <= 0.0 break
                 const pn = self.Shape(shapes.NewPathDataEllipse(cx, cy, rx, ry), style, ctm)
                 if ctm.Xy == 0.0 && ctm.Yx == 0.0 && ctm.Xx > 0.0 && ctm.Yy > 0.0 {
@@ -928,8 +995,8 @@ struct SvgReader implements cells.Handle<SvgReader> {
         }
         if name == "line" {
             const path = shapes.NewPathData()
-            path.MoveTo(SvgReaderLength(n.Prop("x1"), 0.0, 100.0), SvgReaderLength(n.Prop("y1"), 0.0, 100.0))
-            path.LineTo(SvgReaderLength(n.Prop("x2"), 0.0, 100.0), SvgReaderLength(n.Prop("y2"), 0.0, 100.0))
+            path.MoveTo(fontLength(style, n.Prop("x1"), 0.0, self.ViewW()), fontLength(style, n.Prop("y1"), 0.0, self.ViewH()))
+            path.LineTo(fontLength(style, n.Prop("x2"), 0.0, self.ViewW()), fontLength(style, n.Prop("y2"), 0.0, self.ViewH()))
             node = self.Shape(path, style, ctm).base.Clone()
         }
         if name == "polyline" || name == "polygon" {
@@ -961,7 +1028,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
         }
         if node.IsNull() return
         if p.Has("opacity") {
-            node.SetOpacity(numeric.Clamp(SvgReaderNumber(p.Get("opacity"), 1.0), 0.0, 1.0))
+            node.SetOpacity(node.Opacity() * numeric.Clamp(SvgReaderNumber(p.Get("opacity"), 1.0), 0.0, 1.0))
         }
         if p.Has("mix-blend-mode") {
             node.SetBlend(BlendModeFromId(p.Get("mix-blend-mode")))
@@ -981,23 +1048,39 @@ struct SvgReader implements cells.Handle<SvgReader> {
             self.EffectsFromFilter(cells.OrEmpty(filter), node, ctm)
         }
         const mask = self.UrlId(p.Get("mask") if p.Has("mask") else n.Prop("mask"))
-        if !mask.IsNone() && self.Ids().Has(cells.OrEmpty(mask)) {
+        if !mask.IsNone() && self.named(mask, "mask") && self.Ids().Has(cells.OrEmpty(mask)) && self.Enter("mask-" + cells.OrEmpty(mask)) {
             const mg = NewGroupNode()
-            self.Children(values.ValueOr<xmldoc.Node>(self.Ids().Get(cells.OrEmpty(mask)), xmldoc.NoNode()), mg, NewSvgStyle(), parentCtm)
+            const source = values.ValueOr<xmldoc.Node>(self.Ids().Get(cells.OrEmpty(mask)), xmldoc.NoNode())
+            var maskCtm = ctm
+            if cells.IsText(source.Prop("maskContentUnits"), "objectBoundingBox") {
+                const b = node.GeometricBounds()
+                maskCtm = sit.NewMatrix(b.W, 0.0, 0.0, b.H, b.X, b.Y)
+            }
+            self.Children(source, mg, self.ApplyStyle(NewSvgStyle(), self.PropsOf(source)), maskCtm)
             node.SetMask(mg.base.Clone())
+            self.Leave("mask-" + cells.OrEmpty(mask))
         }
         const clip = self.UrlId(values.EitherText(n.Prop("clip-path"), p.Get("clip-path") if p.Has("clip-path") else .None))
-        if !clip.IsNone() && self.Ids().Has(cells.OrEmpty(clip)) {
+        if !clip.IsNone() && self.named(clip, "clipPath") && self.Ids().Has(cells.OrEmpty(clip)) && self.Enter("clip-" + cells.OrEmpty(clip)) {
             const cp = values.ValueOr<xmldoc.Node>(self.Ids().Get(cells.OrEmpty(clip)), xmldoc.NoNode())
             const cg = NewGroupNode()
-            var clipCtm = TransformsMultiply(SvgReaderTransform(cp.Prop("transform")), parentCtm)
+            var clipCtm = TransformsMultiply(SvgReaderTransform(cp.Prop("transform")), ctm)
             if cells.IsText(cp.Prop("clipPathUnits"), "objectBoundingBox") {
                 const b = node.GeometricBounds()
-                clipCtm = TransformsMultiply(sit.NewMatrix(b.W, 0.0, 0.0, b.H, b.X, b.Y), TransformsMultiply(SvgReaderTransform(cp.Prop("transform")), sit.IdentityMatrix()))
+                const box = sit.NewMatrix(b.W, 0.0, 0.0, b.H, b.X, b.Y)
+                var back = ctm
+                clipCtm = TransformsMultiply(TransformsMultiply(box, back), clipCtm) if back.Invert() else box
             }
-            self.Children(cp, cg, NewSvgStyle(), clipCtm)
+            var part = cp.Children()
+            while !part.IsNull() {
+                if part.Kind() == xmldoc.ElementNode() && part.Name() != "g" && part.Name() != "svg" && part.Name() != "switch" {
+                    self.Element(part, cg, NewSvgStyle(), clipCtm)
+                }
+                part = part.Next()
+            }
             const outline = shapes.NewPathData()
             for c in cg.Children().Items() {
+                if c.Hidden() continue
                 const o = c.Outline()
                 if !o.IsNull() {
                     outline.Append(o)
@@ -1009,6 +1092,7 @@ struct SvgReader implements cells.Handle<SvgReader> {
             wrapper.Add(clipNode.base, -1)
             wrapper.Add(node, -1)
             node = wrapper.base.Clone()
+            self.Leave("clip-" + cells.OrEmpty(clip))
         }
         target.Add(node, -1)
     }
@@ -1269,41 +1353,68 @@ struct SvgReader implements cells.Handle<SvgReader> {
         return im
     }
 
+    /// Reads a picture inside the picture: it has its own view and shows nothing outside.
+    fn nested(self, n xmldoc.Node, w f64, h f64, style SvgStyle, ctm sit.Matrix) GroupNode {
+        const g = NewGroupNode()
+        if w <= 0.0 || h <= 0.0 return g
+        const props = self.PropsOf(n)
+        const overflow = cells.Or(props.Get("overflow"), "hidden")
+        if overflow != "visible" && overflow != "auto" {
+            const edge = shapes.NewPathDataRect(0.0, 0.0, w, h)
+            edge.Transform(ctm)
+            g.SetClip(true)
+            g.Add(NewPathNodeWithPath(edge).base, -1)
+        }
+        const beforeW = self.ViewW()
+        const beforeH = self.ViewH()
+        const v = SvgReaderNumbers(cells.Or(n.Prop("viewBox"), ""))
+        const viewed = v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0
+        self.SetView(v.At(2) if viewed else w, v.At(3) if viewed else h)
+        self.Children(n, g, style, TransformsMultiply(viewMatrix(n, w, h), ctm))
+        self.SetView(beforeW, beforeH)
+        g
+    }
+
     fn UseElement(self, n xmldoc.Node, style SvgStyle, ctm sit.Matrix) VectorNode {
         const r = self.ResolveHref(n)
         if r.IsNull() return NoVectorNode()
-        const m = TransformsMultiply(TransformsTranslate(SvgReaderLength(n.Prop("x"), 0.0, 100.0), SvgReaderLength(n.Prop("y"), 0.0, 100.0)), ctm)
+        const m = TransformsMultiply(TransformsTranslate(fontLength(style, n.Prop("x"), 0.0, self.ViewW()), fontLength(style, n.Prop("y"), 0.0, self.ViewH())), ctm)
         if r.Name() == "symbol" {
             const id = cells.Or(r.Prop("id"), "symbol")
             const sid = "svgsym-" + id
+            if !self.Enter(sid) return NoVectorNode()
             if !self.SymbolsDone().Has(sid) {
                 discard self.SymbolsDone().Add(strings.Copy(sid))
                 const def = NewSymbolDef()
                 def.SetIdValue(strings.Copy(sid))
                 def.SetName(strings.Copy(id))
-                var sm = sit.IdentityMatrix()
-                const vb = r.Prop("viewBox")
-                if !vb.IsNone() {
-                    const v = SvgReaderNumbers(cells.OrEmpty(vb))
-                    const w = SvgReaderLength(n.Prop("width"), v.At(2) if v.Size() == 4 else 100.0, 100.0)
-                    const h = SvgReaderLength(n.Prop("height"), v.At(3) if v.Size() == 4 else 100.0, 100.0)
-                    if v.Size() == 4 && v.At(2) > 0.0 && v.At(3) > 0.0 {
-                        sm.Scale(w / v.At(2), h / v.At(3))
-                        sm.Translate(-v.At(0), -v.At(1))
-                    }
-                }
-                self.Children(r, def.Art(), style, sm)
+                self.Children(r, def.Art(), self.ApplyStyle(style, self.PropsOf(r)), sit.IdentityMatrix())
                 self.Doc().Symbols().Add(def.Clone())
             }
             const inst = NewSymbolNode()
             inst.SetSymbol(strings.Copy(sid))
             inst.SetDoc(self.Doc())
-            inst.SetMatrix(m)
+            const w = fontLength(style, values.EitherText(n.Prop("width"), r.Prop("width")), self.ViewW(), self.ViewW())
+            const h = fontLength(style, values.EitherText(n.Prop("height"), r.Prop("height")), self.ViewH(), self.ViewH())
+            const shown = TransformsMultiply(viewMatrix(r, w, h), TransformsMultiply(SvgReaderTransform(r.Prop("transform")), m))
+            inst.SetMatrix(shown)
+            const rp = self.PropsOf(r)
+            if rp.Has("opacity") { inst.base.SetOpacity(numeric.Clamp(SvgReaderNumber(rp.Get("opacity"), 1.0), 0.0, 1.0)) }
+            self.Leave(sid)
             return inst.base.Clone()
         }
+        const key = "use-" + cells.Or(r.Prop("id"), "")
+        if !self.Enter(key) return NoVectorNode()
         const g = NewGroupNode()
-        self.Element(r, g, style, m)
-        if g.Children().Size() == 1 {
+        if r.Name() == "svg" {
+            const w = fontLength(style, values.EitherText(n.Prop("width"), r.Prop("width")), self.ViewW(), self.ViewW())
+            const h = fontLength(style, values.EitherText(n.Prop("height"), r.Prop("height")), self.ViewH(), self.ViewH())
+            const at = TransformsTranslate(fontLength(style, r.Prop("x"), 0.0, self.ViewW()), fontLength(style, r.Prop("y"), 0.0, self.ViewH()))
+            g.Add(self.nested(r, w, h, self.ApplyStyle(style, self.PropsOf(r)), TransformsMultiply(at, m)).base, -1)
+        } else { self.Element(r, g, style, m) }
+        self.Leave(key)
+        const masked = !n.Prop("mask").IsNone() || self.PropsOf(n).Has("mask")
+        if g.Children().Size() == 1 && !masked {
             const only = g.Children().At(0)
             g.Remove(only)
             return only
@@ -1323,6 +1434,9 @@ fn svgReaderFields() svgReaderData {
         baseDir = .None
         depthGuard = 0
         symbolsDone = cells.TextSet()
+        open = cells.TextSet()
+        viewW = 100.0
+        viewH = 100.0
     }
 }
 
@@ -1538,11 +1652,122 @@ fn SvgReaderTransform(text Option<String>) sit.Matrix {
     return m
 }
 
+/// Returns what brings the view of an element into its box.
+fn viewMatrix(n xmldoc.Node, w f64, h f64) sit.Matrix { viewMatrixOf(n.Prop("viewBox"), n.Prop("preserveAspectRatio"), w, h) }
+
+fn viewMatrixOf(box Option<String>, fit Option<String>, w f64, h f64) sit.Matrix {
+    var m = sit.IdentityMatrix()
+    const v = SvgReaderNumbers(cells.OrEmpty(box))
+    if v.Size() != 4 || v.At(2) <= 0.0 || v.At(3) <= 0.0 return m
+    var sx = w / v.At(2)
+    var sy = h / v.At(3)
+    const wanted = cells.Or(fit, "xMidYMid meet")
+    if !strings.Contains(wanted, "none") {
+        const one = numeric.Max(sx, sy) if strings.Contains(wanted, "slice") else numeric.Min(sx, sy)
+        sx = one
+        sy = one
+        m.Translate((w - v.At(2) * one) * fitShare(wanted, "xMin", "xMax"), (h - v.At(3) * one) * fitShare(wanted, "YMin", "YMax"))
+    }
+    m.Scale(sx, sy)
+    m.Translate(-v.At(0), -v.At(1))
+    m
+}
+
+fn fitShare(wanted String, least String, most String) f64 {
+    if strings.Contains(wanted, least) return 0.0
+    1.0 if strings.Contains(wanted, most) else 0.5
+}
+
+/// Reads a length that may follow the size of the text.
+fn fontLength(style SvgStyle, value Option<String>, fallback f64, percentBase f64) f64 {
+    const t = values.Down(cells.Strip(cells.OrEmpty(value)))
+    if strings.EndsWith(t, "rem") return SvgReaderNumber(.Some(cells.Substring(t, 0, cells.Length(t) - 3)), 0.0) * 16.0
+    if strings.EndsWith(t, "em") return SvgReaderNumber(.Some(cells.Substring(t, 0, cells.Length(t) - 2)), 0.0) * style.FontSize()
+    if strings.EndsWith(t, "ex") return SvgReaderNumber(.Some(cells.Substring(t, 0, cells.Length(t) - 2)), 0.0) * style.FontSize() / 2.0
+    SvgReaderLength(value, fallback, percentBase)
+}
+
+/// Returns the first alternative that can be shown.
+fn switchChoice(n xmldoc.Node) xmldoc.Node {
+    const shown = cells.TextsOf(["g", "a", "svg", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon", "text", "image", "use", "switch"])
+    var c = n.Children()
+    while !c.IsNull() {
+        if c.Kind() == xmldoc.ElementNode() && shown.Contains(c.Name()) && cells.OrEmpty(c.Prop("requiredExtensions")) == "" && speaksEnglish(c.Prop("systemLanguage")) return c
+        c = c.Next()
+    }
+    xmldoc.NoNode()
+}
+
+fn speaksEnglish(languages Option<String>) bool {
+    if languages.IsNone() return true
+    for one in cells.Split(cells.OrEmpty(languages), ",", 0).Items() {
+        const name = values.Down(cells.Strip(one))
+        if name == "en" || strings.StartsWith(name, "en-") return true
+    }
+    false
+}
+
+/// Returns a colour in small letters, without the profile that may follow it.
+fn plainColor(text String) String {
+    const t = values.Down(cells.Strip(text))
+    const profile = cells.IndexOf(t, " icc-color", 0)
+    if profile > 0 { cells.Strip(cells.Substring(t, 0, profile)) } else { t }
+}
+
+/// Reports whether a value names a paint. Others leave the one of the parent.
+fn SvgReaderIsPaint(text String) bool {
+    const t = plainColor(text)
+    if t == "none" || t == "transparent" || strings.StartsWith(t, "url(") return true
+    !SvgReaderColor(.Some(t)).IsNull()
+}
+
+/// Returns how opaque a colour is, from 0 to 1.
+fn SvgReaderAlpha(text String) f64 {
+    const t = plainColor(text)
+    if strings.StartsWith(t, "#") {
+        const digits = cells.Length(t) - 1
+        if digits != 4 && digits != 8 return 1.0
+        const last = cells.Substring(t, digits, 1) if digits == 4 else cells.Substring(t, digits - 1, 2)
+        var v i64 = 0
+        if !values.TryLong("0x" + last, &v) return 1.0
+        return values.RealOfI64(v) / (15.0 if digits == 4 else 255.0)
+    }
+    if !strings.StartsWith(t, "rgb") && !strings.StartsWith(t, "hsl") return 1.0
+    const a = cells.IndexOf(t, "(", 0)
+    const b = cells.IndexOf(t, ")", 0)
+    if a < 0 || b < a return 1.0
+    const inside = values.Replaced(values.Replaced(cells.Substring(t, a + 1, b - a - 1), "/", ","), " ", ",")
+    var found = 0
+    for part in cells.Split(inside, ",", 0).Items() {
+        if cells.Strip(part) == "" continue
+        found += 1
+        if found < 4 continue
+        const share = values.ParseReal(cells.Substring(part, 0, cells.Length(part) - 1)) / 100.0 if strings.EndsWith(part, "%") else values.ParseReal(part)
+        return numeric.Clamp(share, 0.0, 1.0)
+    }
+    1.0
+}
+
+/// Reports whether a paint server may take what it lacks from another one.
+fn sameServer(name String, other String) bool {
+    if name == "pattern" return other == "pattern"
+    other == "linearGradient" || other == "radialGradient"
+}
+
+/// Reports whether an attribute means something in a paint server.
+fn gradientHas(server String, name String) bool {
+    if name == "x1" || name == "y1" || name == "x2" || name == "y2" return server == "linearGradient"
+    if name == "cx" || name == "cy" || name == "r" || name == "fx" || name == "fy" return server == "radialGradient"
+    true
+}
+
 fn SvgReaderColor(text Option<String>) Ink {
     if text.IsNone() return NoInk()
-    const t = values.Down(cells.Strip(cells.OrEmpty(text)))
+    const t = plainColor(cells.OrEmpty(text))
     if t == "none" || t == "transparent" || t == "" return NoInk()
     if strings.StartsWith(t, "#") {
+        const digits = cells.Length(t) - 1
+        if digits != 3 && digits != 4 && digits != 6 && digits != 8 return NoInk()
         const ink = NewInk()
         if ink.SetHex(t) return ink
         return NoInk()
@@ -1558,7 +1783,7 @@ fn SvgReaderColor(text Option<String>) Ink {
             v.Add(values.ParseReal(cells.Substring(p, 0, cells.Length(p) - 1)) * 2.55 if strings.EndsWith(p, "%") else values.ParseReal(p))
         }
         if v.Size() < 3 return NoInk()
-        return NewInkRgb(v.At(0) / 255.0, v.At(1) / 255.0, v.At(2) / 255.0)
+        return NewInkRgb(numeric.Clamp(v.At(0) / 255.0, 0.0, 1.0), numeric.Clamp(v.At(1) / 255.0, 0.0, 1.0), numeric.Clamp(v.At(2) / 255.0, 0.0, 1.0))
     }
     if strings.StartsWith(t, "hsl") {
         const a = cells.IndexOf(t, "(", 0)
@@ -1572,7 +1797,8 @@ fn SvgReaderColor(text Option<String>) Ink {
             }
         }
         if v.Size() < 3 return NoInk()
-        return InkFromHsl(v.At(0) / 360.0, v.At(1) / 100.0, v.At(2) / 100.0)
+        const turns = v.At(0) / 360.0
+        return InkFromHsl(turns - numeric.Floor(turns), numeric.Clamp(v.At(1) / 100.0, 0.0, 1.0), numeric.Clamp(v.At(2) / 100.0, 0.0, 1.0))
     }
     const hex = SvgReaderNamed(t)
     return InkHex(cells.OrEmpty(hex)) if !hex.IsNone() else NoInk()

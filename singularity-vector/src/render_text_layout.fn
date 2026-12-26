@@ -186,14 +186,12 @@ fn SetTextLayoutCache(fresh cells.Map<String, cells.List<TextPart>>) void {
     textLayoutCacheKept.Edit(fn(&value cells.Map<String, cells.List<TextPart>>) void capture(fresh) { value = fresh.Clone() })
 }
 
+/// Made with the first picture, so that it goes away before the store of the surfaces.
 @threadlocal
-var textLayoutScratch drawing.Picture = drawing.NoPicture()
+var textLayoutScratch drawing.Picture = drawing.NewPicture(4, 4)
 
 fn TextLayoutContext() own sit.Canvas {
-    const picture = textLayoutScratch.Edit(fn(&held drawing.Picture) drawing.Picture {
-        if held.IsNull() { held = drawing.NewPicture(4, 4) }
-        held.Clone()
-    })
+    const picture = textLayoutScratch.With(fn(held drawing.Picture) drawing.Picture { held.Clone() })
     picture.Canvas()
 }
 

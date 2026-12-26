@@ -262,7 +262,7 @@ struct Ink implements cells.Handle<Ink> {
         if strings.StartsWith(s, "#") {
             s = cells.Substring(s, 1, -1)
         }
-        if cells.Length(s) == 3 {
+        if cells.Length(s) == 3 || cells.Length(s) == 4 {
             s = values.ByteText(cells.ByteAt(s, 0)) + values.ByteText(cells.ByteAt(s, 0)) + values.ByteText(cells.ByteAt(s, 1)) + values.ByteText(cells.ByteAt(s, 1)) + values.ByteText(cells.ByteAt(s, 2)) + values.ByteText(cells.ByteAt(s, 2))
         }
         if cells.Length(s) < 6 return false
