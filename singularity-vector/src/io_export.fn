@@ -316,7 +316,7 @@ fn ExportSavePdf(doc VectorDocument, path String, opts PdfOptions) Result<i32, v
         const surf = drawing.NewPdfPicture(tmp, (first.W() + firstMargin * 2.0) * pt, (first.H() + firstMargin * 2.0) * pt)
         surf.Surface().RestrictToVersion(sit.PdfVersion.Version15)
         surf.Surface().SetMetadata(sit.PdfMetadata.Title, doc.Title())
-        surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Singularity Vector")
+        surf.Surface().SetMetadata(sit.PdfMetadata.Creator, "Sinty Vector")
         const cr = surf.Canvas()
         const ctx = NewRenderContext(doc)
         ctx.SetPrint(true)
