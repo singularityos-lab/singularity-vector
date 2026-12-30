@@ -162,7 +162,7 @@ msgid "Alignment"
 msgstr "Allineamento"
 
 msgid "All"
-msgstr "Tutti"
+msgstr "Tutto"
 
 msgid "All Artboards"
 msgstr "Tutte le tavole"
@@ -277,7 +277,7 @@ msgid "Axis Distance"
 msgstr "Distanza dall'asse"
 
 msgid "Bar"
-msgstr "Bar"
+msgstr "Barra"
 
 msgid "Baseline Shift"
 msgstr "Spostamento linea di base"
@@ -511,7 +511,7 @@ msgid "Click to fill, middle click to stroke, right click to edit."
 msgstr "Clic per riempire, clic centrale per la traccia, clic destro per modificare."
 
 msgid "Clip"
-msgstr "Clip"
+msgstr "Ritaglia"
 
 msgid "Clip Group"
 msgstr "Gruppo di ritaglio"
@@ -957,7 +957,7 @@ msgstr "Esporta per schermi…"
 
 #, c-format
 msgid "Exported %s"
-msgstr "Esportata %s"
+msgstr "%s esportato"
 
 #, c-format
 msgid "Exporter, .%s"
@@ -1033,7 +1033,7 @@ msgid "Fit to Artwork Bounds"
 msgstr "Adatta ai limiti della grafica"
 
 msgid "Flag"
-msgstr "Contrassegna"
+msgstr "Bandiera"
 
 msgid "Flip"
 msgstr "Capovolgi"
@@ -1285,7 +1285,7 @@ msgid "Inset Spacing"
 msgstr "Margine interno"
 
 msgid "Inside"
-msgstr "Dentro"
+msgstr "All'interno"
 
 msgid "Inspector"
 msgstr "Ispettore"
@@ -1327,7 +1327,7 @@ msgid "Italic"
 msgstr "Corsivo"
 
 msgid "Join"
-msgstr "Partecipa"
+msgstr "Unisci"
 
 msgid "Joins"
 msgstr "Giunzioni"
@@ -1432,7 +1432,7 @@ msgid "Lighten"
 msgstr "Schiarisci"
 
 msgid "Line"
-msgstr "Riga"
+msgstr "Linea"
 
 msgid "Line Options"
 msgstr "Opzioni linea"
@@ -1818,7 +1818,7 @@ msgid "Outer Glow…"
 msgstr "Bagliore esterno…"
 
 msgid "Outline"
-msgstr "Struttura"
+msgstr "Contorno"
 
 msgid "Outline Mode"
 msgstr "Modalità contorno"
@@ -1885,7 +1885,7 @@ msgid "Pastels"
 msgstr "Pastelli"
 
 msgid "Path"
-msgstr "Percorso"
+msgstr "Tracciato"
 
 msgid "Path Fitting"
 msgstr "Aderenza del tracciato"
@@ -1897,7 +1897,7 @@ msgid "Pathfinders"
 msgstr "Elaborazione tracciati"
 
 msgid "Pattern"
-msgstr "Sequenza"
+msgstr "Motivo"
 
 #, c-format
 msgid "Pattern %d"
@@ -2123,7 +2123,7 @@ msgid "Regular"
 msgstr "Normale"
 
 msgid "Release"
-msgstr "Rilascio"
+msgstr "Rilascia"
 
 msgid "Release Blend"
 msgstr "Rilascia fusione"
@@ -2397,7 +2397,7 @@ msgid "Scissors"
 msgstr "Forbici"
 
 msgid "Screen"
-msgstr "Schermo"
+msgstr "Scolora"
 
 msgid "Select"
 msgstr "Seleziona"
@@ -2934,7 +2934,7 @@ msgid "Triangle"
 msgstr "Triangolo"
 
 msgid "Trim"
-msgstr "Taglia"
+msgstr "Rifila"
 
 msgid "Turn images into paths"
 msgstr "Trasforma immagini in tracciati"
@@ -3073,7 +3073,7 @@ msgid "Warp…"
 msgstr "Altera…"
 
 msgid "Wave"
-msgstr "Wave"
+msgstr "Onda"
 
 msgid "Weight"
 msgstr "Spessore"

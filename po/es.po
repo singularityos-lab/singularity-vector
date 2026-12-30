@@ -277,13 +277,13 @@ msgid "Axis Distance"
 msgstr "Distancia al eje"
 
 msgid "Bar"
-msgstr "Bar"
+msgstr "Barra"
 
 msgid "Baseline Shift"
 msgstr "Desplazamiento de línea base"
 
 msgid "Basic"
-msgstr "Básica"
+msgstr "Básicos"
 
 msgid "Bend"
 msgstr "Curva"
@@ -511,7 +511,7 @@ msgid "Click to fill, middle click to stroke, right click to edit."
 msgstr "Clic para rellenar, clic central para el trazo, clic derecho para editar."
 
 msgid "Clip"
-msgstr "Clip"
+msgstr "Recortar"
 
 msgid "Clip Group"
 msgstr "Grupo de recorte"
@@ -568,7 +568,7 @@ msgid "Combine shapes"
 msgstr "Combinar formas"
 
 msgid "Command"
-msgstr "Orden"
+msgstr "Comando"
 
 msgid "Complementary"
 msgstr "Complementarios"
@@ -957,7 +957,7 @@ msgstr "Exportar para pantallas…"
 
 #, c-format
 msgid "Exported %s"
-msgstr "Exportada %s"
+msgstr "%s exportado"
 
 #, c-format
 msgid "Exporter, .%s"
@@ -1033,7 +1033,7 @@ msgid "Fit to Artwork Bounds"
 msgstr "Ajustar a los límites de la ilustración"
 
 msgid "Flag"
-msgstr "Marcar"
+msgstr "Bandera"
 
 msgid "Flip"
 msgstr "Voltear"
@@ -1285,7 +1285,7 @@ msgid "Inset Spacing"
 msgstr "Margen interior"
 
 msgid "Inside"
-msgstr "Dentro de"
+msgstr "Interior"
 
 msgid "Inspector"
 msgstr "Inspector"
@@ -1327,7 +1327,7 @@ msgid "Italic"
 msgstr "Cursiva"
 
 msgid "Join"
-msgstr "Unirse"
+msgstr "Unir"
 
 msgid "Joins"
 msgstr "Uniones"
@@ -1544,7 +1544,7 @@ msgid "Masks and Compounds"
 msgstr "Máscaras y trazados compuestos"
 
 msgid "Medium"
-msgstr "Medio"
+msgstr "Mediana"
 
 msgid "Merge"
 msgstr "Combinar"
@@ -1818,7 +1818,7 @@ msgid "Outer Glow…"
 msgstr "Resplandor exterior…"
 
 msgid "Outline"
-msgstr "Esquema"
+msgstr "Contorno"
 
 msgid "Outline Mode"
 msgstr "Modo de contorno"
@@ -1885,7 +1885,7 @@ msgid "Pastels"
 msgstr "Pasteles"
 
 msgid "Path"
-msgstr "Ruta"
+msgstr "Trazado"
 
 msgid "Path Fitting"
 msgstr "Ajuste del trazado"
@@ -1897,7 +1897,7 @@ msgid "Pathfinders"
 msgstr "Buscatrazos"
 
 msgid "Pattern"
-msgstr "Patrón"
+msgstr "Motivo"
 
 #, c-format
 msgid "Pattern %d"
@@ -1920,7 +1920,7 @@ msgid "Patterns"
 msgstr "Motivos"
 
 msgid "Pen"
-msgstr "Lápiz"
+msgstr "Pluma"
 
 msgid "Pencil"
 msgstr "Lápiz"
@@ -2123,7 +2123,7 @@ msgid "Regular"
 msgstr "Normal"
 
 msgid "Release"
-msgstr "Liberación"
+msgstr "Soltar"
 
 msgid "Release Blend"
 msgstr "Soltar fusión"
@@ -2397,7 +2397,7 @@ msgid "Scissors"
 msgstr "Tijeras"
 
 msgid "Screen"
-msgstr "Pantalla"
+msgstr "Trama"
 
 msgid "Select"
 msgstr "Seleccionar"
@@ -3073,7 +3073,7 @@ msgid "Warp…"
 msgstr "Deformar…"
 
 msgid "Wave"
-msgstr "Wave"
+msgstr "Onda"
 
 msgid "Weight"
 msgstr "Grosor"
