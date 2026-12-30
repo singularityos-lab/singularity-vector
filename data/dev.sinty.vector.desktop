@@ -1,6 +1,9 @@
 [Desktop Entry]
 Name=Vector
+Name[it]=Vettore
 Comment=Create illustrations, icons, and scalable graphics
+Comment[es]=Crea ilustraciones, iconos y gráficos escalables
+Comment[it]=Crea illustrazioni, icone e grafica scalabile
 Exec=singularity-vector %U
 Icon=dev.sinty.vector
 Terminal=false
@@ -9,3 +12,5 @@ Categories=Graphics;VectorGraphics;
 X-Sinty-FormFactors=desktop;tablet;phone
 MimeType=image/svg+xml;image/svg+xml-compressed;application/illustrator;image/x-eps;application/postscript;image/vnd.dxf;
 Keywords=svg;illustration;icon;vector;path;
+Keywords[es]=svg;ilustración;icono;vectorial;trazado;vector;
+Keywords[it]=svg;illustrazione;icona;vettoriale;tracciato;vector;

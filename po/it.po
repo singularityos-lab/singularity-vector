@@ -1,0 +1,3172 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: singularity-vector\n"
+"Language: it\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#, c-format
+msgid "%d effect"
+msgid_plural "%d effects"
+msgstr[0] "%d effetto"
+msgstr[1] "%d effetti"
+
+#, c-format
+msgid "%d file exported"
+msgid_plural "%d files exported"
+msgstr[0] "%d file esportato"
+msgstr[1] "%d file esportati"
+
+#, c-format
+msgid "%d fill or stroke"
+msgid_plural "%d fills and strokes"
+msgstr[0] "%d riempimento o traccia"
+msgstr[1] "%d riempimenti e tracce"
+
+#, c-format
+msgid "%d instance"
+msgid_plural "%d instances"
+msgstr[0] "%d istanza"
+msgstr[1] "%d istanze"
+
+#, c-format
+msgid "%d object"
+msgid_plural "%d objects"
+msgstr[0] "%d oggetto"
+msgstr[1] "%d oggetti"
+
+#, c-format
+msgid "%d point removed"
+msgid_plural "%d points removed"
+msgstr[0] "%d punto rimosso"
+msgstr[1] "%d punti rimossi"
+
+#, c-format
+msgid "%d swatch imported"
+msgid_plural "%d swatches imported"
+msgstr[0] "%d campione importato"
+msgstr[1] "%d campioni importati"
+
+#, c-format
+msgid "%d x %d patches"
+msgstr "%d x %d riquadri"
+
+#, c-format
+msgid "%s Copy"
+msgstr "%s copia"
+
+msgid "(global)"
+msgstr "(globale)"
+
+msgid "(spot)"
+msgstr "(tinta piatta)"
+
+msgid "0 horizontal, 1 vertical"
+msgstr "0 orizzontale, 1 verticale"
+
+msgid "3D"
+msgstr "3D"
+
+msgid "3D Extrude"
+msgstr "Estrusione 3D"
+
+msgid "3D Options"
+msgstr "Opzioni 3D"
+
+msgid "3D Revolve"
+msgstr "Rivoluzione 3D"
+
+#, c-format
+msgid "A linked image is missing: %s"
+msgstr "Manca un'immagine collegata: %s"
+
+#, c-format
+msgid "Action %d"
+msgstr "Azione %d"
+
+msgid "Actions"
+msgstr "Azioni"
+
+msgid "Actions…"
+msgstr "Azioni…"
+
+msgid "Actual Size"
+msgstr "Dimensioni reali"
+
+msgid "Add"
+msgstr "Aggiungi"
+
+msgid "Add Anchor Point"
+msgstr "Aggiungi punto di ancoraggio"
+
+msgid "Add Anchor Points"
+msgstr "Aggiungi punti di ancoraggio"
+
+msgid "Add Effect"
+msgstr "Aggiungi effetto"
+
+msgid "Add Mesh Line"
+msgstr "Aggiungi linea di trama"
+
+msgid "Add Object"
+msgstr "Aggiungi oggetto"
+
+msgid "Add Point"
+msgstr "Aggiungi punto"
+
+msgid "Add Swatch Library"
+msgstr "Aggiungi libreria di campioni"
+
+msgid "Add Used Colors"
+msgstr "Aggiungi colori usati"
+
+msgid "Add a picture"
+msgstr "Aggiungi un'immagine"
+
+msgid "Add color points, then drag them on the canvas with the Gradient tool."
+msgstr "Aggiungi punti di colore, poi trascinali sull'area di disegno con lo strumento Sfumatura."
+
+msgid "Align"
+msgstr "Allinea"
+
+msgid "Align Bottom"
+msgstr "Allinea in basso"
+
+msgid "Align Horizontal Centers"
+msgstr "Allinea centri orizzontali"
+
+msgid "Align Left"
+msgstr "Allinea a sinistra"
+
+msgid "Align Right"
+msgstr "Allinea a destra"
+
+msgid "Align Stroke"
+msgstr "Allinea traccia"
+
+msgid "Align To"
+msgstr "Allinea a"
+
+msgid "Align Top"
+msgstr "Allinea in alto"
+
+msgid "Align Vertical Centers"
+msgstr "Allinea centri verticali"
+
+msgid "Align to Path"
+msgstr "Allinea al tracciato"
+
+msgid "Alignment"
+msgstr "Allineamento"
+
+msgid "All"
+msgstr "Tutti"
+
+msgid "All Artboards"
+msgstr "Tutte le tavole"
+
+msgid "All Artwork"
+msgstr "Tutta la grafica"
+
+msgid "All Caps"
+msgstr "Tutte maiuscole"
+
+msgid "An artboard has invalid dimensions."
+msgstr "Una tavola ha dimensioni non valide."
+
+msgid "Analogous"
+msgstr "Analoghi"
+
+msgid "Anchor points and fill rule"
+msgstr "Punti di ancoraggio e regola di riempimento"
+
+msgid "Anchors"
+msgstr "Ancoraggi"
+
+msgid "Angle"
+msgstr "Angolo"
+
+msgid "Anti-aliasing"
+msgstr "Antialiasing"
+
+msgid "Appearance"
+msgstr "Aspetto"
+
+msgid "Apply"
+msgstr "Applica"
+
+msgid "Apply Brush"
+msgstr "Applica pennello"
+
+msgid "Apply Graphic Style"
+msgstr "Applica stile di grafica"
+
+msgid "Apply to Fill"
+msgstr "Applica al riempimento"
+
+msgid "Apply to Selection"
+msgstr "Applica alla selezione"
+
+msgid "Arc"
+msgstr "Arco"
+
+msgid "Arc Lower"
+msgstr "Arco inferiore"
+
+msgid "Arc Upper"
+msgstr "Arco superiore"
+
+msgid "Arch"
+msgstr "Arcata"
+
+msgid "Area"
+msgstr "Area"
+
+msgid "Area Text"
+msgstr "Testo in area"
+
+msgid "Area Type"
+msgstr "Testo in area"
+
+msgid "Area Type Options"
+msgstr "Opzioni testo in area"
+
+msgid "Arrange"
+msgstr "Disponi"
+
+msgid "Art"
+msgstr "Artistico"
+
+msgid "Art Brush"
+msgstr "Pennello artistico"
+
+msgid "Artboard"
+msgstr "Tavola"
+
+#, c-format
+msgid "Artboard %d"
+msgstr "Tavola %d"
+
+msgid "Artboard 1"
+msgstr "Tavola 1"
+
+msgid "Artboard Background"
+msgstr "Sfondo della tavola"
+
+msgid "Artboard Options"
+msgstr "Opzioni tavola"
+
+msgid "Artboard Preset"
+msgstr "Formato della tavola"
+
+msgid "Artboards"
+msgstr "Tavole"
+
+msgid "Aspect Ratio (%)"
+msgstr "Proporzioni (%)"
+
+msgid "Average"
+msgstr "Media"
+
+msgid "Axis Angle"
+msgstr "Angolo dell'asse"
+
+msgid "Axis Distance"
+msgstr "Distanza dall'asse"
+
+msgid "Bar"
+msgstr "Bar"
+
+msgid "Baseline Shift"
+msgstr "Spostamento linea di base"
+
+msgid "Basic"
+msgstr "Base"
+
+msgid "Bend"
+msgstr "Piega"
+
+msgid "Bevel"
+msgstr "Smusso"
+
+msgid "Black"
+msgstr "Nero"
+
+msgid "Black (%)"
+msgstr "Nero (%)"
+
+msgid "Black and White"
+msgstr "Bianco e nero"
+
+msgid "Bleed"
+msgstr "Abbondanza"
+
+msgid "Blend"
+msgstr "Fusione"
+
+msgid "Blend Options"
+msgstr "Opzioni fusione"
+
+msgid "Blending"
+msgstr "Fusione"
+
+msgid "Blending Mode"
+msgstr "Metodo di fusione"
+
+msgid "Blends between objects"
+msgstr "Fusioni tra oggetti"
+
+msgid "Blob Brush"
+msgstr "Pennello a macchia"
+
+msgid "Blue"
+msgstr "Blu"
+
+msgid "Blur"
+msgstr "Sfocatura"
+
+msgid "Bold"
+msgstr "Grassetto"
+
+msgid "Bottom"
+msgstr "In basso"
+
+msgid "Bottom Center"
+msgstr "In basso al centro"
+
+msgid "Bottom Left"
+msgstr "In basso a sinistra"
+
+msgid "Bottom Left X"
+msgstr "In basso a sinistra X"
+
+msgid "Bottom Left Y"
+msgstr "In basso a sinistra Y"
+
+msgid "Bottom Right"
+msgstr "In basso a destra"
+
+msgid "Bottom Right X"
+msgstr "In basso a destra X"
+
+msgid "Bottom Right Y"
+msgstr "In basso a destra Y"
+
+msgid "Break Link"
+msgstr "Interrompi collegamento"
+
+msgid "Break Symbol Link"
+msgstr "Interrompi collegamento al simbolo"
+
+msgid "Brick Offset"
+msgstr "Sfalsamento mattoni"
+
+msgid "Brick by Column"
+msgstr "Mattoni per colonna"
+
+msgid "Brick by Row"
+msgstr "Mattoni per riga"
+
+msgid "Brightness"
+msgstr "Luminosità"
+
+msgid "Brights"
+msgstr "Brillanti"
+
+msgid "Bring Forward"
+msgstr "Porta avanti"
+
+msgid "Bring to Front"
+msgstr "Porta in primo piano"
+
+msgid "Brown"
+msgstr "Marrone"
+
+msgid "Brush"
+msgstr "Pennello"
+
+#, c-format
+msgid "Brush %d"
+msgstr "Pennello %d"
+
+msgid "Brush Options"
+msgstr "Opzioni pennello"
+
+msgid "Brush Options…"
+msgstr "Opzioni pennello…"
+
+msgid "Brushes"
+msgstr "Pennelli"
+
+msgid "Built-in conversion"
+msgstr "Conversione integrata"
+
+msgid "Bulge"
+msgstr "Rigonfiamento"
+
+msgid "Butt"
+msgstr "Piatta"
+
+msgid "CMYK"
+msgstr "CMYK"
+
+msgid "CMYK (TIFF only)"
+msgstr "CMYK (solo TIFF)"
+
+#, c-format
+msgid "CMYK conversion uses %s."
+msgstr "La conversione in CMYK usa %s."
+
+msgid "Calligraphic"
+msgstr "Calligrafico"
+
+msgid "Calligraphic 8 pt"
+msgstr "Calligrafico 8 pt"
+
+msgid "Calligraphic Brush"
+msgstr "Pennello calligrafico"
+
+msgid "Can't Export"
+msgstr "Impossibile esportare"
+
+msgid "Can't Import"
+msgstr "Impossibile importare"
+
+msgid "Can't Open Illustration"
+msgstr "Impossibile aprire l'illustrazione"
+
+msgid "Can't Place Image"
+msgstr "Impossibile inserire l'immagine"
+
+msgid "Can't Relink"
+msgstr "Impossibile ricollegare"
+
+msgid "Can't Save Illustration"
+msgstr "Impossibile salvare l'illustrazione"
+
+msgid "Can't Vectorize"
+msgstr "Impossibile vettorializzare"
+
+msgid "Can't write the CMYK TIFF file."
+msgstr "Impossibile scrivere il file TIFF CMYK."
+
+msgid "Can't write the PDF."
+msgstr "Impossibile scrivere il PDF."
+
+#, c-format
+msgid "Can't write the image: %s"
+msgstr "Impossibile scrivere l'immagine: %s"
+
+msgid "Cancel"
+msgstr "Annulla"
+
+msgid "Cap"
+msgstr "Estremità"
+
+msgid "Capitals"
+msgstr "Maiuscole"
+
+msgid "Center"
+msgstr "Centro"
+
+msgid "Centimeters"
+msgstr "Centimetri"
+
+msgid "Chain Pattern"
+msgstr "Motivo a catena"
+
+msgid "Chamfer"
+msgstr "Smussato"
+
+msgid "Character"
+msgstr "Carattere"
+
+msgid "Choose"
+msgstr "Scegli"
+
+msgid "Choose Export Folder"
+msgstr "Scegli la cartella di esportazione"
+
+msgid "Choose Record Action, apply commands from the menus, then Stop Recording."
+msgstr "Scegli Registra azione, usa i comandi dei menu, poi Interrompi registrazione."
+
+msgid "Choose a local file."
+msgstr "Scegli un file locale."
+
+msgid "Circle"
+msgstr "Cerchio"
+
+msgid "Clear Appearance"
+msgstr "Cancella aspetto"
+
+msgid "Clear Guides"
+msgstr "Rimuovi guide"
+
+msgid "Click inside with the Mesh tool to add lines; click a point to color it."
+msgstr "Fai clic all'interno con lo strumento Trama per aggiungere linee; fai clic su un punto per colorarlo."
+
+msgid "Click to fill, middle click to stroke, right click to edit."
+msgstr "Clic per riempire, clic centrale per la traccia, clic destro per modificare."
+
+msgid "Clip"
+msgstr "Clip"
+
+msgid "Clip Group"
+msgstr "Gruppo di ritaglio"
+
+msgid "Clipping Mask"
+msgstr "Maschera di ritaglio"
+
+msgid "Clipping masks, opacity masks and compound paths"
+msgstr "Maschere di ritaglio, maschere di opacità e tracciati composti"
+
+msgid "Close"
+msgstr "Chiudi"
+
+msgid "Close Illustration (Ctrl+W)"
+msgstr "Chiudi illustrazione (Ctrl+W)"
+
+msgid "Close Path"
+msgstr "Chiudi tracciato"
+
+msgid "Color"
+msgstr "Colore"
+
+msgid "Color Burn"
+msgstr "Colore bruciato"
+
+msgid "Color Dodge"
+msgstr "Colore schiarito"
+
+msgid "Color Mode"
+msgstr "Metodo colore"
+
+msgid "Color Points"
+msgstr "Punti di colore"
+
+msgid "Color Stop"
+msgstr "Interruzione di colore"
+
+msgid "Colorization"
+msgstr "Colorazione"
+
+msgid "Colors"
+msgstr "Colori"
+
+msgid "Column"
+msgstr "Colonne"
+
+msgid "Columns"
+msgstr "Colonne"
+
+msgid "Combine"
+msgstr "Combina"
+
+msgid "Combine shapes"
+msgstr "Combina forme"
+
+msgid "Command"
+msgstr "Comando"
+
+msgid "Complementary"
+msgstr "Complementari"
+
+msgid "Compound Path"
+msgstr "Tracciato composto"
+
+msgid "Compressed SVG"
+msgstr "SVG compresso"
+
+msgid "Constrain Proportions"
+msgstr "Mantieni proporzioni"
+
+msgid "Content"
+msgstr "Contenuto"
+
+msgid "Continue Path"
+msgstr "Continua tracciato"
+
+msgid "Convert"
+msgstr "Converti"
+
+msgid "Convert Anchor Point"
+msgstr "Converti punto di ancoraggio"
+
+msgid "Convert Anchor Points"
+msgstr "Converti punti di ancoraggio"
+
+msgid "Copies"
+msgstr "Copie"
+
+msgid "Copy"
+msgstr "Copia"
+
+msgid "Corner"
+msgstr "Angolo"
+
+msgid "Corner Angle Threshold"
+msgstr "Soglia dell'angolo"
+
+msgid "Corner Radius"
+msgstr "Raggio degli angoli"
+
+msgid "Corner Type"
+msgstr "Tipo di angolo"
+
+msgid "Corners"
+msgstr "Angoli"
+
+msgid "Corners Sharper Than"
+msgstr "Angoli più acuti di"
+
+msgid "Couldn't read the file."
+msgstr "Impossibile leggere il file."
+
+msgid "Create"
+msgstr "Crea"
+
+msgid "Create Gradient Mesh"
+msgstr "Crea sfumatura a trama"
+
+msgid "Create Gradient Mesh…"
+msgstr "Crea sfumatura a trama…"
+
+msgid "Create Outlines"
+msgstr "Crea contorni"
+
+msgid "Crop"
+msgstr "Ritaglia"
+
+msgid "Crop Marks"
+msgstr "Crocini di taglio"
+
+msgid "Current"
+msgstr "Attuale"
+
+msgid "Current Artboard"
+msgstr "Tavola attuale"
+
+msgid "Current Points"
+msgstr "Punti attuali"
+
+msgid "Current to New"
+msgstr "Dall'attuale al nuovo"
+
+msgid "Curvature"
+msgstr "Curvatura"
+
+msgid "Custom"
+msgstr "Personalizzato"
+
+msgid "Cut"
+msgstr "Taglia"
+
+msgid "Cyan (%)"
+msgstr "Ciano (%)"
+
+msgid "DXF…"
+msgstr "DXF…"
+
+msgid "Darken"
+msgstr "Scurisci"
+
+msgid "Dashes"
+msgstr "Tratteggio"
+
+msgid "Data"
+msgstr "Dati"
+
+msgid "Decimal Places"
+msgstr "Decimali"
+
+msgid "Default Fill and Stroke"
+msgstr "Riempimento e traccia predefiniti"
+
+msgid "Delete"
+msgstr "Elimina"
+
+msgid "Delete Anchor Point"
+msgstr "Elimina punto di ancoraggio"
+
+msgid "Delete Artboard"
+msgstr "Elimina tavola"
+
+msgid "Delete Graphic Style"
+msgstr "Elimina stile di grafica"
+
+msgid "Delete Layer"
+msgstr "Elimina livello"
+
+msgid "Delete Points"
+msgstr "Elimina punti"
+
+msgid "Delete Region"
+msgstr "Elimina regione"
+
+msgid "Delete Swatch"
+msgstr "Elimina campione"
+
+msgid "Delete Symbol"
+msgstr "Elimina simbolo"
+
+msgid "Depth"
+msgstr "Profondità"
+
+msgid "Deselect"
+msgstr "Deseleziona"
+
+msgid "Detail per 100 px"
+msgstr "Dettagli ogni 100 px"
+
+msgid "Diamond"
+msgstr "Rombo"
+
+msgid "Difference"
+msgstr "Differenza"
+
+msgid "Direct Selection"
+msgstr "Selezione diretta"
+
+msgid "Discard"
+msgstr "Scarta"
+
+msgid "Discretionary Ligatures"
+msgstr "Legature discrezionali"
+
+msgid "Distance"
+msgstr "Distanza"
+
+msgid "Distort with an envelope"
+msgstr "Distorci con un involucro"
+
+msgid "Distribute"
+msgstr "Distribuisci"
+
+msgid "Distribute Centers"
+msgstr "Distribuisci centri"
+
+msgid "Distribute Horizontally"
+msgstr "Distribuisci in orizzontale"
+
+msgid "Distribute Spacing"
+msgstr "Distribuisci spaziatura"
+
+msgid "Distribute Vertically"
+msgstr "Distribuisci in verticale"
+
+msgid "Divide"
+msgstr "Dividi"
+
+msgid "Document"
+msgstr "Documento"
+
+msgid "Document Color Mode"
+msgstr "Metodo colore del documento"
+
+msgid "Document Colors"
+msgstr "Colori del documento"
+
+msgid "Document Setup"
+msgstr "Imposta documento"
+
+msgid "Done"
+msgstr "Fatto"
+
+msgid "Dots Scatter"
+msgstr "Punti sparsi"
+
+msgid "Double Outline"
+msgstr "Doppio contorno"
+
+msgid "Drag on the canvas with the Gradient tool to set direction and length."
+msgstr "Trascina sull'area di disegno con lo strumento Sfumatura per impostare direzione e lunghezza."
+
+msgid "Drag the envelope points with the Direct Selection tool."
+msgstr "Trascina i punti dell'involucro con lo strumento Selezione diretta."
+
+msgid "Drop Shadow"
+msgstr "Ombra esterna"
+
+msgid "Drop Shadow…"
+msgstr "Ombra esterna…"
+
+msgid "Duplicate"
+msgstr "Duplica"
+
+msgid "Duplicate Artboard"
+msgstr "Duplica tavola"
+
+msgid "Duplicate Layer"
+msgstr "Duplica livello"
+
+msgid "Dynamic Symbol"
+msgstr "Simbolo dinamico"
+
+msgid "Dynamic symbol: colors can be changed per instance"
+msgstr "Simbolo dinamico: i colori si possono cambiare per ogni istanza"
+
+msgid "EPS…"
+msgstr "EPS…"
+
+msgid "Earth Tones"
+msgstr "Toni della terra"
+
+msgid "Edges"
+msgstr "Bordi"
+
+msgid "Edit"
+msgstr "Modifica"
+
+msgid "Edit Envelope"
+msgstr "Modifica involucro"
+
+msgid "Edit Freeform Gradient"
+msgstr "Modifica sfumatura a forma libera"
+
+msgid "Edit Gradient"
+msgstr "Modifica sfumatura"
+
+msgid "Edit Mesh"
+msgstr "Modifica trama"
+
+msgid "Edit Object"
+msgstr "Modifica oggetto"
+
+msgid "Edit Pattern"
+msgstr "Modifica motivo"
+
+msgid "Edit Text"
+msgstr "Modifica testo"
+
+msgid "Edit Tile on Canvas"
+msgstr "Modifica tassello sull'area di disegno"
+
+msgid "Edit the tile, then open Pattern Options again and choose Save Tile."
+msgstr "Modifica il tassello, poi riapri Opzioni motivo e scegli Salva tassello."
+
+msgid "Editing a global swatch updates every object that uses it"
+msgstr "Modificare un campione globale aggiorna tutti gli oggetti che lo usano"
+
+msgid "Edit…"
+msgstr "Modifica…"
+
+msgid "Effect"
+msgstr "Effetto"
+
+msgid "Effects"
+msgstr "Effetti"
+
+msgid "Effects change how the object looks without editing its paths."
+msgstr "Gli effetti cambiano l'aspetto dell'oggetto senza modificarne i tracciati."
+
+msgid "Effects on This Fill"
+msgstr "Effetti su questo riempimento"
+
+msgid "Effects on This Stroke"
+msgstr "Effetti su questa traccia"
+
+msgid "Ellipse"
+msgstr "Ellisse"
+
+msgid "Embed"
+msgstr "Incorpora"
+
+msgid "Embed Image"
+msgstr "Incorpora immagine"
+
+msgid "Embedded"
+msgstr "Incorporata"
+
+msgid "End Arrowhead"
+msgstr "Punta di freccia finale"
+
+msgid "Envelope"
+msgstr "Involucro"
+
+msgid "Envelope with Mesh…"
+msgstr "Involucro con trama…"
+
+msgid "Envelope with Top Object"
+msgstr "Involucro con oggetto superiore"
+
+msgid "Envelope with Warp…"
+msgstr "Involucro con alterazione…"
+
+msgid "Erase"
+msgstr "Cancella"
+
+msgid "Eraser"
+msgstr "Gomma"
+
+msgid "Even-Odd Fill Rule"
+msgstr "Regola di riempimento pari-dispari"
+
+msgid "Every unlocked object"
+msgstr "Tutti gli oggetti sbloccati"
+
+msgid "Exclude"
+msgstr "Escludi"
+
+msgid "Exclusion"
+msgstr "Esclusione"
+
+msgid "Expand"
+msgstr "Espandi"
+
+msgid "Expand Appearance"
+msgstr "Espandi aspetto"
+
+msgid "Expand Shape"
+msgstr "Espandi forma"
+
+msgid "Expand to edit its points."
+msgstr "Espandila per modificarne i punti."
+
+msgid "Export"
+msgstr "Esporta"
+
+#, c-format
+msgid "Export %s"
+msgstr "Esporta %s"
+
+msgid "Export Image"
+msgstr "Esporta immagine"
+
+msgid "Export Image…"
+msgstr "Esporta immagine…"
+
+msgid "Export PDF"
+msgstr "Esporta PDF"
+
+msgid "Export Palette"
+msgstr "Esporta tavolozza"
+
+msgid "Export Palette…"
+msgstr "Esporta tavolozza…"
+
+msgid "Export SVG"
+msgstr "Esporta SVG"
+
+msgid "Export for Screens"
+msgstr "Esporta per schermi"
+
+msgid "Export for Screens…"
+msgstr "Esporta per schermi…"
+
+#, c-format
+msgid "Exported %s"
+msgstr "Esportata %s"
+
+#, c-format
+msgid "Exporter, .%s"
+msgstr "Esportatore, .%s"
+
+msgid "Extra Bold"
+msgstr "Extra grassetto"
+
+msgid "Extra Light"
+msgstr "Extra leggero"
+
+msgid "Extrude or revolve in 3D"
+msgstr "Estrudi o ruota in 3D"
+
+msgid "Eyedropper"
+msgstr "Contagocce"
+
+msgid "Feather"
+msgstr "Sfumatura"
+
+msgid "Feather…"
+msgstr "Sfuma…"
+
+msgid "File"
+msgstr "File"
+
+msgid "File Name Prefix"
+msgstr "Prefisso dei nomi di file"
+
+msgid "Fill"
+msgstr "Riempimento"
+
+msgid "Fill Color"
+msgstr "Colore riempimento"
+
+msgid "Fill Rule"
+msgstr "Regola di riempimento"
+
+msgid "Fill and Stroke. Click the arrow to swap them."
+msgstr "Riempimento e traccia. Fai clic sulla freccia per scambiarli."
+
+msgid "Fill and stroke colors"
+msgstr "Colori di riempimento e traccia"
+
+msgid "Fills and Strokes"
+msgstr "Riempimenti e tracce"
+
+msgid "First Line Indent"
+msgstr "Rientro prima riga"
+
+msgid "First row: series names after a tab. Next rows: a label, then one value per series. Tabs, commas or semicolons separate cells."
+msgstr "Prima riga: nomi delle serie dopo una tabulazione. Righe seguenti: un'etichetta, poi un valore per serie. Le celle si separano con tabulazioni, virgole o punti e virgola."
+
+msgid "Fish"
+msgstr "Pesce"
+
+msgid "Fisheye"
+msgstr "Occhio di pesce"
+
+msgid "Fit"
+msgstr "Adatta"
+
+msgid "Fit All"
+msgstr "Adatta tutto"
+
+msgid "Fit Artboard"
+msgstr "Adatta tavola"
+
+msgid "Fit to Artwork"
+msgstr "Adatta alla grafica"
+
+msgid "Fit to Artwork Bounds"
+msgstr "Adatta ai limiti della grafica"
+
+msgid "Flag"
+msgstr "Contrassegna"
+
+msgid "Flip"
+msgstr "Capovolgi"
+
+msgid "Flip Horizontal"
+msgstr "Capovolgi in orizzontale"
+
+msgid "Flip Type"
+msgstr "Capovolgi testo"
+
+msgid "Flip Vertical"
+msgstr "Capovolgi in verticale"
+
+msgid "Font"
+msgstr "Font"
+
+msgid "Format"
+msgstr "Formato"
+
+msgid "Formats"
+msgstr "Formati"
+
+msgid "Fractions"
+msgstr "Frazioni"
+
+msgid "Free Distort"
+msgstr "Distorsione libera"
+
+msgid "Free Distort Envelope"
+msgstr "Involucro a distorsione libera"
+
+msgid "Free Distort…"
+msgstr "Distorsione libera…"
+
+msgid "Freeform Gradient"
+msgstr "Sfumatura a forma libera"
+
+msgid "Full Screen"
+msgstr "Schermo intero"
+
+msgid "Fullscreen"
+msgstr "Schermo intero"
+
+msgid "GNU General Public License, version 3 only"
+msgstr "GNU General Public License, solo versione 3"
+
+msgid "Gaussian Blur"
+msgstr "Sfocatura gaussiana"
+
+msgid "Gaussian Blur…"
+msgstr "Sfocatura gaussiana…"
+
+msgid "Global"
+msgstr "Globale"
+
+msgid "Go Back"
+msgstr "Torna indietro"
+
+msgid "Gradient"
+msgstr "Sfumatura"
+
+msgid "Gradient Mesh"
+msgstr "Sfumatura a trama"
+
+msgid "Gradient Mesh…"
+msgstr "Sfumatura a trama…"
+
+msgid "Gradients"
+msgstr "Sfumature"
+
+msgid "Graph"
+msgstr "Grafico"
+
+msgid "Graph Data"
+msgstr "Dati del grafico"
+
+msgid "Graph Legend"
+msgstr "Legenda del grafico"
+
+msgid "Graph Type"
+msgstr "Tipo di grafico"
+
+msgid "Graphic Style"
+msgstr "Stile di grafica"
+
+msgid "Graphic Styles"
+msgstr "Stili di grafica"
+
+msgid "Graphite"
+msgstr "Grafite"
+
+msgid "Graph…"
+msgstr "Grafico…"
+
+msgid "Grays"
+msgstr "Grigi"
+
+msgid "Grayscale"
+msgstr "Scala di grigi"
+
+msgid "Green"
+msgstr "Verde"
+
+msgid "Grid"
+msgstr "Griglia"
+
+msgid "Grid Repeat"
+msgstr "Ripetizione a griglia"
+
+msgid "Gridline Every"
+msgstr "Linea della griglia ogni"
+
+msgid "Group"
+msgstr "Gruppo"
+
+msgid "Guides"
+msgstr "Guide"
+
+msgid "Guides and perspective presets"
+msgstr "Guide e prospettive predefinite"
+
+msgid "Gutter"
+msgstr "Spazio tra colonne"
+
+msgid "Hand"
+msgstr "Mano"
+
+msgid "Hard Light"
+msgstr "Luce intensa"
+
+msgid "Harmony"
+msgstr "Armonia"
+
+msgid "Height"
+msgstr "Altezza"
+
+msgid "Hex by Column"
+msgstr "Esagoni per colonna"
+
+msgid "Hex by Row"
+msgstr "Esagoni per riga"
+
+msgid "Hide"
+msgstr "Nascondi"
+
+msgid "Hide Contents"
+msgstr "Nascondi contenuto"
+
+msgid "Hide Selection"
+msgstr "Nascondi selezione"
+
+msgid "Hide the artwork outside the mask"
+msgstr "Nascondi la grafica fuori dalla maschera"
+
+msgid "History"
+msgstr "Cronologia"
+
+msgid "Horizontal"
+msgstr "Orizzontale"
+
+msgid "Horizontal Center"
+msgstr "Centro orizzontale"
+
+msgid "Horizontal Distortion"
+msgstr "Distorsione orizzontale"
+
+msgid "Horizontal Scale"
+msgstr "Scala orizzontale"
+
+msgid "Horizontal Spacing"
+msgstr "Spaziatura orizzontale"
+
+msgid "Hue"
+msgstr "Tonalità"
+
+msgid "Hue Shift"
+msgstr "Spostamento tonalità"
+
+msgid "Hyphenate"
+msgstr "Sillabazione"
+
+msgid "Icon 16"
+msgstr "Icona 16"
+
+msgid "Icon 256"
+msgstr "Icona 256"
+
+msgid "Icon 32"
+msgstr "Icona 32"
+
+msgid "Ignore Areas Smaller Than"
+msgstr "Ignora aree più piccole di"
+
+msgid "Ignore White"
+msgstr "Ignora il bianco"
+
+msgid "Illustrations, logos, icons and print graphics with precise paths"
+msgstr "Illustrazioni, loghi, icone e grafica per la stampa con tracciati precisi"
+
+msgid "Image"
+msgstr "Immagine"
+
+msgid "Image Options"
+msgstr "Opzioni immagine"
+
+msgid "Image Trace"
+msgstr "Ricalco immagine"
+
+msgid "Image Trace…"
+msgstr "Ricalco immagine…"
+
+msgid "Image Tracing"
+msgstr "Ricalco immagine"
+
+msgid "Images"
+msgstr "Immagini"
+
+msgid "Import Palette"
+msgstr "Importa tavolozza"
+
+msgid "Import Palette…"
+msgstr "Importa tavolozza…"
+
+msgid "Inches"
+msgstr "Pollici"
+
+msgid "Indigo"
+msgstr "Indaco"
+
+msgid "Inflate"
+msgstr "Gonfia"
+
+msgid "Inline CSS"
+msgstr "CSS in linea"
+
+msgid "Inner Glow"
+msgstr "Bagliore interno"
+
+msgid "Inner Glow…"
+msgstr "Bagliore interno…"
+
+msgid "Inner Radius"
+msgstr "Raggio interno"
+
+msgid "Insert"
+msgstr "Inserisci"
+
+msgid "Inset Spacing"
+msgstr "Margine interno"
+
+msgid "Inside"
+msgstr "Dentro"
+
+msgid "Inspector"
+msgstr "Ispettore"
+
+msgid "Inspector (F4)"
+msgstr "Ispettore (F4)"
+
+msgid "Installed Plugins"
+msgstr "Plugin installati"
+
+msgid "Instances"
+msgstr "Istanze"
+
+msgid "Instances become ordinary artwork."
+msgstr "Le istanze diventano grafica normale."
+
+msgid "Instances can override colors"
+msgstr "Le istanze possono cambiare i colori"
+
+msgid "Internal CSS Classes"
+msgstr "Classi CSS interne"
+
+msgid "Intersect"
+msgstr "Interseca"
+
+msgid "Inverse"
+msgstr "Inverti"
+
+msgid "Invert Mask"
+msgstr "Inverti maschera"
+
+msgid "Inverted Round"
+msgstr "Tondo inverso"
+
+msgid "Isolate Blending"
+msgstr "Isola fusione"
+
+msgid "Italic"
+msgstr "Corsivo"
+
+msgid "Join"
+msgstr "Partecipa"
+
+msgid "Joins"
+msgstr "Giunzioni"
+
+msgid "Joins 0 Miter, 1 Round, 2 Bevel"
+msgstr "Giunzioni: 0 vivo, 1 tondo, 2 smusso"
+
+msgid "Justify"
+msgstr "Giustifica"
+
+msgid "Keep Current"
+msgstr "Mantieni attuale"
+
+msgid "Keep Vector Editing Data"
+msgstr "Conserva i dati di modifica di Vector"
+
+msgid "Key Object"
+msgstr "Oggetto chiave"
+
+msgid "Knife"
+msgstr "Taglierino"
+
+msgid "Knockout Group"
+msgstr "Gruppo di foratura"
+
+msgid "Lasso"
+msgstr "Lazo"
+
+msgid "Layer"
+msgstr "Livello"
+
+#, c-format
+msgid "Layer %d"
+msgstr "Livello %d"
+
+msgid "Layer 1"
+msgstr "Livello 1"
+
+msgid "Layer Options"
+msgstr "Opzioni livello"
+
+msgid "Layer Options…"
+msgstr "Opzioni livello…"
+
+msgid "Layers"
+msgstr "Livelli"
+
+msgid "Layers (F7)"
+msgstr "Livelli (F7)"
+
+msgid "Leading (0 = Auto)"
+msgstr "Interlinea (0 = automatica)"
+
+msgid "Leave empty for a process color"
+msgstr "Lascia vuoto per un colore di quadricromia"
+
+msgid "Leave out width and height"
+msgstr "Ometti larghezza e altezza"
+
+msgid "Left"
+msgstr "Sinistra"
+
+msgid "Left Center"
+msgstr "A sinistra al centro"
+
+msgid "Left Indent"
+msgstr "Rientro sinistro"
+
+msgid "Legend"
+msgstr "Legenda"
+
+msgid "Length"
+msgstr "Lunghezza"
+
+msgid "Length X"
+msgstr "Lunghezza X"
+
+msgid "Length Y"
+msgstr "Lunghezza Y"
+
+#, c-format
+msgid "Lengths in %s"
+msgstr "Lunghezze in %s"
+
+#, c-format
+msgid "Lengths in %s, angles in degrees. Rotate and Shear apply when you press Enter."
+msgstr "Lunghezze in %s, angoli in gradi. Ruota e Inclina si applicano quando premi Invio."
+
+msgid "Lets Vector reopen live shapes, effects and symbols"
+msgstr "Permette a Vector di riaprire forme dinamiche, effetti e simboli"
+
+msgid "Libraries"
+msgstr "Librerie"
+
+msgid "Light"
+msgstr "Chiaro"
+
+msgid "Light Intensity"
+msgstr "Intensità della luce"
+
+msgid "Lighten"
+msgstr "Schiarisci"
+
+msgid "Line"
+msgstr "Riga"
+
+msgid "Line Options"
+msgstr "Opzioni linea"
+
+msgid "Line Segment"
+msgstr "Segmento di linea"
+
+msgid "Linear Gradient"
+msgstr "Sfumatura lineare"
+
+msgid "Link Images"
+msgstr "Collega immagini"
+
+msgid "Link to Another File"
+msgstr "Collega a un altro file"
+
+msgid "Linked"
+msgstr "Collegata"
+
+msgid "Linked Image"
+msgstr "Immagine collegata"
+
+#, c-format
+msgid "Linked image updated: %s"
+msgstr "Immagine collegata aggiornata: %s"
+
+msgid "Live Corners"
+msgstr "Angoli dinamici"
+
+msgid "Live Objects"
+msgstr "Oggetti dinamici"
+
+msgid "Live Paint"
+msgstr "Pittura dinamica"
+
+msgid "Live Paint Bucket"
+msgstr "Secchiello pittura dinamica"
+
+msgid "Live Paint Group"
+msgstr "Gruppo di pittura dinamica"
+
+msgid "Live Shape"
+msgstr "Forma dinamica"
+
+msgid "Location (%)"
+msgstr "Posizione (%)"
+
+msgid "Lock"
+msgstr "Blocca"
+
+msgid "Lock Selection"
+msgstr "Blocca selezione"
+
+msgid "Locked, dimmed and not printed"
+msgstr "Bloccato, attenuato e non stampato"
+
+msgid "Luminosity"
+msgstr "Luminosità"
+
+msgid "Magenta (%)"
+msgstr "Magenta (%)"
+
+msgid "Make"
+msgstr "Crea"
+
+msgid "Make Blend"
+msgstr "Crea fusione"
+
+msgid "Make Clipping Mask"
+msgstr "Crea maschera di ritaglio"
+
+msgid "Make Compound Path"
+msgstr "Crea tracciato composto"
+
+msgid "Make Envelope"
+msgstr "Crea involucro"
+
+msgid "Make Guides"
+msgstr "Crea guide"
+
+msgid "Make Guides from Selection"
+msgstr "Crea guide dalla selezione"
+
+msgid "Make Live Paint"
+msgstr "Crea pittura dinamica"
+
+msgid "Make Opacity Mask"
+msgstr "Crea maschera di opacità"
+
+msgid "Make Pattern"
+msgstr "Crea motivo"
+
+msgid "Make Repeat"
+msgstr "Crea ripetizione"
+
+msgid "Make with Mesh"
+msgstr "Crea con trama"
+
+msgid "Make with Warp"
+msgstr "Crea con alterazione"
+
+msgid "Mask Artwork"
+msgstr "Grafica della maschera"
+
+msgid "Masks"
+msgstr "Maschere"
+
+msgid "Masks and Compounds"
+msgstr "Maschere e tracciati composti"
+
+msgid "Medium"
+msgstr "Medio"
+
+msgid "Merge"
+msgstr "Unisci"
+
+msgid "Mesh"
+msgstr "Trama"
+
+msgid "Mesh Color"
+msgstr "Colore della trama"
+
+msgid "Mesh Envelope"
+msgstr "Involucro a trama"
+
+msgid "Mesh Opacity"
+msgstr "Opacità della trama"
+
+msgid "Midpoint (%)"
+msgstr "Punto medio (%)"
+
+msgid "Millimeters"
+msgstr "Millimetri"
+
+msgid "Minify"
+msgstr "Riduci al minimo"
+
+msgid "Minus Back"
+msgstr "Sottrai dietro"
+
+msgid "Minus Front"
+msgstr "Sottrai davanti"
+
+msgid "Mirror Repeat"
+msgstr "Ripetizione speculare"
+
+msgid "Missing Symbol"
+msgstr "Simbolo mancante"
+
+msgid "Missing link"
+msgstr "Collegamento mancante"
+
+msgid "Miter"
+msgstr "Vivo"
+
+msgid "Miter Limit"
+msgstr "Limite spigolo vivo"
+
+msgid "Mode"
+msgstr "Modalità"
+
+msgid "Monochrome"
+msgstr "Monocromatico"
+
+msgid "More"
+msgstr "Altro"
+
+msgid "More zoom levels"
+msgstr "Altri livelli di zoom"
+
+msgid "Move"
+msgstr "Sposta"
+
+msgid "Move Artboard"
+msgstr "Sposta tavola"
+
+msgid "Move Down"
+msgstr "Sposta in basso"
+
+msgid "Move Guide"
+msgstr "Sposta guida"
+
+msgid "Move Handle"
+msgstr "Sposta maniglia"
+
+msgid "Move Horizontal"
+msgstr "Spostamento orizzontale"
+
+msgid "Move Point"
+msgstr "Sposta punto"
+
+msgid "Move Points"
+msgstr "Sposta punti"
+
+msgid "Move Segment"
+msgstr "Sposta segmento"
+
+msgid "Move Selection Here"
+msgstr "Sposta qui la selezione"
+
+msgid "Move Up"
+msgstr "Sposta in alto"
+
+msgid "Move Vanishing Point"
+msgstr "Sposta punto di fuga"
+
+msgid "Move Vertical"
+msgstr "Spostamento verticale"
+
+msgid "Move to Layer"
+msgstr "Sposta nel livello"
+
+msgid "Move, rotate, reflect, scale or shear"
+msgstr "Sposta, ruota, rifletti, scala o inclina"
+
+msgid "Move…"
+msgstr "Sposta…"
+
+msgid "Multiply"
+msgstr "Moltiplica"
+
+msgid "Name"
+msgstr "Nome"
+
+msgid "New"
+msgstr "Nuovo"
+
+msgid "New Artboard"
+msgstr "Nuova tavola"
+
+msgid "New Brush"
+msgstr "Nuovo pennello"
+
+msgid "New Graph"
+msgstr "Nuovo grafico"
+
+msgid "New Graphic Style"
+msgstr "Nuovo stile di grafica"
+
+msgid "New Graph…"
+msgstr "Nuovo grafico…"
+
+msgid "New Illustration"
+msgstr "Nuova illustrazione"
+
+msgid "New Layer"
+msgstr "Nuovo livello"
+
+msgid "New Object Fill"
+msgstr "Riempimento dei nuovi oggetti"
+
+msgid "New Object Stroke"
+msgstr "Traccia dei nuovi oggetti"
+
+msgid "New Pattern"
+msgstr "Nuovo motivo"
+
+msgid "New Pattern from Selection"
+msgstr "Nuovo motivo dalla selezione"
+
+msgid "New Sublayer"
+msgstr "Nuovo sottolivello"
+
+msgid "New Swatch"
+msgstr "Nuovo campione"
+
+msgid "New Swatch…"
+msgstr "Nuovo campione…"
+
+msgid "New Symbol"
+msgstr "Nuovo simbolo"
+
+msgid "New Symbol from Selection"
+msgstr "Nuovo simbolo dalla selezione"
+
+msgid "New Window"
+msgstr "Nuova finestra"
+
+msgid "New…"
+msgstr "Nuovo…"
+
+msgid "No CMYK profile is installed, so a built-in conversion is used."
+msgstr "Non è installato nessun profilo CMYK, quindi si usa una conversione integrata."
+
+msgid "No Fill"
+msgstr "Nessun riempimento"
+
+msgid "No Selection"
+msgstr "Nessuna selezione"
+
+msgid "No Stroke"
+msgstr "Nessuna traccia"
+
+msgid "No effects yet."
+msgstr "Ancora nessun effetto."
+
+msgid "No plugins are installed. Plugins are loaded from the singularity-vector/plugins folder in your data directory."
+msgstr "Nessun plugin installato. I plugin si caricano dalla cartella singularity-vector/plugins nella tua cartella dei dati."
+
+msgid "Non-Zero Fill Rule"
+msgstr "Regola di riempimento diversa da zero"
+
+msgid "None"
+msgstr "Nessuno"
+
+msgid "Normal"
+msgstr "Normale"
+
+msgid "Nothing to undo yet."
+msgstr "Ancora niente da annullare."
+
+msgid "OK"
+msgstr "OK"
+
+msgid "Object"
+msgstr "Oggetto"
+
+msgid "Offset"
+msgstr "Scostamento"
+
+msgid "Offset Path"
+msgstr "Sposta tracciato"
+
+msgid "Offset Path…"
+msgstr "Sposta tracciato…"
+
+msgid "Oldstyle Figures"
+msgstr "Numeri minuscoli"
+
+msgid "One Point Perspective"
+msgstr "Prospettiva a un punto"
+
+msgid "Opacity"
+msgstr "Opacità"
+
+#, c-format
+msgid "Opacity %d%%"
+msgstr "Opacità %d%%"
+
+msgid "Opacity (%)"
+msgstr "Opacità (%)"
+
+msgid "Opacity Mask"
+msgstr "Maschera di opacità"
+
+msgid "Open"
+msgstr "Apri"
+
+msgid "Open Arrow"
+msgstr "Freccia aperta"
+
+msgid "Open Illustration"
+msgstr "Apri illustrazione"
+
+msgid "OpenDocument Drawing…"
+msgstr "Disegno OpenDocument…"
+
+msgid "OpenType"
+msgstr "OpenType"
+
+msgid "Opening PostScript artwork needs Ghostscript, and this file has no preview image to show instead."
+msgstr "Per aprire grafica PostScript serve Ghostscript, e questo file non ha un'anteprima da mostrare al suo posto."
+
+msgid "Open…"
+msgstr "Apri…"
+
+msgid "Options"
+msgstr "Opzioni"
+
+msgid "Options…"
+msgstr "Opzioni…"
+
+msgid "Orange"
+msgstr "Arancione"
+
+msgid "Ordinals"
+msgstr "Ordinali"
+
+msgid "Outer Glow"
+msgstr "Bagliore esterno"
+
+msgid "Outer Glow…"
+msgstr "Bagliore esterno…"
+
+msgid "Outline"
+msgstr "Struttura"
+
+msgid "Outline Mode"
+msgstr "Modalità contorno"
+
+msgid "Outline Stroke"
+msgstr "Trasforma traccia in contorno"
+
+msgid "Outside"
+msgstr "Esterno"
+
+msgid "Overlay"
+msgstr "Sovrapponi"
+
+msgid "Overprint"
+msgstr "Sovrastampa"
+
+msgid "Overprint Preview"
+msgstr "Anteprima sovrastampa"
+
+msgid "Overset Text"
+msgstr "Testo in eccesso"
+
+msgid "PDF"
+msgstr "PDF"
+
+msgid "PDF Options"
+msgstr "Opzioni PDF"
+
+msgid "PDF…"
+msgstr "PDF…"
+
+msgid "Pad"
+msgstr "Riempi"
+
+#, c-format
+msgid "Page %d"
+msgstr "Pagina %d"
+
+msgid "Paintbrush"
+msgstr "Pennello"
+
+msgid "Paragraph"
+msgstr "Paragrafo"
+
+msgid "Paste"
+msgstr "Incolla"
+
+msgid "Paste Special"
+msgstr "Incolla speciale"
+
+msgid "Paste in Back"
+msgstr "Incolla dietro"
+
+msgid "Paste in Front"
+msgstr "Incolla davanti"
+
+msgid "Paste in Place"
+msgstr "Incolla sul posto"
+
+msgid "Paste in front, in back or in place"
+msgstr "Incolla davanti, dietro o sul posto"
+
+msgid "Pastels"
+msgstr "Pastelli"
+
+msgid "Path"
+msgstr "Percorso"
+
+msgid "Path Fitting"
+msgstr "Aderenza del tracciato"
+
+msgid "Pathfinder"
+msgstr "Elaborazione tracciati"
+
+msgid "Pathfinders"
+msgstr "Elaborazione tracciati"
+
+msgid "Pattern"
+msgstr "Sequenza"
+
+#, c-format
+msgid "Pattern %d"
+msgstr "Motivo %d"
+
+msgid "Pattern Brush"
+msgstr "Pennello motivo"
+
+msgid "Pattern Options"
+msgstr "Opzioni motivo"
+
+msgid "Pattern Options…"
+msgstr "Opzioni motivo…"
+
+#, c-format
+msgid "Pattern Tile %s"
+msgstr "Tassello del motivo %s"
+
+msgid "Patterns"
+msgstr "Motivi"
+
+msgid "Pen"
+msgstr "Penna"
+
+msgid "Pencil"
+msgstr "Matita"
+
+msgid "Perspective"
+msgstr "Prospettiva"
+
+msgid "Perspective Grid"
+msgstr "Griglia prospettica"
+
+msgid "Perspective Rectangle"
+msgstr "Rettangolo in prospettiva"
+
+msgid "Pie"
+msgstr "Torta"
+
+msgid "Pink"
+msgstr "Rosa"
+
+msgid "Pixels"
+msgstr "Pixel"
+
+msgid "Place Image"
+msgstr "Inserisci immagine"
+
+msgid "Place Image…"
+msgstr "Inserisci immagine…"
+
+msgid "Place Instance"
+msgstr "Inserisci istanza"
+
+msgid "Place Linked Image"
+msgstr "Inserisci immagine collegata"
+
+msgid "Place Linked Image…"
+msgstr "Inserisci immagine collegata…"
+
+msgid "Place Symbol"
+msgstr "Inserisci simbolo"
+
+msgid "Play"
+msgstr "Riproduci"
+
+msgid "Plugin"
+msgstr "Plugin"
+
+msgid "Plugin Failed"
+msgstr "Plugin non riuscito"
+
+msgid "Plugins"
+msgstr "Plugin"
+
+msgid "Plugins…"
+msgstr "Plugin…"
+
+#, c-format
+msgid "Point %d"
+msgstr "Punto %d"
+
+msgid "Point Color"
+msgstr "Colore del punto"
+
+msgid "Point Opacity"
+msgstr "Opacità del punto"
+
+msgid "Points"
+msgstr "Punti"
+
+msgid "Points After"
+msgstr "Punti dopo"
+
+msgid "Polygon"
+msgstr "Poligono"
+
+msgid "Presentation Attributes"
+msgstr "Attributi di presentazione"
+
+msgid "Preset"
+msgstr "Preimpostazione"
+
+msgid "Preview"
+msgstr "Anteprima"
+
+msgid "Print and Export"
+msgstr "Stampa ed esporta"
+
+msgid "Print…"
+msgstr "Stampa…"
+
+msgid "Process CMYK"
+msgstr "CMYK di quadricromia"
+
+msgid "Projecting"
+msgstr "Sporgente"
+
+msgid "Proof Colors"
+msgstr "Prova colori"
+
+msgid "Properties"
+msgstr "Proprietà"
+
+msgid "Pucker and Bloat"
+msgstr "Contrai e gonfia"
+
+msgid "Pucker and Bloat…"
+msgstr "Contrai e gonfia…"
+
+msgid "Pucker or Bloat"
+msgstr "Contrai o gonfia"
+
+msgid "Purple"
+msgstr "Viola"
+
+msgid "Quality"
+msgstr "Qualità"
+
+msgid "Quit"
+msgstr "Esci"
+
+msgid "RGB"
+msgstr "RGB"
+
+msgid "Radial Gradient"
+msgstr "Sfumatura radiale"
+
+msgid "Radial Repeat"
+msgstr "Ripetizione radiale"
+
+msgid "Radius"
+msgstr "Raggio"
+
+msgid "Random"
+msgstr "Casuale"
+
+msgid "Recolor Artwork"
+msgstr "Ricolora grafica"
+
+msgid "Recolor Artwork…"
+msgstr "Ricolora grafica…"
+
+msgid "Record Action"
+msgstr "Registra azione"
+
+msgid "Record and replay actions"
+msgstr "Registra e ripeti azioni"
+
+#, c-format
+msgid "Recorded %d step"
+msgid_plural "Recorded %d steps"
+msgstr[0] "%d passaggio registrato"
+msgstr[1] "%d passaggi registrati"
+
+msgid "Recorded Actions"
+msgstr "Azioni registrate"
+
+msgid "Recording. Choose Stop Recording when done."
+msgstr "Registrazione in corso. Scegli Interrompi registrazione quando hai finito."
+
+msgid "Rectangle"
+msgstr "Rettangolo"
+
+msgid "Red"
+msgstr "Rosso"
+
+msgid "Redefine"
+msgstr "Ridefinisci"
+
+msgid "Redefine Graphic Style"
+msgstr "Ridefinisci stile di grafica"
+
+msgid "Redefine Symbol"
+msgstr "Ridefinisci simbolo"
+
+msgid "Redefine from Selection"
+msgstr "Ridefinisci dalla selezione"
+
+msgid "Redo"
+msgstr "Ripeti"
+
+#, c-format
+msgid "Redo %s"
+msgstr "Ripeti %s"
+
+msgid "Reference Point"
+msgstr "Punto di riferimento"
+
+msgid "Reflect"
+msgstr "Rifletti"
+
+msgid "Reflect X"
+msgstr "Rifletti X"
+
+msgid "Reflect Y"
+msgstr "Rifletti Y"
+
+msgid "Reflect…"
+msgstr "Rifletti…"
+
+msgid "Regular"
+msgstr "Normale"
+
+msgid "Release"
+msgstr "Rilascio"
+
+msgid "Release Blend"
+msgstr "Rilascia fusione"
+
+msgid "Release Clipping Mask"
+msgstr "Rilascia maschera di ritaglio"
+
+msgid "Release Compound Path"
+msgstr "Rilascia tracciato composto"
+
+msgid "Release Envelope"
+msgstr "Rilascia involucro"
+
+msgid "Release Opacity Mask"
+msgstr "Rilascia maschera di opacità"
+
+msgid "Relink"
+msgstr "Ricollega"
+
+msgid "Relink Image"
+msgstr "Ricollega immagine"
+
+msgid "Relink…"
+msgstr "Ricollega…"
+
+msgid "Reload Linked File"
+msgstr "Ricarica file collegato"
+
+msgid "Remove"
+msgstr "Rimuovi"
+
+msgid "Remove Color Stop"
+msgstr "Rimuovi interruzione di colore"
+
+msgid "Remove Effect"
+msgstr "Rimuovi effetto"
+
+msgid "Remove Point"
+msgstr "Rimuovi punto"
+
+msgid "Remove Threading"
+msgstr "Rimuovi concatenazione"
+
+msgid "Rename"
+msgstr "Rinomina"
+
+msgid "Rename Artboard"
+msgstr "Rinomina tavola"
+
+msgid "Rename Layer"
+msgstr "Rinomina livello"
+
+msgid "Rename Object"
+msgstr "Rinomina oggetto"
+
+msgid "Reorder"
+msgstr "Riordina"
+
+msgid "Reorder Artboards"
+msgstr "Riordina tavole"
+
+msgid "Repeat"
+msgstr "Ripeti"
+
+msgid "Repeat Options"
+msgstr "Opzioni ripetizione"
+
+msgid "Repeat objects"
+msgstr "Ripeti oggetti"
+
+msgid "Replace"
+msgstr "Sostituisci"
+
+msgid "Replace Selected Instances"
+msgstr "Sostituisci istanze selezionate"
+
+msgid "Replace Spine"
+msgstr "Sostituisci dorsale"
+
+msgid "Replace Symbol"
+msgstr "Sostituisci simbolo"
+
+msgid "Resize Artboard"
+msgstr "Ridimensiona tavola"
+
+msgid "Resize the artboard around its content."
+msgstr "Ridimensiona la tavola intorno al suo contenuto."
+
+msgid "Resolution"
+msgstr "Risoluzione"
+
+msgid "Responsive"
+msgstr "Adattabile"
+
+msgid "Reverse Gradient"
+msgstr "Inverti sfumatura"
+
+msgid "Reverse Path Direction"
+msgstr "Inverti direzione tracciato"
+
+msgid "Rich Black"
+msgstr "Nero ricco"
+
+msgid "Ridges per Segment"
+msgstr "Creste per segmento"
+
+msgid "Right"
+msgstr "Destra"
+
+msgid "Right Center"
+msgstr "A destra al centro"
+
+msgid "Right Indent"
+msgstr "Rientro destro"
+
+msgid "Rise"
+msgstr "Salita"
+
+msgid "Rotate"
+msgstr "Ruota"
+
+msgid "Rotate 90 Degrees"
+msgstr "Ruota di 90 gradi"
+
+msgid "Rotate X"
+msgstr "Ruota X"
+
+msgid "Rotate Y"
+msgstr "Ruota Y"
+
+msgid "Rotate Z"
+msgstr "Ruota Z"
+
+msgid "Rotate with Path"
+msgstr "Ruota con il tracciato"
+
+msgid "Rotate…"
+msgstr "Ruota…"
+
+msgid "Rotation Variation"
+msgstr "Variazione rotazione"
+
+msgid "Roughen"
+msgstr "Rendi irregolare"
+
+msgid "Roughen…"
+msgstr "Rendi irregolare…"
+
+msgid "Round"
+msgstr "Tondo"
+
+msgid "Round Corners"
+msgstr "Arrotonda angoli"
+
+msgid "Round Corners…"
+msgstr "Arrotonda angoli…"
+
+msgid "Rounded Rectangle"
+msgstr "Rettangolo arrotondato"
+
+msgid "Roundness"
+msgstr "Rotondità"
+
+msgid "Rows"
+msgstr "Righe"
+
+msgid "Rulers"
+msgstr "Righelli"
+
+msgid "Run"
+msgstr "Esegui"
+
+msgid "SVG"
+msgstr "SVG"
+
+msgid "SVG Options"
+msgstr "Opzioni SVG"
+
+msgid "SVG, PDF, Illustrator files saved with PDF content, EPS, DXF and more"
+msgstr "SVG, PDF, file di Illustrator salvati con contenuto PDF, EPS, DXF e altri"
+
+msgid "SVG…"
+msgstr "SVG…"
+
+msgid "Same Blending Mode"
+msgstr "Stesso metodo di fusione"
+
+msgid "Same Fill Color"
+msgstr "Stesso colore di riempimento"
+
+msgid "Same Graphic Style"
+msgstr "Stesso stile di grafica"
+
+msgid "Same Object Type"
+msgstr "Stesso tipo di oggetto"
+
+msgid "Same Opacity"
+msgstr "Stessa opacità"
+
+msgid "Same Stroke Color"
+msgstr "Stesso colore di traccia"
+
+msgid "Same Stroke Weight"
+msgstr "Stesso spessore di traccia"
+
+msgid "Same Symbol"
+msgstr "Stesso simbolo"
+
+msgid "Same Symbol Instance"
+msgstr "Stessa istanza di simbolo"
+
+msgid "Saturation"
+msgstr "Saturazione"
+
+msgid "Save"
+msgstr "Salva"
+
+msgid "Save (Ctrl+S)"
+msgstr "Salva (Ctrl+S)"
+
+msgid "Save As…"
+msgstr "Salva come…"
+
+msgid "Save Changes?"
+msgstr "Salvare le modifiche?"
+
+msgid "Save Edited Tile"
+msgstr "Salva tassello modificato"
+
+msgid "Save Illustration"
+msgstr "Salva illustrazione"
+
+msgid "Save Tile"
+msgstr "Salva tassello"
+
+msgid "Save the look of an object to apply it to others."
+msgstr "Salva l'aspetto di un oggetto per applicarlo ad altri."
+
+#, c-format
+msgid "Saved as %s"
+msgstr "Salvato come %s"
+
+msgid "Scale"
+msgstr "Scala"
+
+msgid "Scale (%)"
+msgstr "Scala (%)"
+
+msgid "Scale Horizontal"
+msgstr "Scala orizzontale"
+
+msgid "Scale Strokes and Effects"
+msgstr "Scala tracce ed effetti"
+
+msgid "Scale Vertical"
+msgstr "Scala verticale"
+
+msgid "Scales"
+msgstr "Scale"
+
+msgid "Scale…"
+msgstr "Scala…"
+
+msgid "Scatter"
+msgstr "Dispersione"
+
+msgid "Scatter Brush"
+msgstr "Pennello a dispersione"
+
+msgid "Scissors"
+msgstr "Forbici"
+
+msgid "Screen"
+msgstr "Schermo"
+
+msgid "Select"
+msgstr "Seleziona"
+
+msgid "Select All"
+msgstr "Seleziona tutto"
+
+msgid "Select Objects"
+msgstr "Seleziona oggetti"
+
+msgid "Select an image to trace."
+msgstr "Seleziona un'immagine da ricalcare."
+
+msgid "Select an image to vectorize."
+msgstr "Seleziona un'immagine da vettorializzare."
+
+msgid "Select an object to see its fills, strokes and effects."
+msgstr "Seleziona un oggetto per vedere riempimenti, tracce ed effetti."
+
+msgid "Select artwork and choose New to reuse it as a symbol."
+msgstr "Seleziona della grafica e scegli Nuovo per riusarla come simbolo."
+
+msgid "Select artwork and choose New to tile it as a pattern."
+msgstr "Seleziona della grafica e scegli Nuovo per ripeterla come motivo."
+
+msgid "Select artwork and choose Object, Make Pattern to create one."
+msgstr "Seleziona della grafica e scegli Oggetto, Crea motivo per crearne uno."
+
+msgid "Select by attribute"
+msgstr "Seleziona per attributo"
+
+msgid "Select characters here to style them in the Character group. Escape or Done finishes."
+msgstr "Seleziona qui i caratteri per formattarli nel gruppo Carattere. Esc o Fine per concludere."
+
+msgid "Select the artwork to use for this brush."
+msgstr "Seleziona la grafica da usare per questo pennello."
+
+msgid "Select the blend and a path to use as its spine."
+msgstr "Seleziona la fusione e un tracciato da usare come dorsale."
+
+msgid "Selected Corner Radius"
+msgstr "Raggio degli angoli selezionati"
+
+msgid "Selected Objects as Assets"
+msgstr "Oggetti selezionati come risorse"
+
+msgid "Selection"
+msgstr "Selezione"
+
+msgid "Selection Color"
+msgstr "Colore di selezione"
+
+msgid "Semibold"
+msgstr "Semi grassetto"
+
+msgid "Send Backward"
+msgstr "Porta indietro"
+
+msgid "Send to Back"
+msgstr "Porta in fondo"
+
+msgid "Series A"
+msgstr "Serie A"
+
+msgid "Series B"
+msgstr "Serie B"
+
+msgid "Shape Builder"
+msgstr "Crea forme"
+
+msgid "Shape Modes"
+msgstr "Modalità forma"
+
+msgid "Shape Options"
+msgstr "Opzioni forma"
+
+msgid "Shear"
+msgstr "Inclina"
+
+msgid "Shear Angle"
+msgstr "Angolo di inclinazione"
+
+msgid "Shear…"
+msgstr "Inclina…"
+
+msgid "Shell Lower"
+msgstr "Conchiglia inferiore"
+
+msgid "Shell Upper"
+msgstr "Conchiglia superiore"
+
+msgid "Show"
+msgstr "Mostra"
+
+msgid "Show All"
+msgstr "Mostra tutto"
+
+msgid "Show Contents"
+msgstr "Mostra contenuto"
+
+msgid "Show Grid"
+msgstr "Mostra griglia"
+
+msgid "Sides"
+msgstr "Lati"
+
+msgid "Silver"
+msgstr "Argento"
+
+msgid "Simplify"
+msgstr "Semplifica"
+
+msgid "Simplify…"
+msgstr "Semplifica…"
+
+msgid "Size"
+msgstr "Dimensione"
+
+msgid "Size Variation"
+msgstr "Variazione dimensione"
+
+msgid "Slashed Zero"
+msgstr "Zero barrato"
+
+msgid "Small Caps"
+msgstr "Maiuscoletto"
+
+msgid "Smart Guides"
+msgstr "Guide sensibili"
+
+msgid "Smooth 1 or Corner 0"
+msgstr "Morbido 1 o angolo 0"
+
+msgid "Smooth Color"
+msgstr "Colore uniforme"
+
+msgid "Snap"
+msgstr "Aggancia"
+
+msgid "Snap to Grid"
+msgstr "Aggancia alla griglia"
+
+msgid "Snap to Pixel"
+msgstr "Aggancia ai pixel"
+
+msgid "Snap to Point"
+msgstr "Aggancia al punto"
+
+msgid "Snap to Points"
+msgstr "Aggancia ai punti"
+
+msgid "Snapping"
+msgstr "Aggancio"
+
+msgid "Soft Light"
+msgstr "Luce soffusa"
+
+msgid "Soft Shadow"
+msgstr "Ombra morbida"
+
+msgid "Some text does not fit. Select another text area too and choose Type, Threaded Text, Create."
+msgstr "Parte del testo non ci sta. Seleziona anche un'altra area di testo e scegli Testo, Testo concatenato, Crea."
+
+msgid "Space After"
+msgstr "Spazio dopo"
+
+msgid "Space Before"
+msgstr "Spazio prima"
+
+msgid "Space Horizontally"
+msgstr "Spazia in orizzontale"
+
+msgid "Space Vertically"
+msgstr "Spazia in verticale"
+
+msgid "Spacing"
+msgstr "Spaziatura"
+
+msgid "Specified Distance"
+msgstr "Distanza specificata"
+
+msgid "Specified Steps"
+msgstr "Numero di passaggi"
+
+msgid "Spine"
+msgstr "Dorsale"
+
+msgid "Split Path"
+msgstr "Dividi tracciato"
+
+msgid "Spot Color Name"
+msgstr "Nome della tinta piatta"
+
+msgid "Spot Inks"
+msgstr "Tinte piatte"
+
+#, c-format
+msgid "Spot colors become separation colors and overprint settings are kept in the PDF. %s"
+msgstr "Le tinte piatte diventano colori di separazione e le sovrastampe restano nel PDF. %s"
+
+msgid "Spray Symbols"
+msgstr "Spruzza simboli"
+
+msgid "Spray This Symbol"
+msgstr "Spruzza questo simbolo"
+
+msgid "Spread"
+msgstr "Estensione"
+
+msgid "Square"
+msgstr "Quadrato"
+
+msgid "Squeeze"
+msgstr "Strizza"
+
+msgid "Stacked Column"
+msgstr "Colonne in pila"
+
+msgid "Stacking order"
+msgstr "Ordine di sovrapposizione"
+
+msgid "Standard"
+msgstr "Standard"
+
+msgid "Standard Ligatures"
+msgstr "Legature standard"
+
+msgid "Star"
+msgstr "Stella"
+
+msgid "Start Angle"
+msgstr "Angolo iniziale"
+
+msgid "Start Arrowhead"
+msgstr "Punta di freccia iniziale"
+
+msgid "Start Offset"
+msgstr "Spostamento iniziale"
+
+msgid "Start from an empty artboard"
+msgstr "Inizia da una tavola vuota"
+
+msgid "Steps"
+msgstr "Passaggi"
+
+msgid "Stop Color"
+msgstr "Colore dell'interruzione"
+
+msgid "Stop Recording"
+msgstr "Ferma registrazione"
+
+msgid "Store in the Document"
+msgstr "Salva nel documento"
+
+msgid "Straight Lines"
+msgstr "Linee rette"
+
+msgid "Straight Lines Only"
+msgstr "Solo linee rette"
+
+msgid "Strikethrough"
+msgstr "Barrato"
+
+msgid "Stroke"
+msgstr "Traccia"
+
+#, c-format
+msgid "Stroke %s px"
+msgstr "Traccia %s px"
+
+msgid "Stroke Color"
+msgstr "Colore traccia"
+
+msgid "Stroke Options"
+msgstr "Opzioni traccia"
+
+msgid "Style"
+msgstr "Stile"
+
+#, c-format
+msgid "Style %d"
+msgstr "Stile %d"
+
+msgid "Styling"
+msgstr "Stile"
+
+msgid "Subdivisions"
+msgstr "Suddivisioni"
+
+msgid "Sublayer"
+msgstr "Sottolivello"
+
+#, c-format
+msgid "Sublayer %d"
+msgstr "Sottolivello %d"
+
+msgid "Sunset Radial"
+msgstr "Tramonto radiale"
+
+msgid "Supported Files"
+msgstr "File supportati"
+
+msgid "Swap Fill and Stroke"
+msgstr "Scambia riempimento e traccia"
+
+msgid "Swashes"
+msgstr "Svolazzi"
+
+msgid "Swatch"
+msgstr "Campione"
+
+msgid "Swatch Color"
+msgstr "Colore del campione"
+
+msgid "Swatch Library"
+msgstr "Libreria di campioni"
+
+msgid "Swatch Options"
+msgstr "Opzioni campione"
+
+msgid "Swatches"
+msgstr "Campioni"
+
+msgid "Symbol"
+msgstr "Simbolo"
+
+#, c-format
+msgid "Symbol %d"
+msgstr "Simbolo %d"
+
+msgid "Symbol Instance"
+msgstr "Istanza di simbolo"
+
+msgid "Symbol Instance Color"
+msgstr "Colore dell'istanza di simbolo"
+
+msgid "Symbol Options"
+msgstr "Opzioni simbolo"
+
+msgid "Symbol Options…"
+msgstr "Opzioni simbolo…"
+
+msgid "Symbol Set"
+msgstr "Set di simboli"
+
+msgid "Symbol Sprayer"
+msgstr "Bomboletta simboli"
+
+msgid "Symbols"
+msgstr "Simboli"
+
+msgid "Symbols and patterns"
+msgstr "Simboli e motivi"
+
+msgid "Tabular Figures"
+msgstr "Numeri tabulari"
+
+msgid "Taper Both Ends"
+msgstr "Assottiglia entrambe le estremità"
+
+msgid "Taper End"
+msgstr "Assottiglia la fine"
+
+msgid "Taper Start"
+msgstr "Assottiglia l'inizio"
+
+msgid "Tapered Stroke"
+msgstr "Tratto affusolato"
+
+msgid "Teal"
+msgstr "Verde acqua"
+
+msgid "Template"
+msgstr "Modello"
+
+msgid "Text"
+msgstr "Testo"
+
+msgid "Text areas and outlines"
+msgstr "Aree di testo e contorni"
+
+msgid "Text as Outlines"
+msgstr "Testo come contorni"
+
+msgid "Text on Path"
+msgstr "Testo su tracciato"
+
+msgid "The PDF has no pages."
+msgstr "Il PDF non ha pagine."
+
+msgid "The clipboard does not contain Vector artwork."
+msgstr "Gli appunti non contengono grafica di Vector."
+
+msgid "The document has no artboards."
+msgstr "Il documento non ha tavole."
+
+msgid "The document root is invalid."
+msgstr "La radice del documento non è valida."
+
+msgid "The drawing has no pages."
+msgstr "Il disegno non ha pagine."
+
+msgid "The file is not a valid SVG document."
+msgstr "Il file non è un documento SVG valido."
+
+msgid "The file is not an SVG document."
+msgstr "Il file non è un documento SVG."
+
+msgid "The first object clips the rest."
+msgstr "Il primo oggetto ritaglia gli altri."
+
+msgid "The illustration has unsaved changes."
+msgstr "L'illustrazione ha modifiche non salvate."
+
+msgid "The image data is not available."
+msgstr "I dati dell'immagine non sono disponibili."
+
+msgid "The top object masks the others."
+msgstr "L'oggetto in alto maschera gli altri."
+
+#, c-format
+msgid "The vectorizer did not return SVG: %s"
+msgstr "Il vettorializzatore non ha restituito un SVG: %s"
+
+msgid "There are no artboards to export."
+msgstr "Non ci sono tavole da esportare."
+
+msgid "Thin"
+msgstr "Sottile"
+
+msgid "This Illustrator file was saved without PDF compatibility, so its private data cannot be read. Save it again with Create PDF Compatible File turned on, or export SVG or PDF."
+msgstr "Questo file di Illustrator è stato salvato senza compatibilità PDF, quindi i suoi dati privati non si possono leggere. Salvalo di nuovo con Crea file compatibile PDF attivo, oppure esporta in SVG o PDF."
+
+msgid "This Vector document was made by a newer version."
+msgstr "Questo documento di Vector è stato creato con una versione più recente."
+
+msgid "This is not a GIMP palette file."
+msgstr "Questo non è un file di tavolozza di GIMP."
+
+msgid "This is not a Vector document."
+msgstr "Questo non è un documento di Vector."
+
+msgid "Thread Selected Text Areas"
+msgstr "Concatena aree di testo selezionate"
+
+msgid "Thread Text"
+msgstr "Concatena testo"
+
+msgid "Three Point Perspective"
+msgstr "Prospettiva a tre punti"
+
+msgid "Threshold"
+msgstr "Soglia"
+
+msgid "Tile Artwork"
+msgstr "Grafica del tassello"
+
+msgid "Tile Bounds"
+msgstr "Limiti del tassello"
+
+msgid "Tile Height"
+msgstr "Altezza tassello"
+
+msgid "Tile Type"
+msgstr "Tipo di tassello"
+
+msgid "Tile Width"
+msgstr "Larghezza tassello"
+
+msgid "Tints"
+msgstr "Tonalità chiare"
+
+msgid "Tolerance"
+msgstr "Tolleranza"
+
+msgid "Top"
+msgstr "In alto"
+
+msgid "Top Center"
+msgstr "In alto al centro"
+
+msgid "Top Left"
+msgstr "In alto a sinistra"
+
+msgid "Top Left X"
+msgstr "In alto a sinistra X"
+
+msgid "Top Left Y"
+msgstr "In alto a sinistra Y"
+
+msgid "Top Right"
+msgstr "In alto a destra"
+
+msgid "Top Right X"
+msgstr "In alto a destra X"
+
+msgid "Top Right Y"
+msgstr "In alto a destra Y"
+
+msgid "Trace"
+msgstr "Ricalca"
+
+msgid "Trace…"
+msgstr "Ricalca…"
+
+msgid "Tracking (1/1000 em)"
+msgstr "Spaziatura (1/1000 em)"
+
+msgid "Transform"
+msgstr "Trasforma"
+
+msgid "Transform Again"
+msgstr "Trasforma di nuovo"
+
+msgid "Transform Each"
+msgstr "Trasforma ciascuno"
+
+msgid "Transform Each…"
+msgstr "Trasforma ciascuno…"
+
+msgid "Transform…"
+msgstr "Trasforma…"
+
+msgid "Transparency"
+msgstr "Trasparenza"
+
+msgid "Transparent Background"
+msgstr "Sfondo trasparente"
+
+msgid "Triad"
+msgstr "Triade"
+
+msgid "Triangle"
+msgstr "Triangolo"
+
+msgid "Trim"
+msgstr "Taglia"
+
+msgid "Turn images into paths"
+msgstr "Trasforma immagini in tracciati"
+
+msgid "Turn live objects and appearance into plain paths"
+msgstr "Trasforma oggetti dinamici e aspetto in tracciati semplici"
+
+msgid "Twist"
+msgstr "Torsione"
+
+msgid "Twist…"
+msgstr "Torsione…"
+
+msgid "Two Point Perspective"
+msgstr "Prospettiva a due punti"
+
+msgid "Type"
+msgstr "Tipo"
+
+msgid "Type on a Path"
+msgstr "Testo su tracciato"
+
+msgid "Type on a Path Options"
+msgstr "Opzioni testo su tracciato"
+
+msgid "US Letter"
+msgstr "US Letter"
+
+msgid "Underline"
+msgstr "Sottolineato"
+
+msgid "Undo"
+msgstr "Annulla"
+
+#, c-format
+msgid "Undo %d step"
+msgid_plural "Undo %d steps"
+msgstr[0] "Annulla %d passaggio"
+msgstr[1] "Annulla %d passaggi"
+
+#, c-format
+msgid "Undo %s"
+msgstr "Annulla %s"
+
+msgid "Undo Steps"
+msgstr "Annulla passaggi"
+
+msgid "Unembed Image"
+msgstr "Scorpora immagine"
+
+msgid "Ungroup"
+msgstr "Separa"
+
+msgid "Ungrouped"
+msgstr "Senza gruppo"
+
+msgid "Uniform"
+msgstr "Uniforme"
+
+msgid "Unite"
+msgstr "Unisci"
+
+msgid "Units"
+msgstr "Unità"
+
+msgid "Unlock"
+msgstr "Sblocca"
+
+msgid "Unlock All"
+msgstr "Sblocca tutto"
+
+msgid "Untitled"
+msgstr "Senza titolo"
+
+msgid "Untitled Illustration"
+msgstr "Illustrazione senza titolo"
+
+msgid "Update"
+msgstr "Aggiorna"
+
+msgid "Update Pattern"
+msgstr "Aggiorna motivo"
+
+msgid "Use Document Bleed"
+msgstr "Usa l'abbondanza del documento"
+
+msgid "Variation"
+msgstr "Variazione"
+
+msgid "Vector"
+msgstr "Vettore"
+
+msgid "Vector Illustration (SVG)"
+msgstr "Illustrazione di Vector (SVG)"
+
+msgid "Vectorize"
+msgstr "Vettorializza"
+
+msgid "Vectorize Image"
+msgstr "Vettorializza immagine"
+
+msgid "Vectorized Image"
+msgstr "Immagine vettorializzata"
+
+msgid "Vectorized with the built-in tracer. Set a local vectorizer command in Settings to use your own model."
+msgstr "Vettorializzata con il ricalco integrato. Imposta un comando locale in Impostazioni per usare un tuo modello."
+
+msgid "Vertical"
+msgstr "Verticale"
+
+msgid "Vertical Axis"
+msgstr "Asse verticale"
+
+msgid "Vertical Center"
+msgstr "Centro verticale"
+
+msgid "Vertical Distortion"
+msgstr "Distorsione verticale"
+
+msgid "Vertical Scale"
+msgstr "Scala verticale"
+
+msgid "Vertical Spacing"
+msgstr "Spaziatura verticale"
+
+msgid "View"
+msgstr "Visualizza"
+
+msgid "Warp"
+msgstr "Altera"
+
+msgid "Warp Options"
+msgstr "Opzioni alterazione"
+
+msgid "Warp…"
+msgstr "Altera…"
+
+msgid "Wave"
+msgstr "Wave"
+
+msgid "Weight"
+msgstr "Spessore"
+
+msgid "White"
+msgstr "Bianco"
+
+msgid "White, Black"
+msgstr "Bianco, nero"
+
+msgid "Width"
+msgstr "Larghezza"
+
+msgid "Width Point"
+msgstr "Punto di larghezza"
+
+msgid "Width Profile"
+msgstr "Profilo di larghezza"
+
+msgid "X"
+msgstr "X"
+
+msgid "X Offset"
+msgstr "Spostamento X"
+
+msgid "Y"
+msgstr "Y"
+
+msgid "Y Offset"
+msgstr "Spostamento Y"
+
+msgid "Yellow"
+msgstr "Giallo"
+
+msgid "Yellow (%)"
+msgstr "Giallo (%)"
+
+msgid "Zig Zag"
+msgstr "Zig zag"
+
+msgid "Zig Zag…"
+msgstr "Zig zag…"
+
+msgid "Zoom"
+msgstr "Zoom"
+
+msgid "Zoom In"
+msgstr "Ingrandisci"
+
+msgid "Zoom Out"
+msgstr "Riduci"
+
+msgid "Zoom to Selection"
+msgstr "Zoom sulla selezione"
+
+msgid "anchor"
+msgstr "ancoraggio"
+
+msgid "cm"
+msgstr "cm"
+
+msgid "could not be started"
+msgstr "non si è avviato"
+
+msgid "degrees"
+msgstr "gradi"
+
+msgid "dynamic"
+msgstr "dinamico"
+
+msgid "for example 12 6"
+msgstr "per esempio 12 6"
+
+msgid "in"
+msgstr "in"
+
+msgid "mm"
+msgstr "mm"
+
+msgid "path"
+msgstr "tracciato"
+
+msgid "percent"
+msgstr "percento"
+
+msgid "pixels"
+msgstr "pixel"
+
+msgid "pixels per inch"
+msgstr "pixel per pollice"
+
+msgid "pt"
+msgstr "pt"
+
+msgid "px"
+msgstr "px"
