@@ -3025,7 +3025,7 @@ msgid "Variation"
 msgstr "Variazione"
 
 msgid "Vector"
-msgstr "Vettore"
+msgstr "Vector"
 
 msgid "Vector Illustration (SVG)"
 msgstr "Illustrazione di Vector (SVG)"
